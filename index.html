@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>第七区 // 黑站行动</title>
+<link rel="icon" href="data:,">
+<style>
+  :root{
+    --ink:#e8e9e6; --dim:#8b908c; --accent:#e0a458; --accent2:#7fb3c8; --danger:#d64b3c;
+    --hair:rgba(232,233,230,.16);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:100%;height:100%;overflow:hidden;background:#050607;color:var(--ink);
+    font-family:"Helvetica Neue",Helvetica,Arial,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;user-select:none;cursor:default}
+  canvas{display:block;position:absolute;inset:0}
+  #gl{width:100%;height:100%}
+  #hud,#fx,#overlays{position:absolute;inset:0;pointer-events:none}
+  .mono{font-family:"SFMono-Regular",Consolas,"Roboto Mono",monospace;font-variant-numeric:tabular-nums}
+
+  #fx::before{content:"";position:absolute;inset:0;
+    background:repeating-linear-gradient(0deg,rgba(0,0,0,.055) 0 1px,transparent 1px 3px);
+    opacity:.32;mix-blend-mode:multiply}
+  #fx::after{content:"";position:absolute;inset:0;
+    box-shadow:inset 0 0 180px 20px rgba(0,0,0,.24)}
+  #damage{position:absolute;inset:0;opacity:0;transition:opacity .35s ease;
+    background:radial-gradient(ellipse at center,transparent 32%,rgba(150,20,12,.62) 100%)}
+  #lowhp{position:absolute;inset:0;opacity:0;
+    background:radial-gradient(ellipse at center,transparent 42%,rgba(120,12,8,.5) 100%);
+    animation:pulse 1.35s ease-in-out infinite}
+  @keyframes pulse{0%,100%{opacity:.18}50%{opacity:.62}}
+  #flash{position:absolute;inset:0;background:#fff;opacity:0}
+
+  #cross{position:absolute;left:50%;top:50%;width:36px;height:36px;transform:translate(-50%,-50%);
+    opacity:0;transition:opacity .2s}
+  #cross .b{position:absolute;background:rgba(240,244,240,.88);box-shadow:0 0 3px rgba(0,0,0,.9)}
+  #cross .t{width:2px;height:7px;left:17px;top:0}
+  #cross .d{width:2px;height:7px;left:17px;bottom:0}
+  #cross .l{height:2px;width:7px;top:17px;left:0}
+  #cross .r{height:2px;width:7px;top:17px;right:0}
+  #cross .dot{width:2px;height:2px;left:17px;top:17px;border-radius:50%;opacity:.9}
+  #hit{position:absolute;left:50%;top:50%;width:26px;height:26px;transform:translate(-50%,-50%) rotate(45deg);opacity:0}
+  #hit::before,#hit::after{content:"";position:absolute;background:#f6f2e8}
+  #hit::before{left:12px;top:0;width:2px;height:26px}
+  #hit::after{top:12px;left:0;height:2px;width:26px}
+  #hit.kill::before,#hit.kill::after{background:#e8614b}
+
+  #hud{opacity:0;transition:opacity .4s}
+  #hud.on{opacity:1}
+  .lbl{font-size:9px;letter-spacing:.18em;color:var(--dim)}
+  #objective{position:absolute;top:26px;left:50%;transform:translateX(-50%);text-align:center}
+  #objective .main{font-size:11px;letter-spacing:.14em;margin-top:5px;color:var(--ink)}
+  #objective .sub{font-size:9px;letter-spacing:.14em;color:var(--accent);margin-top:6px}
+
+  #health{position:absolute;left:34px;bottom:34px;width:206px}
+  .hrow{display:flex;align-items:baseline;justify-content:space-between}
+  #hpnum{font-size:34px;line-height:1;letter-spacing:-.02em;font-weight:300}
+  #hpnum small{font-size:11px;color:var(--dim);margin-left:5px;letter-spacing:.1em}
+  .bar{height:3px;background:rgba(255,255,255,.13);margin-top:9px;position:relative;overflow:hidden}
+  .bar>i{display:block;height:100%;width:100%;background:var(--ink);transition:width .18s ease}
+  #armorrow{margin-top:12px;opacity:.55}
+  #armorrow .bar{height:2px}
+  #armorrow .bar>i{background:var(--accent2)}
+
+  #ammo{position:absolute;right:34px;bottom:34px;text-align:right;min-width:190px}
+  #ammonum{font-size:44px;line-height:1;font-weight:300;letter-spacing:-.03em}
+  #ammonum.low{color:var(--danger)}
+  #ammonum small{font-size:17px;color:var(--dim);font-weight:300;margin-left:4px}
+  #wname{font-size:10px;letter-spacing:.18em;color:var(--dim);margin-top:9px}
+  #firemode{font-size:9px;letter-spacing:.14em;color:var(--accent);margin-top:5px}
+  #reloadbar{height:2px;background:rgba(255,255,255,.12);margin-top:9px;width:150px;margin-left:auto;display:none}
+  #reloadbar>i{display:block;height:100%;width:0%;background:var(--accent)}
+
+  #feed{position:absolute;right:34px;top:34px;width:260px;text-align:right}
+  .fe{font-size:10px;letter-spacing:.08em;color:var(--ink);margin-bottom:6px;opacity:0;
+    animation:feIn .25s forwards, feOut .4s 3.2s forwards}
+  .fe b{color:var(--accent);font-weight:500}
+  @keyframes feIn{to{opacity:1}} @keyframes feOut{to{opacity:0}}
+
+  #compass{position:absolute;top:0;left:50%;transform:translateX(-50%);width:340px;height:22px;
+    border-bottom:1px solid var(--hair);opacity:.55}
+  #compass .tick{position:absolute;bottom:0;width:1px;height:5px;background:var(--ink);opacity:.6}
+  #compass .needle{position:absolute;bottom:-1px;left:50%;width:0;height:0;border-left:4px solid transparent;
+    border-right:4px solid transparent;border-bottom:6px solid var(--accent);transform:translateX(-50%)}
+
+  #hint{position:absolute;left:50%;top:64%;transform:translateX(-50%);font-size:10px;
+    letter-spacing:.14em;color:rgba(232,233,230,.72);opacity:0;transition:opacity .25s}
+  #score{position:absolute;left:34px;top:30px}
+  #scoreval{font-size:20px;font-weight:300;margin-top:4px;letter-spacing:.04em}
+  #perf{position:absolute;left:34px;top:78px;font-size:9px;color:rgba(232,233,230,.35);letter-spacing:.06em}
+
+  /* 对手状态：任何时刻都能回答「对面是什么、谁在想」 */
+  #oppHud{position:absolute;right:34px;top:120px;width:238px;display:none;
+    border-left:2px solid rgba(224,164,88,.55);padding:2px 0 2px 12px;text-align:left}
+  #oppHud.on{display:block}
+  #oppHud .src{font-size:10px;color:var(--accent);letter-spacing:.08em}
+  #oppHud .think{font-size:10px;color:var(--ink);margin-top:6px;line-height:1.6}
+  #oppHud .lease{font-size:9px;color:var(--dim);margin-top:4px}
+  /* 1v1 对决：对手独立血条（服务端权威值） */
+  #duelBarWrap{display:none;margin-top:10px}
+  #duelBarWrap.on{display:block}
+  .duelhp{font-size:9px;letter-spacing:.1em;color:var(--dim);margin-bottom:5px}
+  .duelbar{height:5px;background:rgba(255,255,255,.13);position:relative;overflow:hidden}
+  .duelbar>i{display:block;height:100%;width:100%;background:#d6503c;transition:width .18s ease}
+  /* 客端（通过入口链接加入）身份提示 */
+  /* 避开 #objective（top 26px 起），否则会压住「任务 // 01」 */
+  #duelGuestBanner{position:absolute;left:50%;top:82px;transform:translateX(-50%);
+    display:none;z-index:12;padding:9px 18px;border:1px solid rgba(111,168,220,.5);
+    background:rgba(8,14,20,.86);color:#cfe6f7;font-size:10px;letter-spacing:.1em;
+    text-align:center;pointer-events:none}
+  #duelGuestBanner.on{display:block}
+  #duelGuestBanner b{color:#7fc4ff;font-weight:500}
+  /* AI 单挑：对手来源二选一 */
+  .srcpick{display:none;gap:10px;margin:16px 0 4px}
+  .srcpick.on{display:flex}
+  .srcpick .opl{flex:1;padding:12px 14px;border:1px solid rgba(255,255,255,.16);
+    background:rgba(255,255,255,.03);cursor:pointer;transition:.18s}
+  .srcpick .opl:hover{border-color:rgba(255,255,255,.4)}
+  .srcpick .opl.sel{border-color:rgba(224,164,88,.75);background:rgba(224,164,88,.12)}
+  .srcpick .opl b{display:block;font-size:12px;font-weight:500;letter-spacing:.06em;margin-bottom:6px}
+  .srcpick .opl span{font-size:10px;color:var(--dim);line-height:1.6}
+  #oppHud.warn{border-left-color:var(--danger)}
+  #oppHud.warn .src{color:var(--danger)}
+
+  .screen{position:absolute;inset:0;display:none;align-items:center;justify-content:center;
+    background:radial-gradient(ellipse at 50% 45%,rgba(6,8,9,.72),rgba(3,4,5,.94));
+    backdrop-filter:blur(7px);pointer-events:auto;z-index:10;overflow-y:auto}
+  #bootscreen{background:linear-gradient(90deg,rgba(3,4,5,.94) 0%,rgba(3,4,5,.86) 34%,rgba(3,4,5,.46) 66%,rgba(3,4,5,.18) 100%);
+    backdrop-filter:blur(2px)}
+  .screen.on{display:flex}
+  .frame{width:min(820px,90vw);padding:30px 0}
+  .kicker{font-size:10px;letter-spacing:.3em;color:var(--accent)}
+  h1{font-size:clamp(46px,8vw,92px);font-weight:200;letter-spacing:.06em;line-height:.98;margin:18px 0 0}
+  h1 span{color:var(--dim)}
+  .tagline{margin-top:20px;font-size:12px;letter-spacing:.1em;color:var(--dim);line-height:2;max-width:600px}
+  .rule{height:1px;background:linear-gradient(90deg,var(--accent),rgba(255,255,255,.06) 45%,transparent);margin:26px 0 22px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:26px 40px}
+  .ctl{display:flex;justify-content:space-between;align-items:center;font-size:11px;
+    letter-spacing:.08em;color:var(--dim);padding:5px 0;border-bottom:1px solid rgba(255,255,255,.055)}
+  .ctl kbd{font-family:"SFMono-Regular",Consolas,monospace;font-size:10px;color:var(--ink);
+    border:1px solid rgba(255,255,255,.2);padding:3px 7px;min-width:26px;text-align:center;
+    background:rgba(255,255,255,.035);letter-spacing:0}
+  .deploy{margin-top:26px;display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+  button{pointer-events:auto;font-family:inherit;cursor:pointer;background:var(--ink);color:#0b0c0d;
+    border:0;padding:14px 30px;font-size:11px;letter-spacing:.14em;font-weight:600;
+    transition:background .18s,transform .18s}
+  button:hover{background:var(--accent);transform:translateY(-2px)}
+  button:disabled{opacity:.45;cursor:default;transform:none}
+  button.ghost{background:transparent;color:var(--dim);border:1px solid var(--hair);font-weight:400}
+  button.ghost:hover{color:var(--ink);border-color:var(--ink);background:rgba(255,255,255,.04)}
+  .q{display:flex;gap:0;align-items:center}
+  .q span{font-size:9px;letter-spacing:.16em;color:var(--dim);margin-right:12px}
+  .q button{padding:8px 14px;font-size:9px;letter-spacing:.1em;background:transparent;
+    color:var(--dim);border:1px solid var(--hair);font-weight:400}
+  .q button+button{border-left:0}
+  .q button.sel{background:rgba(224,164,88,.14);color:var(--accent);border-color:rgba(224,164,88,.5)}
+  .foot{margin-top:24px;font-size:9px;letter-spacing:.1em;color:rgba(255,255,255,.22);line-height:1.9}
+  .big-num{font-size:clamp(40px,7vw,72px);font-weight:200;letter-spacing:.04em}
+  #deathscreen h1{color:var(--danger)}
+
+  /* 选择对手 */
+  .opp-head{font-size:9px;letter-spacing:.2em;color:var(--dim);margin:24px 0 10px}
+  #oppgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .opt{pointer-events:auto;cursor:pointer;border:1px solid var(--hair);background:rgba(255,255,255,.025);
+    padding:12px 12px 11px;transition:.16s}
+  .opt:hover{border-color:rgba(255,255,255,.4);background:rgba(255,255,255,.05)}
+  .opt.soon{opacity:.55}
+  .opt.soon .ob{color:var(--dim);border-color:rgba(255,255,255,.18)}
+  .opt.sel{border-color:rgba(224,164,88,.75);background:rgba(224,164,88,.12)}
+  .opt .on{font-size:12px;letter-spacing:.06em;color:var(--ink)}
+  .opt.sel .on{color:var(--accent)}
+  .opt .od{font-size:9.5px;color:var(--dim);line-height:1.6;margin-top:6px;min-height:30px;letter-spacing:0}
+  .opt .ob{display:inline-block;font-size:8.5px;color:var(--accent2);border:1px solid rgba(127,179,200,.35);
+    border-radius:10px;padding:2px 7px;margin-top:8px;letter-spacing:0}
+  .opt.sel .ob{color:var(--accent);border-color:rgba(224,164,88,.5)}
+  #oppnote{font-size:10px;color:var(--dim);margin-top:11px;letter-spacing:.06em}
+
+  /* 邀请凭证面板 */
+  #invitescreen .frame{width:min(880px,92vw)}
+  #invitescreen h1{font-size:clamp(30px,5vw,50px);letter-spacing:.02em}
+  .steps{display:flex;gap:18px;flex-wrap:wrap;font-size:10px;color:var(--accent);letter-spacing:.06em;margin-top:16px}
+  .step{padding:5px 11px;border:1px solid rgba(224,164,88,.35);background:rgba(224,164,88,.07)}
+  .credcard{border:1px solid var(--hair);background:rgba(255,255,255,.025);padding:14px 16px;margin-top:14px}
+  .credhead{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:9px}
+  .credhead .ct{font-size:10px;letter-spacing:.1em;color:var(--dim)}
+  .credhead .cs{font-size:9px;color:var(--accent2);letter-spacing:.06em}
+  .credval{font-family:"SFMono-Regular",Consolas,monospace;font-size:10.5px;line-height:1.65;
+    color:#cfe0ea;background:#0c1013;border:1px solid #222b31;border-radius:4px;padding:10px 11px;
+    max-height:110px;overflow:auto;user-select:text;white-space:pre-wrap;word-break:break-all}
+  textarea.credval{width:100%;resize:vertical;min-height:92px;max-height:220px;outline:none}
+  .credrow{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+  .credrow button{padding:8px 15px;font-size:9.5px;letter-spacing:.06em;background:transparent;
+    color:var(--dim);border:1px solid var(--hair);font-weight:400}
+  .credrow button:hover{color:var(--ink);border-color:var(--ink);transform:none;background:rgba(255,255,255,.05)}
+  .warnbar{border-left:2px solid var(--danger);background:rgba(214,75,60,.09);color:#e0aaa2;
+    padding:10px 13px;font-size:10px;line-height:1.7;margin-top:16px;letter-spacing:.04em}
+  #invitestatus{font-size:10px;color:var(--accent2);margin-top:12px;letter-spacing:.06em}
+
+  /* AI 对 AI：红蓝双来源选择 */
+  .autopick{display:none;flex-direction:column;gap:10px;margin:16px 0 4px}
+  .autopick.on{display:flex}
+  .aprow{display:flex;gap:10px;align-items:stretch}
+  .aprow .apname{flex:0 0 34px;display:flex;align-items:center;justify-content:center;
+    font-size:10px;letter-spacing:.1em;color:var(--accent);border:1px solid rgba(224,164,88,.3);
+    background:rgba(224,164,88,.06)}
+  .aprow .opl{flex:1;padding:10px 12px;border:1px solid rgba(255,255,255,.16);
+    background:rgba(255,255,255,.03);cursor:pointer;transition:.18s}
+  .aprow .opl:hover{border-color:rgba(255,255,255,.4)}
+  .aprow .opl.sel{border-color:rgba(224,164,88,.75);background:rgba(224,164,88,.12)}
+  .aprow .opl b{display:block;font-size:11px;font-weight:500;letter-spacing:.06em;margin-bottom:4px}
+  .aprow .opl span{font-size:9.5px;color:var(--dim);line-height:1.5}
+
+  /* 观战 HUD */
+  #specHud{position:absolute;inset:0;pointer-events:none;display:none;z-index:8}
+  #specHud.on{display:block}
+  #specTop{position:absolute;top:26px;left:50%;transform:translateX(-50%);text-align:center}
+  #specClock{font-size:26px;font-weight:300;letter-spacing:.02em;margin-top:6px}
+  #specStatus{font-size:10px;letter-spacing:.14em;color:var(--accent);margin-top:5px}
+  .specside{position:absolute;top:120px;width:238px}
+  #specRed{left:34px;border-left:2px solid rgba(214,80,60,.7);padding:2px 0 2px 12px}
+  #specBlue{right:34px;border-right:2px solid rgba(127,179,200,.7);padding:2px 12px 2px 0;text-align:right}
+  .sshead{display:flex;justify-content:space-between;align-items:baseline;font-size:11px}
+  .sshead b{letter-spacing:.08em;font-weight:500}
+  .sshead .mono{font-size:15px;font-weight:300}
+  .ssbar{height:4px;background:rgba(255,255,255,.13);margin-top:7px;position:relative;overflow:hidden}
+  .ssbar>i{display:block;height:100%;width:100%;background:#d6503c;transition:width .3s ease}
+  .ssbar.blue>i{background:#7fb3c8}
+  .sslabel{font-size:9.5px;color:var(--dim);margin-top:6px;letter-spacing:.04em;line-height:1.6}
+  #specFeed{position:absolute;right:34px;top:250px;width:260px;text-align:right}
+  #specFeed .fe{font-size:10px;letter-spacing:.08em;color:var(--ink);margin-bottom:6px;opacity:0;
+    animation:feIn .25s forwards, feOut .4s 3.2s forwards}
+  #specFeed .fe b{color:var(--accent);font-weight:500}
+  #specHint{position:absolute;left:50%;bottom:30px;transform:translateX(-50%);
+    font-size:9px;letter-spacing:.14em;color:rgba(232,233,230,.5)}
+  #specExit{position:absolute;left:34px;bottom:26px;pointer-events:auto}
+  #specBanner{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);text-align:center;
+    display:none;padding:26px 44px;border:1px solid rgba(224,164,88,.4);
+    background:rgba(5,6,7,.88);backdrop-filter:blur(6px)}
+  #specBanner.on{display:block}
+  #specBanner .kicker{font-size:10px;letter-spacing:.3em;color:var(--accent)}
+  #specBanner h2{font-size:clamp(30px,5vw,52px);font-weight:200;letter-spacing:.04em;margin:12px 0 0}
+  #specBannerMsg{font-size:11px;color:var(--dim);margin-top:10px;letter-spacing:.06em}
+
+  @media (max-width:760px){
+    .grid{grid-template-columns:1fr;gap:10px}
+    #oppgrid{grid-template-columns:1fr 1fr}
+    #health{left:16px;bottom:18px;width:150px} #ammo{right:16px;bottom:18px}
+    #feed{right:16px;top:16px} #score{left:16px;top:16px} #perf{display:none}
+    #oppHud{right:16px;top:96px;width:190px}
+    #specRed{left:16px;top:96px;width:170px} #specBlue{right:16px;top:96px;width:170px}
+    #specFeed{right:16px;top:210px;width:200px} #specExit{left:16px;bottom:18px}
+  }
+</style>
+<script type="importmap">
+{"imports":{"three":"./vendor/three.module.js"}}
+</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<div id="fx"><div id="damage"></div><div id="lowhp"></div><div id="flash"></div></div>
+
+<div id="hud">
+  <div id="compass"><div class="needle"></div></div>
+  <div id="objective">
+    <div class="lbl">任务 // 01</div>
+    <div class="main mono" id="objtext">清除敌方哨戒无人机 — 0 / 6</div>
+    <div class="sub">第七区 · 服务院 · 18:42</div>
+  </div>
+  <div id="score"><div class="lbl">得分</div><div id="scoreval" class="mono">000000</div></div>
+  <div id="perf" class="mono"></div>
+  <div id="feed"></div>
+
+  <div id="cross"><i class="b t"></i><i class="b d"></i><i class="b l"></i><i class="b r"></i><i class="b dot"></i></div>
+  <div id="hit"></div>
+  <div id="hint"></div>
+
+  <div id="oppHud">
+    <div class="src" id="oppSource">内置算法 · 非大模型</div>
+    <div class="think" id="oppThink">正在巡逻警戒</div>
+    <div class="lease" id="oppLease"></div>
+    <div id="duelBarWrap">
+      <div class="duelhp mono" id="duelHpText">对手生命 100</div>
+      <div class="duelbar"><i id="duelOppHp"></i></div>
+    </div>
+  </div>
+
+  <div id="health">
+    <div class="hrow"><span class="lbl">生命体征</span><span class="lbl" id="hpstate">状态正常</span></div>
+    <div id="hpnum" class="mono">100<small>HP</small></div>
+    <div class="bar"><i id="hpbar"></i></div>
+    <div id="armorrow"><div class="bar"><i id="armorbar" style="width:100%"></i></div></div>
+  </div>
+
+  <div id="ammo">
+    <div class="lbl">弹药</div>
+    <div id="ammonum" class="mono">30<small>/ 120</small></div>
+    <div id="wname">MK18 MOD 1 · 5.56×45</div>
+    <div id="firemode" class="mono">全自动 · 850 发/分</div>
+    <div id="reloadbar"><i></i></div>
+  </div>
+</div>
+
+<div id="duelGuestBanner"><b>蓝方 · 1v1 对决</b> · 击倒红方即获胜 · 桌面浏览器 + 键鼠</div>
+
+<!-- AI 对 AI 观战 HUD：无准星无弹药，只有双方状态与终局横幅 -->
+<div id="specHud">
+  <div id="specTop">
+    <div class="lbl">观战 · AI 对 AI · 服务端执局</div>
+    <div id="specClock" class="mono">—</div>
+    <div id="specStatus">—</div>
+  </div>
+  <div id="specRed" class="specside">
+    <div class="sshead"><b id="specRedName">红方</b><span class="mono" id="specRedHp">100</span></div>
+    <div class="ssbar"><i id="specRedBar"></i></div>
+    <div class="sslabel" id="specRedLabel">等待入座</div>
+  </div>
+  <div id="specBlue" class="specside">
+    <div class="sshead"><b id="specBlueName">蓝方</b><span class="mono" id="specBlueHp">100</span></div>
+    <div class="ssbar blue"><i id="specBlueBar"></i></div>
+    <div class="sslabel" id="specBlueLabel">等待入座</div>
+  </div>
+  <div id="specFeed"></div>
+  <div id="specHint">拖动旋转视角 · 滚轮缩放 · 视角自动环绕</div>
+  <button id="specExit" class="ghost">退出观战</button>
+  <div id="specBanner"><div class="kicker" id="specBannerKicker">终局</div><h2 id="specBannerTitle">—</h2><div id="specBannerMsg">—</div></div>
+</div>
+
+<div id="overlays">
+  <div class="screen on" id="bootscreen">
+    <div class="frame">
+      <div class="kicker">黑站行动 // 模拟训练</div>
+      <h1>第七区</h1>
+      <div class="tagline" id="bootload">正在初始化渲染器…</div>
+      <div class="rule"></div>
+      <div class="grid">
+        <div><div class="ctl"><span>移动</span><kbd>W A S D</kbd></div>
+             <div class="ctl"><span>冲刺 / 下蹲</span><kbd>SHIFT / CTRL</kbd></div>
+             <div class="ctl"><span>跳跃</span><kbd>SPACE</kbd></div></div>
+        <div><div class="ctl"><span>开火</span><kbd>鼠标左键</kbd></div>
+             <div class="ctl"><span>瞄准</span><kbd>鼠标右键</kbd></div>
+             <div class="ctl"><span>换弹 / 暂停</span><kbd>R / ESC</kbd></div></div>
+      </div>
+
+      <div class="opp-head">作战准备 // 选择对手</div>
+      <div id="oppgrid">
+        <div class="opt sel" data-opp="engine">
+          <div class="on">内置算法 · 清剿战</div><div class="od">击落 6 架哨戒无人机，即时开始</div>
+          <div class="ob">内置算法 · 非大模型</div>
+        </div>
+        <div class="opt" data-opp="agent">
+          <div class="on">邀请 AI 对手 · 清剿战</div><div class="od">外部 Agent 接管一架敌方无人机，纯 GET 入座</div>
+          <div class="ob">外部 Agent · 接管无人机</div>
+        </div>
+        <div class="opt" data-opp="duel-human">
+          <div class="on">双人对战 · 1v1</div><div class="od">生成客端入口发给朋友，同一张关卡互相射击</div>
+          <div class="ob">真人对真人 · 联机</div>
+        </div>
+        <div class="opt" data-opp="duel-ai">
+          <div class="on">AI 单挑 · 1v1</div><div class="od">对等对手，有独立血条与胜负：外部 Agent 或内置算法</div>
+          <div class="ob">1v1 · 能赢能输</div>
+        </div>
+        <div class="opt" data-opp="auto-duel">
+          <div class="on">AI 对 AI · 观战</div><div class="od">两个 AI 席位互相对战，服务端执局，你用自由镜头观战</div>
+          <div class="ob">Agent 对 Agent · 服务端执局</div>
+        </div>
+      </div>
+      <div id="oppnote">已选：内置算法 · 即时开始，无需邀请</div>
+
+      <div class="deploy">
+        <button id="deploybtn" disabled>加载中…</button>
+        <div class="q"><span>画质</span><button data-q="low">低</button><button data-q="high" class="sel">高</button><button data-q="ultra">极高</button></div>
+      </div>
+      <div class="foot">实时 WebGL · 基于物理的渲染 · 屏幕空间环境光遮蔽<br>
+        HDR 泛光 · 电影级色调映射 · 体积光轴 · 程序化音效<br>
+        建议佩戴耳机 · 点击锁定指针 · ESC 释放</div>
+    </div>
+  </div>
+
+  <div class="screen" id="invitescreen">
+    <div class="frame">
+      <div class="kicker">作战准备 // 席位凭证</div>
+      <h1 id="inviteTitle">邀请外部 AI 对手</h1>
+      <div class="tagline" id="inviteDesc">复制「任务提示词」整段发给对方 Agent 即可 —— 专属入口与观战链接都已内嵌其中。</div>
+      <div class="steps" id="inviteSteps"><span class="step">1 复制提示词（入口已内嵌）</span><span class="step">2 整段发给对方 Agent</span><span class="step">3 等它入座后开始部署</span></div>
+
+      <div class="srcpick" id="sourcePick">
+        <div class="opl" data-src="agent"><b>外部 Agent</b><span>生成纯 GET 入口与中文提示词；对方以对等席位入座，有独立血条与胜负</span></div>
+        <div class="opl" data-src="engine"><b>内置算法</b><span>本地行为树驱动，离线可玩，界面明确标注「非大模型」</span></div>
+      </div>
+
+      <!-- AI 对 AI：红蓝双方各选来源 -->
+      <div class="autopick" id="autoPick">
+        <div class="aprow">
+          <span class="apname">红方</span>
+          <div class="opl" data-seat="red" data-src="agent"><b>外部 Agent</b><span>生成专属提示词，交给任意 Agent 执红方</span></div>
+          <div class="opl" data-seat="red" data-src="engine"><b>内置算法</b><span>本地行为树，即位即打</span></div>
+        </div>
+        <div class="aprow">
+          <span class="apname">蓝方</span>
+          <div class="opl" data-seat="blue" data-src="agent"><b>外部 Agent</b><span>生成专属提示词，交给任意 Agent 执蓝方</span></div>
+          <div class="opl" data-seat="blue" data-src="engine"><b>内置算法</b><span>本地行为树，即位即打</span></div>
+        </div>
+      </div>
+
+      <div class="credcard">
+        <div class="credhead"><span class="ct" id="inviteEntryLabel">专属入口 · 仅此席位可见</span><span class="cs" id="inviteSeat">席位 blue</span></div>
+        <div class="credval" id="inviteEntry">正在生成…</div>
+        <div class="credrow"><button id="copyEntry">复制入口</button></div>
+      </div>
+
+      <div class="credcard" id="invitePromptCard">
+        <div class="credhead"><span class="ct" id="invitePromptLabel">任务提示词</span><span class="cs" id="inviteExpire">—</span></div>
+        <textarea class="credval" id="invitePrompt" readonly spellcheck="false">正在生成…</textarea>
+        <div class="credrow"><button id="copyPrompt">复制提示词</button></div>
+      </div>
+
+      <div class="credcard" id="invitePromptCard2" style="display:none">
+        <div class="credhead"><span class="ct" id="invitePromptLabel2">任务提示词 · 蓝方</span></div>
+        <textarea class="credval" id="invitePrompt2" readonly spellcheck="false">正在生成…</textarea>
+        <div class="credrow"><button id="copyPrompt2">复制提示词</button></div>
+      </div>
+
+      <div class="credcard">
+        <div class="credhead"><span class="ct">观战链接 · 公开，不含凭证</span></div>
+        <div class="credval" id="inviteSpectator">正在生成…</div>
+        <div class="credrow"><button id="copySpectator">复制观战链接</button></div>
+      </div>
+
+      <div class="warnbar">凭证仅属于本席位，不要转发给其他人。观战页不含任何凭证，可以随意分享。</div>
+      <div id="invitestatus">等待对手接入…</div>
+      <div class="deploy">
+        <button id="inviteStart">开始部署</button>
+        <button class="ghost" id="inviteBack">返回</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="screen" id="pausescreen">
+    <div class="frame">
+      <div class="kicker">模拟已挂起</div>
+      <h1>已暂停</h1>
+      <div class="tagline">指针已释放，一切静止，等待你的指令。</div>
+      <div class="rule"></div>
+      <div class="deploy">
+        <button id="resumebtn">继续</button>
+        <div class="q"><span>画质</span><button data-q="low">低</button><button data-q="high" class="sel">高</button><button data-q="ultra">极高</button></div>
+        <button class="ghost" id="restartbtn">重开任务</button>
+        <button class="ghost" id="lobbybtn">返回大厅</button>
+      </div>
+      <div class="foot">按 ESC 继续</div>
+    </div>
+  </div>
+
+  <div class="screen" id="deathscreen">
+    <div class="frame">
+      <div class="kicker" id="endkicker">任务失败</div>
+      <h1 id="endtitle">阵亡</h1>
+      <div class="tagline"><span id="endmsg">生命体征消失，第七区仍在敌方控制下。</span></div>
+      <div class="rule"></div>
+      <div style="display:flex;gap:60px;flex-wrap:wrap">
+        <div><div class="lbl">摧毁敌方单位</div><div class="big-num mono" id="endkills">0</div></div>
+        <div><div class="lbl">最终得分</div><div class="big-num mono" id="endscore">000000</div></div>
+        <div><div class="lbl">命中率</div><div class="big-num mono" id="endacc">0%</div></div>
+      </div>
+      <div class="deploy"><button id="againbtn">重新部署</button>
+        <button class="ghost" id="lobbyendbtn">返回大厅</button></div>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

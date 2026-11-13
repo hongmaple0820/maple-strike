@@ -1,0 +1,19 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+!.env.sample
+.scale/tmp/
+.scale/secrets/
+.scale/state/
+.planning/cache/
+
+# WorkBuddy / 工具内部产物（非项目源码，体积大）
+.agents/
+.codegraph/
+.codex/
+.gitnexus/
+.lark-cli/
+.scale/
+skills-lock.json

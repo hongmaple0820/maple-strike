@@ -1,0 +1,19 @@
+{
+  "name": "maple-strike",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "枫击 (MapleStrike) — 中文 WebGL FPS，支持可插拔对手（真人 / 外部 AI Agent / 内置算法）与纯 GET Agent 接入网关。",
+  "scripts": {
+    "start": "node server/standalone.mjs",
+    "gateway": "node server/agent-gateway.mjs",
+    "verify:protocol": "node scripts/verify-agent-loop.mjs",
+    "verify:duel": "node scripts/verify-duel.mjs",
+    "verify:live": "node scripts/verify-live.mjs",
+    "verify:auto": "node scripts/verify-auto-duel.mjs",
+    "verify:spectate": "node scripts/verify-spectate-browser.mjs",
+    "verify:lobby": "node scripts/verify-lobby-browser.mjs",
+    "verify:clearwin": "node scripts/verify-clear-win-browser.mjs",
+    "verify:mobile": "node scripts/verify-mobile-browser.mjs"
+  }
+}
