@@ -14,6 +14,9 @@
 
 import http from 'node:http';
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   validateIntent, ActionLease, DEFAULT_LEASE_MS, INTENT_RATE_LIMIT
 } from '../src/core/combat-driver.js';
@@ -23,6 +26,8 @@ import {
 } from '../src/core/match-state.js';
 import { renderPrompt, PROMPT_VERSION } from '../src/prompt/template.js';
 import { AutoReferee } from '../src/duel/auto-referee.js';
+import { acceptWebSocket } from './ws.mjs';
+import { startHostedLLMAgent } from './llm-agent.mjs';
 
 const PORT = Number(process.env.PORT || 8124);
 const HOST = process.env.HOST || '127.0.0.1';
@@ -146,6 +151,7 @@ function createRoom(req, body) {
     publicOrigin: parsePublicOrigin(body.public_origin),
     shareQuery: parseShareQuery(body.share_query),
     seats, usedNonces: new Set(), intentCursor: 0, pendingIntents: [],
+    hostedAgents: [],
     state: createMatchState({
       matchId: id, mode: body.mode || 'elimination',
       seats: seatDefs.map(s => ({ seat: s.seat, team: s.team || 'blue', kind: s.kind || 'engine', name: s.name || s.seat, droneIndex: s.droneIndex ?? -1 })),
@@ -154,6 +160,9 @@ function createRoom(req, body) {
     postgame: { messages: [], receipts: new Map() }
   };
   matches.set(id, m);
+  if (body.llm_config && seats.has('blue')) {
+    m.hostedAgents.push(startHostedLLMAgent(m, 'blue', body.llm_config));
+  }
 
   const entries = {};
   for (const [seat, s] of seats) {
@@ -216,6 +225,8 @@ function createAutoDuel(req, body) {
     publicOrigin: parsePublicOrigin(body.public_origin),
     shareQuery: parseShareQuery(body.share_query),
     auto: true,
+    hostedAgents: [],
+    mapId: ['section07', 'harbor', 'datacenter'].includes(body.map_id) ? body.map_id : 'section07',
     seats, usedNonces: new Set(), intentCursor: 0, pendingIntents: [],
     state: createMatchState({
       matchId: id, mode: 'auto-duel',
@@ -230,7 +241,19 @@ function createAutoDuel(req, body) {
   updateEntity(m.state, 'red', { pos: { x: 0, z: 9.2 }, yaw: 0 });
   updateEntity(m.state, 'blue', { pos: { x: 2.4, z: -7.6 }, yaw: Math.PI });
   matches.set(id, m);
+  // 裁定后自动计入 AI 天梯并停止托管大模型
+  m.onResolved = r => {
+    (m.hostedAgents || []).forEach(a => { try { a.stop(); } catch (_) {} });
+    recordArena(
+      { kind: kinds.red, name: seats.get('red').name },
+      { kind: kinds.blue, name: seats.get('blue').name },
+      r?.winner === 'red' ? 1 : r?.winner === 'blue' ? 0 : .5, 'auto-duel');
+  };
   m.referee = new AutoReferee(m);
+  if (kinds.red === 'agent' && body.llm_red?.api_base)
+    m.hostedAgents.push(startHostedLLMAgent(m, 'red', body.llm_red));
+  if (kinds.blue === 'agent' && body.llm_blue?.api_base)
+    m.hostedAgents.push(startHostedLLMAgent(m, 'blue', body.llm_blue));
 
   // agent 席各得一份专属提示词；engine 席即位即打，无需入口
   const entries = {};
@@ -275,11 +298,12 @@ function spectateJson(m) {
       pos: [Number(e.pos.x.toFixed(2)), Number(e.pos.z.toFixed(2))],
       yaw: Number((e.yaw || 0).toFixed(2)),
       firing: !!(lastFire && now - (lastFire.ts || 0) < 700),
-      label: s.brainLabel || ''
+      label: s.brainLabel || '',
+      thought: s.thought || ''
     };
   };
   return {
-    ok: true, match_id: m.id, mode: st.mode, auto: !!m.auto,
+    ok: true, match_id: m.id, mode: st.mode, auto: !!m.auto, map_id: m.mapId || 'section07',
     status: st.status, tick: st.tick,
     clock_sec: Math.round(st.clockSec), duration_sec: st.durationSec,
     winner: st.result ? st.result.winner : null,
@@ -316,11 +340,15 @@ function createDuel(req, body) {
   const id = 'd_' + rand(6);
   const hostKey = rand(32), guestKey = rand(32);
   const guestKind = ['human', 'agent', 'engine'].includes(body.guest_kind) ? body.guest_kind : 'human';
+  const bestOf = [1, 3, 5].includes(Number(body.best_of)) ? Number(body.best_of) : 1;
+  const mapId = ['section07', 'harbor', 'datacenter'].includes(body.map_id) ? body.map_id : 'section07';
   const m = {
     id, createdAt: Date.now(), expiresAt: Date.now() + MATCH_TTL_MS,
     publicOrigin: parsePublicOrigin(body.public_origin),
     shareQuery: parseShareQuery(body.share_query),
-    guestKind,
+    guestKind, bestOf, mapId,
+    round: 1, scores: { red: 0, blue: 0 },
+    sockets: { red: null, blue: null },
     seats: {
       red: {
         keyHash: hash(hostKey), kind: 'human',
@@ -341,6 +369,7 @@ function createDuel(req, body) {
   const guestEntry = pub(m, req, `/duel/${id}/blue/${guestKey}`, 'view=html');
   return {
     ok: true, match_id: id, host_key: hostKey, guest_kind: guestKind,
+    best_of: bestOf, map_id: mapId,
     guest_entry_url: guestEntry,
     spectator_url: pub(m, req, `/duel/${id}/watch`),
     expires_at: m.expiresAt,
@@ -372,6 +401,8 @@ function duelView(m, seat, since = 0) {
   return {
     ok: true, match_id: m.id, seat, tick: m.tick,
     status: m.status, winner: m.winner,
+    round: m.round || 1, best_of: m.bestOf || 1, scores: m.scores || { red: 0, blue: 0 },
+    map_id: m.mapId || 'section07',
     self: { hp: self.hp, alive: self.alive, joined: self.joined },
     opponent: {
       seat: oSeat, name: other.name, kind: other.kind,
@@ -395,26 +426,42 @@ function duelEvent(m, seat, body) {
     if (m.status !== 'live') return { error: '对局尚未开始（等待双方入座）' };
     const dmg = clampNum(body.damage, 1, 100, 34);
     other.hp = Math.max(0, other.hp - dmg);
+    const need = Math.ceil((m.bestOf || 1) / 2);
+    let roundWon = false;
     if (other.hp <= 0) {
-      other.alive = false;
-      m.status = 'resolved'; m.winner = seat;
+      m.scores = m.scores || { red: 0, blue: 0 };
+      m.scores[seat] = (m.scores[seat] || 0) + 1;
+      if (m.scores[seat] >= need) {
+        other.alive = false;
+        m.status = 'resolved'; m.winner = seat;
+      } else {
+        roundWon = true;
+        m.round = (m.round || 1) + 1;
+        m.seats.red.hp = 100; m.seats.red.alive = true;
+        m.seats.blue.hp = 100; m.seats.blue.alive = true;
+        m.events.push({ cursor: ++m.eventCursor, to: 'red', type: 'round_end', winner: seat, round: m.round, scores: { ...m.scores }, ts: Date.now() });
+        m.events.push({ cursor: ++m.eventCursor, to: 'blue', type: 'round_end', winner: seat, round: m.round, scores: { ...m.scores }, ts: Date.now() });
+      }
     }
     m.events.push({ cursor: ++m.eventCursor, to: oSeat, type: 'incoming_hit', damage: dmg, from: seat, ts: Date.now() });
-    return { hit: true, opponent_hp: other.hp, status: m.status, winner: m.winner };
+    pushDuelSockets(m);
+    return { hit: true, opponent_hp: other.hp, status: m.status, winner: m.winner, round: m.round, scores: m.scores, round_won: roundWon };
   }
   if (type === 'fire') {
     m.events.push({ cursor: ++m.eventCursor, to: oSeat, type: 'opponent_fire', from: seat, ts: Date.now() });
+    pushDuelSockets(m);
     return { fired: true };
   }
   if (type === 'end') {
     if (m.status !== 'resolved') { m.status = 'resolved'; m.winner = oSeat; }
+    pushDuelSockets(m);
     return { ended: true, status: m.status, winner: m.winner };
   }
   return { error: '未知事件类型' };
 }
 
 function duelEntryHtml(m, seat, key, req) {
-  const play = pub(m, req, '/index.html', `duel=${m.id}&seat=${seat}&k=${key}&q=high`);
+  const play = pub(m, req, '/index.html', `duel=${m.id}&seat=${seat}&k=${key}&map=${m.mapId || 'section07'}&q=high`);
   const side = seat === 'red' ? '红方' : '蓝方';
   return page('加入对局 · ' + side, `
 <h1>加入 1v1 对决</h1>
@@ -617,6 +664,92 @@ ${m.postgame.messages.length
     '#c58a4e', m.auto ? '<meta http-equiv="refresh" content="4">' : '');
 }
 
+/* ---------------- AI 竞技场天梯（人类与 AI 同榜 Elo） ----------------
+   · AI 对 AI：服务端执局器裁定后自动入榜（权威）
+   · 人类对 AI：浏览器结算后上报（非权威，节流 + 字段清洗）
+   · 落盘 DATA_DIR/arena.json，进程重启不丢榜
+--------------------------------------------------- */
+const DATA_DIR = process.env.DATA_DIR ||
+  path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.data');
+const ARENA_FILE = path.join(DATA_DIR, 'arena.json');
+const KIND_CN = { human: '人类', agent: '外部 Agent', engine: '内置算法' };
+const arena = { players: {}, recent: [] };
+try {
+  const saved = JSON.parse(fs.readFileSync(ARENA_FILE, 'utf8'));
+  if (saved && typeof saved.players === 'object') arena.players = saved.players;
+  if (Array.isArray(saved?.recent)) arena.recent = saved.recent.slice(-50);
+} catch (_) {}
+let arenaDirty = false;
+setInterval(() => {
+  if (!arenaDirty) return;
+  arenaDirty = false;
+  try { fs.mkdirSync(DATA_DIR, { recursive: true }); fs.writeFileSync(ARENA_FILE, JSON.stringify(arena)); }
+  catch (e) { console.error('[arena] 落盘失败', e.message); }
+}, 4000).unref();
+
+const cleanName = v => String(v ?? '').replace(/[<>&"'`\\]/g, '').trim().slice(0, 24) || '匿名';
+const cleanKind = v => (v === 'human' || v === 'agent') ? v : 'engine';
+
+function arenaEntry(kind, name) {
+  const k = cleanKind(kind), n = cleanName(name), id = k + ':' + n;
+  if (!arena.players[id]) arena.players[id] = { id, name: n, kind: k, rating: 1000, wins: 0, losses: 0, draws: 0 };
+  return arena.players[id];
+}
+
+/** score：1 = a 胜，0 = b 胜，0.5 = 平局 */
+function recordArena(a, b, score, mode) {
+  const A = arenaEntry(a.kind, a.name), B = arenaEntry(b.kind, b.name);
+  if (A === B) return;
+  const ea = 1 / (1 + Math.pow(10, (B.rating - A.rating) / 400));
+  const d = Math.round(32 * (score - ea));
+  A.rating += d; B.rating -= d;
+  if (score === 1) { A.wins++; B.losses++; } else if (score === 0) { A.losses++; B.wins++; } else { A.draws++; B.draws++; }
+  arena.recent.push({ ts: Date.now(), mode, a: A.id, b: B.id, score, delta: d });
+  if (arena.recent.length > 50) arena.recent.splice(0, arena.recent.length - 50);
+  arenaDirty = true;
+}
+
+function leaderboardJson() {
+  const players = Object.values(arena.players)
+    .sort((x, y) => y.rating - x.rating)
+    .slice(0, 20)
+    .map(p => ({ ...p, kind_cn: KIND_CN[p.kind] || p.kind, matches: p.wins + p.losses + p.draws }));
+  return { ok: true, total: Object.keys(arena.players).length, players, recent: arena.recent.slice(-10).reverse() };
+}
+const reportThrottle = new Map();
+
+/* ---------------- 快速匹配队列 + 实时观战广场 ---------------- */
+const quickQueue = [];
+function pushDuelSockets(m) {
+  if (!m.sockets) return;
+  for (const seat of ['red', 'blue']) {
+    const sock = m.sockets[seat];
+    if (sock && sock.open) {
+      const v = duelView(m, seat, sock._cursor || 0);
+      sock._cursor = v.cursor;
+      sock.send(v);
+    }
+  }
+}
+
+function publicRoomsJson() {
+  const now = Date.now();
+  const list = [];
+  for (const m of matches.values()) {
+    if (now > m.expiresAt || m.state.status === MatchStatus.RESOLVED) continue;
+    if (!m.auto) continue;
+    const red = m.seats.get('red'), blue = m.seats.get('blue');
+    list.push({
+      kind: 'auto-duel', match_id: m.id, status: m.state.status,
+      map_id: m.mapId || 'section07',
+      red: { name: red?.name || '红方', kind: red?.kind || 'engine', hp: Math.round(m.state.entities.red?.hp ?? 100) },
+      blue: { name: blue?.name || '蓝方', kind: blue?.kind || 'engine', hp: Math.round(m.state.entities.blue?.hp ?? 100) },
+      clock_sec: Math.round(m.state.clockSec || 0)
+    });
+  }
+  return { ok: true, rooms: list.slice(0, 16), queue_size: quickQueue.filter(q => !q.match && now - q.ts < 25000).length };
+}
+
 /* ---------------- HTTP ---------------- */
 
 function send(res, code, body, type = 'application/json; charset=utf-8') {
@@ -659,6 +792,60 @@ const server = http.createServer(async (req, res) => {
         ok: true, matches: matches.size, duels: duels.size,
         uptime_sec: Math.round(process.uptime()), protocol: PROMPT_VERSION
       });
+
+    /* ---- 实时大厅观战广场 + 一键快速匹配 ---- */
+    if (p === '/api/lobby/rooms' && req.method === 'GET') return json(res, 200, publicRoomsJson());
+    if (p === '/api/duel/quickmatch' && req.method === 'POST') {
+      const body = await readBody(req);
+      const now = Date.now();
+      for (let i = quickQueue.length - 1; i >= 0; i--) {
+        if (now - quickQueue[i].ts > 30000) quickQueue.splice(i, 1);
+      }
+      if (body.ticket_id) {
+        const cur = quickQueue.find(x => x.id === body.ticket_id);
+        if (!cur) return json(res, 200, { ok: true, matched: false, expired: true });
+        if (cur.match) return json(res, 200, { ok: true, matched: true, ...cur.match });
+        return json(res, 200, { ok: true, matched: false, ticket_id: cur.id, waiting: true });
+      }
+      const callsign = cleanName(body.callsign || '玩家');
+      const mapId = ['section07', 'harbor', 'datacenter'].includes(body.map_id) ? body.map_id : 'section07';
+      const bestOf = [1, 3, 5].includes(Number(body.best_of)) ? Number(body.best_of) : 3;
+      const waiter = quickQueue.find(x => !x.match);
+      if (waiter) {
+        const room = createDuel(req, {
+          guest_kind: 'human', host_name: waiter.callsign, guest_name: callsign,
+          best_of: waiter.bestOf, map_id: waiter.mapId,
+          public_origin: body.public_origin, share_query: body.share_query
+        });
+        const guestKey = new URL(room.guest_entry_url).pathname.split('/')[4];
+        waiter.match = { match_id: room.match_id, seat: 'red', key: room.host_key, map_id: waiter.mapId, best_of: waiter.bestOf, opponent: callsign };
+        return json(res, 200, {
+          ok: true, matched: true, match_id: room.match_id, seat: 'blue', key: guestKey,
+          map_id: waiter.mapId, best_of: waiter.bestOf, opponent: waiter.callsign
+        });
+      }
+      const ticket = { id: 'q_' + rand(6), callsign, mapId, bestOf, ts: now, match: null };
+      quickQueue.push(ticket);
+      return json(res, 200, { ok: true, matched: false, ticket_id: ticket.id, waiting: true });
+    }
+
+    /* ---- AI 竞技场天梯 ---- */
+    if (p === '/api/arena/leaderboard' && req.method === 'GET') return json(res, 200, leaderboardJson());
+    if (p === '/api/arena/report' && req.method === 'POST') {
+      const body = await readBody(req);
+      const ip = req.socket.remoteAddress || '?';
+      const last = reportThrottle.get(ip) || 0;
+      // 节流不返回 4xx：浏览器会把失败请求印成控制台错误
+      if (Date.now() - last < 3000) return json(res, 200, { ok: false, throttled: true });
+      reportThrottle.set(ip, Date.now());
+      if (reportThrottle.size > 2000) reportThrottle.clear();
+      const human = { kind: 'human', name: body.callsign };
+      const opp = { kind: body.opponent_kind, name: body.opponent_name };
+      if (cleanKind(opp.kind) === 'human') return json(res, 200, { ok: false, error: '真人对战由服务端裁定，不接受客户端上报' });
+      recordArena(human, opp, body.win ? 1 : 0, String(body.mode || '').slice(0, 20));
+      const me = arenaEntry('human', body.callsign);
+      return json(res, 200, { ok: true, rating: me.rating });
+    }
 
     /* ---- 1v1 对决通道（与 Agent 协议隔离） ---- */
     if (p === '/api/duel' && req.method === 'POST') {
@@ -733,6 +920,7 @@ const server = http.createServer(async (req, res) => {
       if (!m.closeTokenHash || hash(String(body.close_token || '')) !== m.closeTokenHash)
         return json(res, 403, { ok: false, error: '注销凭证无效' });
       try { m.referee?.stop?.(); } catch (_) {}
+      (m.hostedAgents || []).forEach(a => { try { a.stop(); } catch (_) {} });
       matches.delete(m.id);
       return json(res, 200, { ok: true, closed: true });
     }
@@ -931,9 +1119,52 @@ setInterval(() => {
   const now = Date.now();
   for (const [id, m] of matches) if (now > m.expiresAt) {
     try { m.referee?.stop?.(); } catch (_) {}
+    (m.hostedAgents || []).forEach(a => { try { a.stop(); } catch (_) {} });
     matches.delete(id);
   }
 }, 60_000).unref();
+
+/* ---------------- 原生 30Hz WebSocket 实时对决通道 ---------------- */
+server.on('upgrade', (req, socket, head) => {
+  try {
+    const u = new URL(req.url, `http://${req.headers.host || HOST + ':' + PORT}`);
+    const dm = u.pathname.match(/^\/ws\/duel\/([^/]+)$/);
+    if (!dm) { socket.destroy(); return; }
+    const m = duels.get(dm[1]);
+    const seat = u.searchParams.get('seat');
+    const key = u.searchParams.get('k');
+    if (!m || Date.now() > m.expiresAt || !duelSeatOf(m, seat, key)) {
+      socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
+      socket.destroy();
+      return;
+    }
+    const ws = acceptWebSocket(req, socket, head);
+    if (!ws) return;
+    ws._cursor = 0;
+    m.sockets = m.sockets || { red: null, blue: null };
+    if (m.sockets[seat] && m.sockets[seat] !== ws) m.sockets[seat].close();
+    m.sockets[seat] = ws;
+
+    ws.on('message', raw => {
+      try {
+        const msg = JSON.parse(raw);
+        if (msg.kind === 'pose') {
+          duelPose(m, seat, msg);
+          const v = duelView(m, seat, Number(msg.since ?? ws._cursor ?? 0));
+          ws._cursor = v.cursor;
+          ws.send(v);
+        } else if (msg.kind === 'event') {
+          duelEvent(m, seat, msg);
+        }
+      } catch (_) {}
+    });
+    ws.on('close', () => {
+      if (m.sockets && m.sockets[seat] === ws) m.sockets[seat] = null;
+    });
+  } catch (_) {
+    try { socket.destroy(); } catch (_) {}
+  }
+});
 
 server.listen(PORT, HOST, () => {
   console.log(`[第七区] Agent 网关已启动：http://${HOST}:${PORT}`);

@@ -12,7 +12,7 @@
 
 import { AgentDriver } from '../drivers/agent-driver.js';
 import { resolveIntent } from '../core/combat-driver.js';
-import { pushEvent, updateEntity, MatchStatus, TERMINAL } from '../core/match-state.js';
+import { pushEvent, updateEntity, MatchStatus, TERMINAL, segmentBlocked } from '../core/match-state.js';
 
 export const REFEREE_STEP_MS = 100;          // 10Hz 执局
 const DT = REFEREE_STEP_MS / 1000;
@@ -131,6 +131,17 @@ export class AutoReferee {
         yaw: Math.atan2(foePos.x - desired.x, -(foePos.z - desired.z))
       });
       s.brainLabel = label || '';
+      const distNow = Math.hypot(foePos.x - self.x, foePos.z - self.z);
+      const losBlk = segmentBlocked(self, foePos, (st.colliders || []).filter(c => (c.max?.y ?? 3) <= 3.2));
+      if (s.kind !== 'agent') {
+        s.thought = e[seat].hp < 40
+          ? `血量告急(${Math.round(e[seat].hp)}HP) · 距敌 ${distNow.toFixed(1)}m · 拉扯规避`
+          : losBlk
+            ? `视线被掩体遮挡 · 距敌 ${distNow.toFixed(1)}m · 绕侧翼寻找枪线`
+            : `视野开阔(${distNow.toFixed(1)}m) · 锁定对手持续压制`;
+      } else if (!s.thought) {
+        s.thought = `${label || '等待意图'} · 距敌 ${distNow.toFixed(1)}m`;
+      }
       s.lastCtl = { accuracy, fireInterval };
     }
 
@@ -181,6 +192,7 @@ export class AutoReferee {
     }
     st.lastOutcome = '对局结束：' + st.resolvedReason;
     pushEvent(st, 'resolved', st.result);
+    try { this.m.onResolved?.(st.result); } catch (_) {}
     this.stop();
   }
 

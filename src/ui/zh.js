@@ -5,9 +5,9 @@
 
 export const ZH = Object.freeze({
   // 页面 / 品牌
-  docTitle: '第七区 // 黑站行动',
-  brandKicker: '黑站行动 // 模拟训练',
-  brandTitle: '第七区',
+  docTitle: '枫击 MapleStrike · 第七区',
+  brandKicker: '枫击 MAPLESTRIKE // AI-NATIVE 战术竞技场',
+  brandTitle: '枫击',
   objectiveLabel: '任务 // 01',
   objectiveSub: '第七区 · 服务院 · 18:42',
 
@@ -29,7 +29,7 @@ export const ZH = Object.freeze({
   bootAtlas: '正在生成 PBR 材质图集…',
   bootWorld: '正在编译 HDR 环境 / 构建第七区…',
   bootPost: '正在初始化后处理管线…',
-  bootReady: '系统正常 · 检测到 6 个敌方单位 · 等待部署',
+  bootReady: '竞技场在线 · 人类 × AI 同场对抗 · 选择对手后部署',
   bootFailed: '初始化失败',
   bootLoading: '加载中…',
   deploy: '部署',
@@ -62,8 +62,37 @@ export const ZH = Object.freeze({
   reloading: '换弹中',
   pressReload: '按 R 换弹',
   feedHostile: '<b>敌方单位已摧毁</b> · {k}/{total}',
-  feedHeadshot: '<b>爆头</b> · +150',
+  feedHeadshot: '<b>爆头</b> · 致命一击',
   feedIntent: '<b>对手意图已更新</b> · {op}',
+
+  // v3 · 战术系统
+  barrelBoom: '油桶殉爆',
+  barrelKills: '波及击落 {n} 架',
+  empThrown: 'EMP 脉冲雷已投出',
+  empBurst: 'EMP 脉冲释放',
+  empStunned: '瘫痪 {n} 个目标',
+  supplyCooldown: '补给站冷却中 · {s} 秒',
+  supplyDone: '战术补给完成 · 弹药 / 护甲 / EMP',
+  supplyFull: '补给站 · 弹药与护甲已满',
+  streak2: '双杀', streak3: '三杀', streak4: '四杀', streak5: '暴走',
+  streakSub: '连续击杀 × {n}',
+  swarmName: '哨戒无人机编队',
+
+  // v3 · 设置 / 生涯 / 天梯
+  setCallsign: '生涯代号',
+  setSens: '鼠标灵敏度', setAds: '开镜灵敏度倍率', setFov: '视野 FOV',
+  setVolume: '主音量', setMuted: '静音', setInvert: '反转 Y 轴',
+  setDmgNum: '伤害数字', setFps: '性能信息',
+  on: '开', off: '关',
+  careerTitle: '生涯档案',
+  careerEmpty: '尚无战绩 · 打一局就会记录在这里',
+  boardTitle: 'AI 竞技场天梯',
+  boardEmpty: '天梯暂无记录 · 打一局 AI 对战即可上榜',
+  boardOffline: '接入服务离线 · 天梯暂不可用',
+  boardNote: '共 {n} 名参赛者 · 人类与 AI 同榜 Elo',
+  cardCopy: '复制图片',
+  levelUp: '等级提升',
+  rankUp: '段位晋升',
 
   // 选择对手（v2）
   pickerKicker: '作战准备 // 对手配置',

@@ -14,12 +14,13 @@
 ------------------------------------------------------------------ */
 
 import http from 'node:http';
+import net from 'node:net';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const PUBLIC_PORT = Number(process.env.PORT || 3000);
+const PUBLIC_PORT = Number(process.env.PORT || 3107);
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -53,11 +54,9 @@ const GW_PORT = gateway.address().port;
 /* ---------------- 路由判定 ---------------- */
 
 function isGatewayPath(p) {
-  // /duel/ 是 1v1 对决的客端入口页与观战页，同样由网关渲染，
-  // 不能落到静态白名单（否则公网会 404）。
   return p === '/agent' || p === '/g' ||
     p.startsWith('/agent/') || p.startsWith('/g/') ||
-    p.startsWith('/api/') || p.startsWith('/duel/');
+    p.startsWith('/api/') || p.startsWith('/duel/') || p.startsWith('/ws/');
 }
 
 function proxyToGateway(req, res) {
@@ -134,6 +133,25 @@ const server = http.createServer((req, res) => {
   if (isGatewayPath(p)) return proxyToGateway(req, res);
   if (req.method !== 'GET' && req.method !== 'HEAD') return notFound(res);
   return serveStatic(req, res, p);
+});
+
+server.on('upgrade', (req, socket, head) => {
+  let p;
+  try { p = new URL(req.url, `http://${req.headers.host || 'localhost'}`).pathname; }
+  catch { socket.destroy(); return; }
+  if (!isGatewayPath(p)) { socket.destroy(); return; }
+  const upstream = net.connect(GW_PORT, '127.0.0.1', () => {
+    let raw = `${req.method} ${req.url} HTTP/${req.httpVersion}\r\n`;
+    for (let i = 0; i < req.rawHeaders.length; i += 2) {
+      raw += `${req.rawHeaders[i]}: ${req.rawHeaders[i + 1]}\r\n`;
+    }
+    raw += '\r\n';
+    upstream.write(raw);
+    if (head && head.length) upstream.write(head);
+    socket.pipe(upstream).pipe(socket);
+  });
+  upstream.on('error', () => socket.destroy());
+  socket.on('error', () => upstream.destroy());
 });
 
 server.listen(PUBLIC_PORT, '0.0.0.0', () => {

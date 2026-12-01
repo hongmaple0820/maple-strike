@@ -10,25 +10,38 @@ import { EngineDriver } from './drivers/engine-driver.js';
 const BOUND = 11.2;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
+const DRONE_TYPES = [
+  { role: '侦察型', hp: 90, scale: .92, speedMul: 1.25, fireMul: .92, color: 0xff7b34, trim: 0x2c3133 },
+  { role: '突击型', hp: 100, scale: 1.0, speedMul: 1.0, fireMul: .85, color: 0xff3b22, trim: 0x3b2320 },
+  { role: '重装型', hp: 125, scale: 1.14, speedMul: .82, fireMul: 1.1, color: 0xffa822, trim: 0x3c3424 }
+];
+
 class Drone {
   constructor(scene, M, pos, index) {
     this.index = index;
     this.scene = scene;
+    this.archetype = DRONE_TYPES[index % DRONE_TYPES.length];
+    this.role = this.archetype.role;
+    this.maxHp = this.archetype.hp;
     this.group = new THREE.Group();
     this.group.position.copy(pos);
     scene.add(this.group);
 
-    const body = new THREE.Group(); this.group.add(body); this.body = body;
+    const body = new THREE.Group();
+    body.scale.setScalar(this.archetype.scale);
+    this.group.add(body); this.body = body;
 
     const core = new THREE.Mesh(new THREE.IcosahedronGeometry(.30, 1), M.gunmetal);
     core.castShadow = true; body.add(core);
-    // armour petals
+    // armour petals (detachable on damage!)
+    this.petals = [];
     for (let i = 0; i < 6; i++) {
       const a = i / 6 * Math.PI * 2;
       const plate = new THREE.Mesh(new THREE.BoxGeometry(.20, .34, .055), M.paint);
       plate.position.set(Math.cos(a) * .29, 0, Math.sin(a) * .29);
       plate.rotation.y = -a + Math.PI / 2;
       plate.castShadow = true; body.add(plate);
+      this.petals.push(plate);
     }
     const ring = new THREE.Mesh(new THREE.TorusGeometry(.48, .022, 6, 28), M.steel);
     ring.rotation.x = Math.PI / 2; body.add(ring); this.ring = ring;
@@ -83,7 +96,8 @@ class Drone {
     }));
     this.laser.frustumCulled = false; scene.add(this.laser);
 
-    this.hp = 100;
+    this.hp = this.maxHp;
+    this.stunT = 0;
     this.dead = false; this.deadT = 0;
     this.phase = Math.random() * 6.28;
     this.orbit = index % 2 ? 1 : -1;
@@ -96,11 +110,49 @@ class Drone {
     this.accuracy = .55;
     this.fireInterval = 1;
     this.driver = null;
+
+    // 3D floating tactical status bar above drone
+    this.barCanvas = document.createElement('canvas');
+    this.barCanvas.width = 192; this.barCanvas.height = 48;
+    this.barCtx = this.barCanvas.getContext('2d');
+    this.barTex = new THREE.CanvasTexture(this.barCanvas);
+    this.barTex.colorSpace = THREE.SRGBColorSpace;
+    this.barSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: this.barTex, transparent: true, depthTest: true, depthWrite: false
+    }));
+    this.barSprite.scale.set(1.35, .34, 1);
+    this.barSprite.position.set(0, .72, 0);
+    this.group.add(this.barSprite);
+    this.drawBar();
+  }
+
+  drawBar() {
+    if (!this.barCtx) return;
+    const c = this.barCtx, w = 192, h = 48;
+    c.clearRect(0, 0, w, h);
+    c.fillStyle = 'rgba(6,9,12,.72)';
+    c.fillRect(0, 0, w, h);
+    const isAgent = !!this.driver;
+    c.fillStyle = isAgent ? '#49b6ff' : '#e0a458';
+    c.fillRect(0, 0, 5, h);
+    c.font = '600 16px "Microsoft YaHei",sans-serif';
+    c.fillStyle = '#e8e9e6';
+    c.textBaseline = 'top';
+    const tag = isAgent ? 'AI 接管 · ' + this.role : `哨卫 0${this.index + 1} · ${this.role}`;
+    c.fillText(tag, 12, 6);
+    c.fillStyle = 'rgba(255,255,255,.15)';
+    c.fillRect(12, 29, 168, 9);
+    const pct = Math.max(0, Math.min(1, this.hp / this.maxHp));
+    c.fillStyle = isAgent ? '#49b6ff' : (pct > .5 ? '#e0a458' : '#d64b3c');
+    c.fillRect(12, 29, 168 * pct, 9);
+    this.barTex.needsUpdate = true;
   }
 
   dispose() {
     this.scene.remove(this.group, this.laser);
     this.laser.geometry.dispose(); this.laser.material.dispose();
+    if (this.barTex) this.barTex.dispose();
+    if (this.barSprite) this.barSprite.material.dispose();
   }
 }
 
@@ -127,6 +179,7 @@ export class EnemyManager {
     d.eyeMat.color.setHex(0x8fdcff);
     d.eyeMat.emissive.setHex(0x2aa8ff);
     d.eyeLight.color.setHex(0x3aa9ff);
+    d.drawBar();
     return true;
   }
 
@@ -137,6 +190,7 @@ export class EnemyManager {
       d.eyeMat.color.setHex(0xff5a34);
       d.eyeMat.emissive.setHex(0xff3412);
       d.eyeLight.color.setHex(0xff3a18);
+      d.drawBar();
     }
   }
 
@@ -167,6 +221,7 @@ export class EnemyManager {
       d.eyeMat.color.setHex(0x8fdcff);
       d.eyeMat.emissive.setHex(0x2aa8ff);
       d.eyeLight.color.setHex(0x3aa9ff);
+      d.drawBar();
     }
     this.drones.push(d); this.spawned++;
     this.effects.burst(p, V(0, 1, 0), new THREE.Color(.35, .55, .75), 16, 2.2, .045, .8, .1);
@@ -188,28 +243,52 @@ export class EnemyManager {
     };
   }
 
-  hit(mesh, point, normal) {
+  hit(mesh, point, normal, customDmg = null) {
     const d = mesh.userData.drone;
     if (!d || d.dead) return null;
     const head = !!mesh.userData.head;
-    const dmg = head ? 100 : 34;
+    const dmg = customDmg !== null ? customDmg : (head ? 125 : 42);
     d.hp -= dmg;
+    d.drawBar();
+    if (d.petals?.length) {
+      const p = d.petals.pop();
+      if (p) p.visible = false;
+    }
     this.effects.impact(point, normal, 'drone');
     this.audio.impact(true);
-    if (d.hp <= 0) { this.kill(d, point); return { kill: true, head }; }
-    return { kill: false, head };
+    if (d.hp <= 0) { this.kill(d, point); return { kill: true, head, role: d.role }; }
+    return { kill: false, head, role: d.role };
+  }
+
+  /** AoE explosion / EMP damage (red barrel or EMP grenade) */
+  applyExplosion(center, radius, maxDmg, stunSec = 0) {
+    let kills = 0;
+    for (const d of this.drones) {
+      if (d.dead) continue;
+      const dist = d.group.position.distanceTo(center);
+      if (dist <= radius) {
+        const falloff = 1 - (dist / radius) * .75;
+        const dmg = Math.round(maxDmg * falloff);
+        d.hp -= dmg;
+        if (stunSec > 0) d.stunT = Math.max(d.stunT, stunSec);
+        d.drawBar();
+        if (d.hp <= 0) { this.kill(d, d.group.position.clone()); kills++; }
+      }
+    }
+    return kills;
   }
 
   kill(d, point) {
     d.dead = true; d.deadT = 0;
+    if (d.barSprite) d.barSprite.visible = false;
     this.killed++;
     d.vel.set((Math.random() - .5) * 2.5, 1.3, (Math.random() - .5) * 2.5);
     this.effects.explosion(point);
-    this.audio.explosion();
+    this.audio.explosion(point);
     this.effects.burst(point, V(0, 1, 0), new THREE.Color(1, .45, .12), 30, 6, .05, .65, -5);
     d.laser.material.opacity = 0;
-    this.hooks.onKill?.(this.killed, this.totalToKill);
-    this.respawnTimer = 1.6;
+    this.hooks.onKill?.(this.killed, this.totalToKill, d);
+    this.respawnTimer = 1.1;
   }
 
   fire(d, playerPos) {
@@ -221,15 +300,14 @@ export class EnemyManager {
     const dir = aim.sub(from).normalize();
     const mesh = new THREE.Mesh(this.projGeo, this.projMat);
     mesh.position.copy(from);
-    const light = new THREE.PointLight(0xff8a3c, 3.2, 3.5, 2);
-    mesh.add(light);
+    // Avoid per-projectile dynamic PointLight (saves shader recompilation & GPU fillrate; HDR bloom handles emissive color)
     this.scene.add(mesh);
-    this.projectiles.push({ mesh, dir, t: 0, pos: from.clone() });
-    this.audio.enemyShot();
+    this.projectiles.push({ mesh, dir, t: 0, pos: from.clone(), origin: from.clone() });
+    this.audio.enemyShot(from);
     this.effects.burst(from, dir, new THREE.Color(1, .55, .2), 8, 2.4, .03, .25, 0);
   }
 
-  update(dt, t, playerPos, playerAlive) {
+  update(dt, t, playerPos, playerAlive, colliders = []) {
     if (!this.active) return;
     if (this.respawnTimer > 0) {
       this.respawnTimer -= dt;
@@ -251,6 +329,13 @@ export class EnemyManager {
         continue;
       }
 
+      if (d.stunT > 0) {
+        d.stunT -= dt;
+        d.laser.material.opacity = 0;
+        d.body.rotation.z = Math.sin(t * 28) * .18;
+        continue;
+      }
+
       // 决策来自可替换驱动：默认 EngineDriver（与 v1 公式逐行等价），
       // 被接管席位则是 AgentDriver（语义意图 + 动作租约）。
       const toP = new THREE.Vector3().subVectors(playerPos, d.group.position);
@@ -262,10 +347,10 @@ export class EnemyManager {
       });
       const desired = new THREE.Vector3(ctl.desired.x, ctl.desired.y, ctl.desired.z);
       d.accuracy = ctl.accuracy;
-      d.fireInterval = ctl.fireInterval;
+      d.fireInterval = ctl.fireInterval * (d.archetype?.fireMul || 1);
       d.controlLabel = ctl.label;
       const steer = desired.sub(d.group.position);
-      d.vel.addScaledVector(steer, dt * 1.5);
+      d.vel.addScaledVector(steer, dt * 1.5 * (d.archetype?.speedMul || 1));
       d.vel.multiplyScalar(Math.exp(-1.9 * dt));
       d.group.position.addScaledVector(d.vel, dt);
       d.group.position.y = THREE.MathUtils.clamp(d.group.position.y, 1.25, 4.6);
@@ -316,10 +401,20 @@ export class EnemyManager {
         this.effects.spawn(p.pos, V(0, 0, 0), new THREE.Color(1, .48, .16), .035, .22, 4, .1);
       const hitPlayer = playerAlive && p.pos.distanceTo(playerPos) < .62;
       const hitGround = p.pos.y < .06;
+      // 3D AABB cover occlusion check: interior cover blocks enemy projectiles
+      let hitCover = false;
+      for (const c of colliders) {
+        if (c.max.y > 3.5) continue; // skip perimeter walls
+        if (p.pos.x >= c.min.x && p.pos.x <= c.max.x &&
+            p.pos.y >= c.min.y && p.pos.y <= c.max.y &&
+            p.pos.z >= c.min.z && p.pos.z <= c.max.z) {
+          hitCover = true; break;
+        }
+      }
       const out = p.t > 3.2 || Math.abs(p.pos.x) > 13 || Math.abs(p.pos.z) > 13 || p.pos.y > 8;
-      if (hitPlayer || hitGround || out) {
-        if (hitPlayer) { this.hooks.onPlayerHit?.(9 + Math.random() * 7); }
-        else if (hitGround) this.effects.impact(p.pos, V(0, 1, 0), 'concrete');
+      if (hitPlayer || hitGround || hitCover || out) {
+        if (hitPlayer) { this.hooks.onPlayerHit?.(9 + Math.random() * 7, p.origin); }
+        else if (hitGround || hitCover) this.effects.impact(p.pos, V(0, 1, 0), 'concrete');
         this.scene.remove(p.mesh);
         this.projectiles.splice(i, 1);
       }

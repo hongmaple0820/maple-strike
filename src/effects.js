@@ -95,6 +95,13 @@ export class Effects {
     this.flashes = [];
     this.flashGeo = new THREE.SphereGeometry(1, 12, 8);
     this.ringGeo = new THREE.RingGeometry(.82, 1, 32);
+    // 常驻光源池：动态增删 PointLight 会改变光源数量，触发全场材质重编译（卡顿元凶）
+    this.lightPool = [];
+    for (let i = 0; i < 3; i++) {
+      const l = new THREE.PointLight(0xff9a4a, 0, 10, 2);
+      scene.add(l); this.lightPool.push(l);
+    }
+    this.lightHead = 0;
 
     this._v = new THREE.Vector3();
     this._q = new THREE.Quaternion();
@@ -173,6 +180,13 @@ export class Effects {
     }
   }
 
+  _light(color, p) {
+    const l = this.lightPool[this.lightHead];
+    this.lightHead = (this.lightHead + 1) % this.lightPool.length;
+    l.color.setHex(color); l.position.copy(p); l.intensity = 0;
+    return l;
+  }
+
   explosion(p) {
     const flashMat = new THREE.MeshBasicMaterial({
       color: 0xffcf87, transparent: true, opacity: 1,
@@ -185,13 +199,31 @@ export class Effects {
       blending: THREE.AdditiveBlending, depthWrite: false, fog: false
     }));
     ring.position.copy(p); ring.scale.setScalar(.3); sceneAdd(this.scene, ring);
-    const light = new THREE.PointLight(0xff9a4a, 24, 9, 2);
-    light.position.copy(p); sceneAdd(this.scene, light);
-    this.flashes.push({ f, ring, light, t: 0 });
+    const light = this._light(0xff9a4a, p);
+    this.flashes.push({ f, ring, light, t: 0, peak: 24 });
 
     this.burst(p, new THREE.Vector3(0, 1, 0), new THREE.Color(1.0, .48, .13), 46, 7.5, .055, .8, -6);
     this.burst(p, new THREE.Vector3(0, 1, 0), new THREE.Color(1.0, .86, .55), 18, 4.0, .04, .35, -2);
     this.burst(p, new THREE.Vector3(0, 1, 0), new THREE.Color(.22, .21, .20), 22, 1.8, .12, 1.7, .5);
+  }
+
+  /** EMP 脉冲：地面冲击环 + 冷蓝电弧粒子 */
+  emp(p) {
+    const ring = new THREE.Mesh(this.ringGeo, new THREE.MeshBasicMaterial({
+      color: 0x6fd2ff, transparent: true, opacity: .9, side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+    }));
+    ring.position.copy(p); ring.rotation.x = -Math.PI / 2; ring.scale.setScalar(.3);
+    sceneAdd(this.scene, ring);
+    const f = new THREE.Mesh(this.flashGeo, new THREE.MeshBasicMaterial({
+      color: 0x9fe4ff, transparent: true, opacity: .8,
+      blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+    }));
+    f.position.copy(p); f.scale.setScalar(.3); sceneAdd(this.scene, f);
+    const light = this._light(0x5fc8ff, p);
+    this.flashes.push({ f, ring, light, t: 0, peak: 18, emp: true });
+    this.burst(p, new THREE.Vector3(0, 1, 0), new THREE.Color(.45, .85, 1), 60, 8, .045, .7, -1.5);
+    this.burst(p, new THREE.Vector3(0, 1, 0), new THREE.Color(.85, .95, 1), 20, 3, .03, .4, 0);
   }
 
   update(dt, camera) {
@@ -229,12 +261,13 @@ export class Effects {
       const q = x.t / .55;
       x.f.scale.setScalar(.28 + q * 1.9);
       x.f.material.opacity = Math.max(0, 1 - q * 2.6);
-      x.ring.scale.setScalar(.3 + q * 3.6);
-      x.ring.lookAt(camera.position);
+      x.ring.scale.setScalar(.3 + q * (x.emp ? 6.8 : 3.6));
+      if (!x.emp) x.ring.lookAt(camera.position);
       x.ring.material.opacity = Math.max(0, .85 - q * 1.1);
-      x.light.intensity = 24 * Math.max(0, 1 - q * 2.4);
+      x.light.intensity = (x.peak || 24) * Math.max(0, 1 - q * 2.4);
       if (x.t > .55) {
-        this.scene.remove(x.f, x.ring, x.light);
+        x.light.intensity = 0;
+        this.scene.remove(x.f, x.ring);
         x.f.material.dispose(); x.ring.material.dispose();
         this.flashes.splice(i, 1);
       }

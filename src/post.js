@@ -271,7 +271,14 @@ export class PostFX {
 
     this.sun = new THREE.Vector3(0, 1, 0);
     this.quality = 'high';
+    this.punchCA = 0; this.punchExp = 0;
     this.resize();
+  }
+
+  /** 爆炸 / EMP / 重创瞬间的电影级色差与曝光冲击反馈 */
+  pulsePunch(ca = .008, exp = .28) {
+    this.punchCA = Math.max(this.punchCA, ca);
+    this.punchExp = Math.max(this.punchExp, exp);
   }
 
   setQuality(q) {
@@ -386,7 +393,9 @@ export class PostFX {
     this.blit(this.mGod, this.godRT);
 
     // ---------- 7. HDR composite -> LDR sRGB ----------
+    this.punchCA *= .88; this.punchExp *= .88;
     const c = this.mComposite.uniforms;
+    c.uExposure.value = 1.12 + this.punchExp;
     c.tScene.value = this.sceneRT.texture;
     c.tWeapon.value = this.weaponRT.texture;
     c.tAO.value = this.aoRT.texture;
@@ -399,6 +408,7 @@ export class PostFX {
     // ---------- 8. present ----------
     this.mPresent.uniforms.tSrc.value = this.ldrRT.texture;
     this.mPresent.uniforms.uTime.value = time;
+    this.mPresent.uniforms.uCA.value = .0013 + this.punchCA;
     this.blit(this.mPresent, null);
   }
 }

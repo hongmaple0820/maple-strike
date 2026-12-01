@@ -1,24 +1,33 @@
-/* Fully synthesized sound. No files, no network, no licences. */
+import * as THREE from 'three';
+
+/* Fully synthesized sound. No files, no network, no licences.
+   v3: HRTF 3D 空间音效（听声辨位）· 武器差异化枪声 · 主音量 / 静音 */
+
+const GUNS = {
+  mk18: { hp: 1500, body: 420, thump: 150, gain: 1, tail: 1 },
+  mp7: { hp: 2200, body: 600, thump: 190, gain: .78, tail: .75 },
+  m24: { hp: 900, body: 300, thump: 92, gain: 1.35, tail: 1.7 },
+  m870: { hp: 700, body: 240, thump: 78, gain: 1.42, tail: 1.35 }
+};
+const _f = new THREE.Vector3(), _u = new THREE.Vector3();
 
 export class AudioEngine {
-  constructor() { this.ready = false; this.muted = false; }
+  constructor() { this.ready = false; this.muted = false; this.volume = .8; }
 
   init() {
     if (this.ready) return;
     const C = window.AudioContext || window.webkitAudioContext;
     if (!C) return;
     const ctx = this.ctx = new C();
-    this.master = ctx.createGain(); this.master.gain.value = .55;
+    this.master = ctx.createGain(); this.master.gain.value = this.muted ? 0 : this.volume * .7;
     this.master.connect(ctx.destination);
 
-    // gentle bus compression so gunfire doesn't clip
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -14; comp.knee.value = 22; comp.ratio.value = 5;
     comp.attack.value = .003; comp.release.value = .22;
     comp.connect(this.master);
     this.bus = comp;
 
-    // algorithmic room reverb
     const len = Math.floor(ctx.sampleRate * 1.15);
     const imp = ctx.createBuffer(2, len, ctx.sampleRate);
     for (let ch = 0; ch < 2; ch++) {
@@ -44,6 +53,41 @@ export class AudioEngine {
 
   resume() { if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); }
   get t() { return this.ctx.currentTime; }
+
+  setVolume(v, muted) {
+    this.volume = Math.max(0, Math.min(1, Number(v) || 0));
+    this.muted = !!muted;
+    if (this.master) this.master.gain.setTargetAtTime(this.muted ? 0 : this.volume * .7, this.ctx.currentTime, .04);
+  }
+
+  /** 每帧同步听者（相机）位姿，HRTF 靠它把声源放到正确方位。 */
+  setListener(cam) {
+    if (!this.ready) return;
+    const L = this.ctx.listener, p = cam.position;
+    _f.set(0, 0, -1).applyQuaternion(cam.quaternion);
+    _u.set(0, 1, 0).applyQuaternion(cam.quaternion);
+    if (L.positionX) {
+      L.positionX.value = p.x; L.positionY.value = p.y; L.positionZ.value = p.z;
+      L.forwardX.value = _f.x; L.forwardY.value = _f.y; L.forwardZ.value = _f.z;
+      L.upX.value = _u.x; L.upY.value = _u.y; L.upZ.value = _u.z;
+    } else {
+      L.setPosition(p.x, p.y, p.z);
+      L.setOrientation(_f.x, _f.y, _f.z, _u.x, _u.y, _u.z);
+    }
+  }
+
+  /** 为一次性声源创建 HRTF 声像；返回可作为 dest 的节点。 */
+  spatial(pos, reverb = true) {
+    if (!pos || !this.ready || this.muted) return null;
+    const p = this.ctx.createPanner();
+    p.panningModel = 'HRTF'; p.distanceModel = 'inverse';
+    p.refDistance = 2.2; p.maxDistance = 80; p.rolloffFactor = 1.05;
+    if (p.positionX) { p.positionX.value = pos.x; p.positionY.value = pos.y; p.positionZ.value = pos.z; }
+    else p.setPosition(pos.x, pos.y, pos.z);
+    p.connect(this.bus);
+    if (reverb) p.connect(this.send);
+    return p;
+  }
 
   noise(dur, gain, filterType, freq, q = 1, dest = null, when = 0) {
     if (!this.ready) return;
@@ -75,15 +119,18 @@ export class AudioEngine {
     return o;
   }
 
-  gunshot() {
+  gunshot(kind = 'mk18') {
     if (!this.ready || this.muted) return;
-    const v = .92 + Math.random() * .16;
-    this.noise(.075, .48 * v, 'highpass', 1500, .7, this.bus);
-    this.noise(.20, .30 * v, 'bandpass', 420, .8, this.send);
-    this.tone(150, 42, .17, .55 * v, 'sine', this.bus);
+    const g = GUNS[kind] || GUNS.mk18;
+    const v = (.92 + Math.random() * .16) * g.gain;
+    this.noise(.075 * g.tail, .48 * v, 'highpass', g.hp, .7, this.bus);
+    this.noise(.20 * g.tail, .30 * v, 'bandpass', g.body, .8, this.send);
+    this.tone(g.thump, 42, .17 * g.tail, .55 * v, 'sine', this.bus);
     this.tone(980, 210, .045, .16 * v, 'square', this.bus);
-    this.noise(.42, .075, 'lowpass', 900, .6, this.send, .015);
-    this.tone(58, 32, .30, .18, 'sine', this.bus, .01);
+    this.noise(.42 * g.tail, .075 * g.gain, 'lowpass', 900, .6, this.send, .015);
+    this.tone(58, 32, .30 * g.tail, .18 * g.gain, 'sine', this.bus, .01);
+    if (kind === 'm870') { this.noise(.06, .14, 'bandpass', 1400, 2, this.bus, .32); this.noise(.06, .14, 'bandpass', 1000, 2, this.bus, .45); }
+    if (kind === 'm24') { this.noise(.05, .12, 'bandpass', 2000, 3, this.bus, .30); this.tone(420, 260, .05, .06, 'triangle', this.bus, .42); }
   }
 
   dryFire() { this.tone(1600, 500, .035, .09, 'square'); this.noise(.04, .06, 'highpass', 3000); }
@@ -103,14 +150,15 @@ export class AudioEngine {
     if (Math.random() < .3) this.noise(.04, .022, 'highpass', 3200);
   }
 
-  impact(metal = false) {
+  impact(metal = false, pos = null) {
     if (!this.ready || this.muted) return;
+    const d = this.spatial(pos);
     if (metal) {
-      this.tone(1900 + Math.random() * 900, 700, .16, .075, 'triangle', this.send);
-      this.noise(.06, .06, 'highpass', 3000);
+      this.tone(1900 + Math.random() * 900, 700, .16, .075, 'triangle', d || this.send);
+      this.noise(.06, .06, 'highpass', 3000, 1, d);
     } else {
-      this.noise(.10, .10, 'bandpass', 700 + Math.random() * 500, 1.1, this.send);
-      this.tone(160, 70, .08, .05, 'sine');
+      this.noise(.10, .10, 'bandpass', 700 + Math.random() * 500, 1.1, d || this.send);
+      this.tone(160, 70, .08, .05, 'sine', d);
     }
   }
 
@@ -120,18 +168,40 @@ export class AudioEngine {
     if (kill) this.tone(1700, 1100, .10, .055, 'sine', null, .05);
   }
 
-  enemyShot() {
+  enemyShot(pos = null) {
     if (!this.ready || this.muted) return;
-    this.tone(1300, 240, .18, .075, 'sawtooth', this.send);
-    this.noise(.10, .055, 'bandpass', 2400, 3, this.bus);
+    const d = this.spatial(pos);
+    this.tone(1300, 240, .18, d ? .14 : .075, 'sawtooth', d || this.send);
+    this.noise(.10, d ? .10 : .055, 'bandpass', 2400, 3, d || this.bus);
   }
 
-  explosion() {
+  explosion(pos = null) {
     if (!this.ready || this.muted) return;
-    this.noise(.55, .40, 'lowpass', 700, .8, this.bus);
+    const d = this.spatial(pos);
+    this.noise(.55, .40, 'lowpass', 700, .8, d || this.bus);
     this.noise(.9, .20, 'lowpass', 300, .7, this.send, .02);
     this.tone(95, 28, .62, .42, 'sine', this.bus);
-    this.tone(220, 60, .22, .11, 'sawtooth', this.bus);
+    this.tone(220, 60, .22, .11, 'sawtooth', d || this.bus);
+  }
+
+  emp(pos = null) {
+    if (!this.ready || this.muted) return;
+    const d = this.spatial(pos);
+    this.tone(2600, 90, .7, .16, 'sawtooth', d || this.bus);
+    this.tone(60, 30, .8, .3, 'sine', this.bus);
+    this.noise(.5, .16, 'highpass', 3800, .7, d || this.send);
+    for (let i = 0; i < 4; i++) this.noise(.03, .08, 'bandpass', 5000, 6, d || this.bus, .1 + i * .09);
+  }
+
+  supply() {
+    if (!this.ready || this.muted) return;
+    [660, 880, 1320].forEach((f, i) => this.tone(f, f * .98, .12, .07, 'sine', null, i * .07));
+    this.noise(.08, .08, 'bandpass', 1600, 2, null, .02);
+  }
+
+  streak(n = 2) {
+    if (!this.ready || this.muted) return;
+    for (let i = 0; i < Math.min(4, n); i++) this.tone(900 + i * 220, 880 + i * 220, .09, .07, 'triangle', null, i * .06);
   }
 
   hurt() {
@@ -144,12 +214,10 @@ export class AudioEngine {
 
   startAmbience() {
     const c = this.ctx;
-    // distant wind / ventilation
     const src = c.createBufferSource(); src.buffer = this.noiseBuf; src.loop = true;
     const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 240; f.Q.value = .4;
     const g = c.createGain(); g.gain.value = .045;
     src.connect(f); f.connect(g); g.connect(this.bus); src.start();
-    // low electrical hum
     const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = 51;
     const o2 = c.createOscillator(); o2.type = 'sine'; o2.frequency.value = 102.5;
     const hg = c.createGain(); hg.gain.value = .012;

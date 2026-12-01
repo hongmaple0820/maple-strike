@@ -28,6 +28,8 @@ export class Soldier {
     this.hp = 100;
     this.alive = true;
     this.flashT = 0;
+    this.flinchT = 0;
+    this.fireFlashT = 0;
     this.deadT = 0;
     this.walkPhase = 0;
     this.speed = 0;
@@ -66,40 +68,56 @@ export class Soldier {
       return m;
     };
 
-    /* ---- 躯干 / 护甲 ---- */
-    this.torso = add(box(.56, .62, .30), this.armor, 0, 1.15, 0);
-    add(box(.44, .34, .10), this.plate, 0, 1.22, .17);              // 胸甲
-    add(box(.12, .30, .04), this.trim, 0, 1.22, .225);              // 队伍识别条
-    add(box(.50, .12, .32), this.cloth, 0, .86, 0);                 // 腰带
-    add(box(.42, .34, .14), this.plate, 0, 1.14, -.20);             // 背板
-    add(box(.16, .24, .12), this.armor, -.20, .86, .02);            // 弹匣袋
-    add(box(.16, .24, .12), this.armor, .20, .86, .02);
+    /* ---- 躯干 / 战术胸挂 / 无线电背包 ---- */
+    this.torso = add(box(.54, .60, .28), this.armor, 0, 1.15, 0);
+    add(box(.44, .34, .10), this.plate, 0, 1.22, .16);              // 前防弹插板
+    add(box(.10, .28, .04), this.trim, 0, 1.22, .215);              // 队伍识别条
+    for (const sx of [-1, 1]) {
+      add(box(.13, .14, .10), this.cloth, sx * .15, 1.02, .18, this.group, false); // 三联弹匣包
+      add(box(.18, .12, .24), this.plate, sx * .34, 1.43, 0, this.group, false);   // 肩甲
+      add(box(.04, .08, .25), this.trim, sx * .43, 1.43, 0, this.group, false);    // 肩部识别灯
+    }
+    add(box(.50, .11, .32), this.cloth, 0, .86, 0);                 // 战术腰带
+    add(box(.38, .40, .18), this.plate, 0, 1.18, -.22);             // 无线电战术背包
+    add(cyl(.012, .012, .45, 6), this.plate, -.13, 1.56, -.26, this.group, false); // 背部通信天线
+    add(box(.05, .05, .03), this.trim, .10, 1.32, -.32, this.group, false);        // 背部信标灯
 
-    /* ---- 头部 ---- */
+    /* ---- 头部（圆顶战术头盔 + 护目镜 + 耳机） ---- */
     this.head = new THREE.Group(); this.head.position.set(0, 1.62, 0);
     this.group.add(this.head);
-    add(box(.30, .30, .30), this.armor, 0, 0, 0, this.head, true, true);
-    add(box(.31, .11, .06), this.visor, 0, .01, .165, this.head, false);
-    add(box(.33, .07, .33), this.plate, 0, .16, 0, this.head, false);
-    add(box(.045, .12, .045), this.trim, .16, .06, .10, this.head, false);
+    add(new THREE.SphereGeometry(.175, 14, 10), this.armor, 0, .01, 0, this.head, true, true);
+    add(box(.28, .10, .11), this.visor, 0, .005, .135, this.head, false);
+    add(box(.31, .06, .31), this.plate, 0, .145, -.01, this.head, false);
+    for (const sx of [-1, 1]) add(cyl(.055, .055, .04, 10), this.plate, sx * .17, 0, 0, this.head, false);
+    add(box(.035, .11, .035), this.trim, .16, .08, .08, this.head, false);
 
-    /* ---- 双臂（持枪姿态） ---- */
+    /* ---- 双臂（持枪姿态 + 肘部护具） ---- */
     this.armL = new THREE.Group(); this.armL.position.set(-.38, 1.38, 0);
     this.armR = new THREE.Group(); this.armR.position.set(.38, 1.38, 0);
     this.group.add(this.armL, this.armR);
-    add(box(.17, .50, .18), this.armor, 0, -.23, .04, this.armL);
-    add(box(.17, .50, .18), this.armor, 0, -.23, .04, this.armR);
+    add(cyl(.082, .072, .48, 10), this.armor, 0, -.23, .04, this.armL);
+    add(cyl(.082, .072, .48, 10), this.armor, 0, -.23, .04, this.armR);
+    add(box(.12, .12, .13), this.plate, 0, -.22, .08, this.armL, false);
+    add(box(.12, .12, .13), this.plate, 0, -.22, .08, this.armR, false);
     this.armL.rotation.x = -1.05; this.armR.rotation.x = -.75;
     this.armL.rotation.z = .25; this.armR.rotation.z = -.18;
 
-    /* ---- 步枪 ---- */
+    /* ---- 步枪 + 3D 枪口焰 ---- */
     this.rifle = new THREE.Group();
     this.rifle.position.set(.10, 1.18, .42);
     this.group.add(this.rifle);
-    add(box(.09, .10, .72), this.plate, 0, 0, 0, this.rifle, false);
-    add(box(.06, .06, .34), this.plate, 0, .02, .50, this.rifle, false);
-    add(box(.07, .17, .10), this.cloth, 0, -.13, -.12, this.rifle, false);
-    add(box(.05, .09, .16), this.plate, 0, .10, -.04, this.rifle, false);
+    add(box(.085, .095, .72), this.plate, 0, 0, 0, this.rifle, false);
+    add(cyl(.026, .026, .38, 10), this.plate, 0, .02, .52, this.rifle, false).rotation.x = Math.PI / 2;
+    add(box(.065, .17, .09), this.cloth, 0, -.13, -.12, this.rifle, false);
+    add(box(.048, .085, .16), this.plate, 0, .095, -.04, this.rifle, false);
+    this.muzzleFlash = new THREE.Mesh(
+      new THREE.ConeGeometry(.09, .28, 7, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xffc878, transparent: true, opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+    );
+    this.muzzleFlash.rotation.x = Math.PI / 2;
+    this.muzzleFlash.position.set(0, .02, .84);
+    this.muzzleFlash.visible = false;
+    this.rifle.add(this.muzzleFlash);
 
     /* ---- 双腿 ---- */
     this.legL = new THREE.Group(); this.legL.position.set(-.16, .84, 0);
@@ -178,7 +196,8 @@ export class Soldier {
     this.flashT = .18;
   }
 
-  hitFlash() { this.flashT = .22; }
+  hitFlash() { this.flashT = .22; this.flinchT = .18; }
+  fireFlash() { this.fireFlashT = .09; }
 
   die() {
     if (!this.alive) return;
@@ -225,7 +244,20 @@ export class Soldier {
     this.armR.rotation.x = -.75 + swing * .22;
     g.position.y = Math.sin(t * 1.7 + this.walkPhase) * .012 + Math.abs(swing) * .035;
 
-    // 受击闪红
+    // 受击闪红 + 受击硬直 + 枪口焰
+    if (this.flinchT > 0) {
+      this.flinchT = Math.max(0, this.flinchT - dt);
+      this.head.rotation.x = -(this.flinchT / .18) * .28;
+    } else this.head.rotation.x = 0;
+
+    if (this.muzzleFlash) {
+      if (this.fireFlashT > 0) {
+        this.fireFlashT -= dt;
+        this.muzzleFlash.visible = true;
+        this.muzzleFlash.rotation.z = Math.random() * 6.28;
+      } else this.muzzleFlash.visible = false;
+    }
+
     if (this.flashT > 0) {
       this.flashT -= dt;
       const f = Math.max(0, this.flashT / .22);

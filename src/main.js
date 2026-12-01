@@ -11,8 +11,16 @@ import { AgentSession } from './net/agent-session.js';
 import { AgentDriver } from './drivers/agent-driver.js';
 import { createMatchState, MatchStatus, updateEntity } from './core/match-state.js';
 import { DuelSession } from './duel/duel-session.js';
-import { NetworkOpponent, LocalOpponent, AgentOpponent } from './duel/duel-driver.js';
+import { NetworkOpponent, LocalOpponent, AgentOpponent, AI_PERSONAS } from './duel/duel-driver.js';
 import { Soldier } from './duel/soldier.js';
+import { ARSENAL, MAX_GRENADES } from './arsenal.js';
+import { loadSettings, saveSettings } from './settings.js';
+import { Career, MEDALS } from './career.js';
+import { renderBattleCard } from './battle-card.js';
+import { getMapConfig } from './maps.js';
+import { SKINS, getSkin } from './skins.js';
+import { Wingman, WINGMAN_ORDERS } from './duel/wingman.js';
+import { ReplayRecorder, loadReplays } from './replay.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -22,6 +30,11 @@ const nextFrame = () => new Promise(r => requestAnimationFrame(() => setTimeout(
 const canvas = $('gl');
 const dom = {
   hud: $('hud'), cross: $('cross'), hit: $('hit'), hint: $('hint'),
+  supplyHint: $('supplyHint'), scope: $('scope'), dmgArc: $('dmgArc'), dmgNums: $('dmgNums'),
+  streakBanner: $('streakBanner'), streakTitle: $('streakTitle'), streakSub: $('streakSub'),
+  roundBanner: $('roundBanner'), roundTitle: $('roundTitle'), roundSub: $('roundSub'),
+  minimap: $('minimap'), objsub: $('objsub'),
+  compassTrack: $('compassTrack'), weaponDock: $('weaponDock'), empSlot: $('empSlot'),
   hpnum: $('hpnum'), hpbar: $('hpbar'), armorbar: $('armorbar'), hpstate: $('hpstate'),
   ammonum: $('ammonum'), wname: $('wname'), firemode: $('firemode'),
   reloadbar: $('reloadbar'), reloadfill: $('reloadbar').firstElementChild,
@@ -33,6 +46,13 @@ const dom = {
   lobbybtn: $('lobbybtn'), lobbyendbtn: $('lobbyendbtn'),
   endkicker: $('endkicker'), endtitle: $('endtitle'), endmsg: $('endmsg'),
   endkills: $('endkills'), endscore: $('endscore'), endacc: $('endacc'),
+  endRank: $('endRank'), endElo: $('endElo'), endXp: $('endXp'), endXpBar: $('endXpBar'),
+  shareCardBtn: $('shareCardBtn'), watchReplayBtn: $('watchReplayBtn'),
+  wingmanHud: $('wingmanHud'), wingHp: $('wingHp'), wingBar: $('wingBar'),
+  wingThink: $('wingThink'), wingOrders: $('wingOrders'),
+  replayHud: $('replayHud'), replayMeta: $('replayMeta'), replaySeek: $('replaySeek'),
+  replayPlayBtn: $('replayPlayBtn'), replaySpeedBtn: $('replaySpeedBtn'),
+  replayExit: $('replayExit'), replayTime: $('replayTime'),
   oppgrid: $('oppgrid'), oppnote: $('oppnote'),
   oppHud: $('oppHud'), oppSource: $('oppSource'), oppThink: $('oppThink'), oppLease: $('oppLease'),
   invite: $('invitescreen'), inviteEntry: $('inviteEntry'), invitePrompt: $('invitePrompt'),
@@ -44,16 +64,72 @@ const dom = {
   invitePromptLabel: $('invitePromptLabel'),
   invitePrompt2: $('invitePrompt2'), invitePromptCard2: $('invitePromptCard2'),
   invitePromptLabel2: $('invitePromptLabel2'), copyPrompt2: $('copyPrompt2'),
-  sourcePick: $('sourcePick'), autoPick: $('autoPick'),
+  inviteEntryCard: $('inviteEntryCard'), inviteWatchCard: $('inviteWatchCard'), inviteWarnBar: $('inviteWarnBar'),
+  sourcePick: $('sourcePick'), personaPick: $('personaPick'), autoPick: $('autoPick'),
   specHud: $('specHud'), specClock: $('specClock'), specStatus: $('specStatus'),
-  specRedName: $('specRedName'), specRedHp: $('specRedHp'), specRedBar: $('specRedBar'), specRedLabel: $('specRedLabel'),
-  specBlueName: $('specBlueName'), specBlueHp: $('specBlueHp'), specBlueBar: $('specBlueBar'), specBlueLabel: $('specBlueLabel'),
-  specFeed: $('specFeed'), specExit: $('specExit'),
+  specRedName: $('specRedName'), specRedHp: $('specRedHp'), specRedBar: $('specRedBar'), specRedLabel: $('specRedLabel'), specRedThought: $('specRedThought'),
+  specBlueName: $('specBlueName'), specBlueHp: $('specBlueHp'), specBlueBar: $('specBlueBar'), specBlueLabel: $('specBlueLabel'), specBlueThought: $('specBlueThought'),
+  specFeed: $('specFeed'), specExit: $('specExit'), specCamBar: $('specCamBar'),
   specBanner: $('specBanner'), specBannerKicker: $('specBannerKicker'),
   specBannerTitle: $('specBannerTitle'), specBannerMsg: $('specBannerMsg'),
   duelBarWrap: $('duelBarWrap'), duelHpText: $('duelHpText'), duelOppHp: $('duelOppHp'),
-  duelGuestBanner: $('duelGuestBanner')
+  duelGuestBanner: $('duelGuestBanner'),
+  lobbyRank: $('lobbyRank'), lobbyCallsign: $('lobbyCallsign'), lobbyStats: $('lobbyStats'),
+  openCareer: $('openCareer'), openBoard: $('openBoard'), openSettings: $('openSettings'),
+  openPlaza: $('openPlaza'), openLLM: $('openLLM'), openArmory: $('openArmory'),
+  pauseSettings: $('pauseSettings'), loadoutBar: $('loadoutBar'),
+  settingsModal: $('settingsModal'), careerModal: $('careerModal'),
+  boardModal: $('boardModal'), cardModal: $('cardModal'),
+  plazaModal: $('plazaModal'), llmModal: $('llmModal'), armoryModal: $('armoryModal'),
+  skinGrid: $('skinGrid'), medalGrid: $('medalGrid'),
+  plazaRooms: $('plazaRooms'), qmStatus: $('qmStatus'), quickMatchBtn: $('quickMatchBtn'),
+  llmEnabled: $('llmEnabled'), llmBase: $('llmBase'), llmModel: $('llmModel'),
+  llmKey: $('llmKey'), llmStyle: $('llmStyle'), saveLLMBtn: $('saveLLMBtn'), presetOllama: $('presetOllama'),
+  careerBody: $('careerBody'), boardBody: $('boardBody'),
+  cardPreview: $('cardPreview'), downloadCard: $('downloadCard'), copyCardBtn: $('copyCardBtn'),
+  setCallsign: $('setCallsign'), setSens: $('setSens'), setSensVal: $('setSensVal'),
+  setAds: $('setAds'), setAdsVal: $('setAdsVal'), setFov: $('setFov'), setFovVal: $('setFovVal'),
+  setVol: $('setVol'), setVolVal: $('setVolVal'), setMuted: $('setMuted'),
+  setInvert: $('setInvert'), setDmgNum: $('setDmgNum'), setFps: $('setFps'),
+  touchHud: $('touchHud'), joyZone: $('joyZone'), joyKnob: $('joyKnob'),
+  tFire: $('tFire'), tAds: $('tAds'), tReload: $('tReload'), tSwap: $('tSwap'), tEmp: $('tEmp')
 };
+
+/* ---------------- settings & career ---------------- */
+const settings = loadSettings();
+const career = new Career();
+let loadoutIndex = 0;
+let selectedPersona = 'sentinel';
+let currentMapId = (() => {
+  const m = new URLSearchParams(location.search).get('map');
+  return ['section07', 'harbor', 'datacenter'].includes(m) ? m : 'section07';
+})();
+let duelBestOf = 1;
+let wingmanEnabled = false;
+let allyWing = null, enemyWing = null;
+const recorder = new ReplayRecorder();
+let lastSavedReplay = null;
+const replayState = {
+  active: false, data: null, cursor: 0, paused: false, speed: 1,
+  camMode: 'orbit', orbitYaw: .7, orbitPitch: .42, radius: 13.5,
+  actors: new Map(), playerActor: null, lastFrameIdx: -1
+};
+let roundBannerT = 0;
+let lastBattleReport = null;
+let lastCardUrl = '';
+const LLM_KEY = 'maplestrike.llm.v1';
+const llmConfig = (() => {
+  try {
+    const raw = JSON.parse(localStorage.getItem(LLM_KEY) || '{}');
+    return { enabled: !!raw.enabled, api_base: raw.api_base || '', model: raw.model || 'deepseek-chat', api_key: raw.api_key || '', style: raw.style || '均衡战术' };
+  } catch { return { enabled: false, api_base: '', model: 'deepseek-chat', api_key: '', style: '均衡战术' }; }
+})();
+function saveLLMConfig() { try { localStorage.setItem(LLM_KEY, JSON.stringify(llmConfig)); } catch (_) {} }
+function activeLLMPayload() {
+  return (llmConfig.enabled && llmConfig.api_base)
+    ? { api_base: llmConfig.api_base, api_key: llmConfig.api_key, model: llmConfig.model, style: llmConfig.style }
+    : null;
+}
 
 /* ---------------- renderer ---------------- */
 const renderer = new THREE.WebGLRenderer({
@@ -69,7 +145,7 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
 renderer.setSize(innerWidth, innerHeight, false);
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(74, innerWidth / innerHeight, .06, 500);
+const camera = new THREE.PerspectiveCamera(settings.fov, innerWidth / innerHeight, .06, 500);
 camera.rotation.order = 'YXZ';
 scene.add(camera);
 
@@ -82,18 +158,25 @@ let assets, world, post, weapon, effects, audio, enemies;
 let state = 'boot';
 let quality = (() => {
   const q = new URLSearchParams(location.search).get('q');
-  return ['low', 'high', 'ultra'].includes(q) ? q : 'high';
+  if (['low', 'high', 'ultra'].includes(q)) return q;
+  return settings.quality || 'high';
 })();
 let t = 0, last = performance.now(), acc = 0, fade = 1, targetFade = 1;
 const FIXED_DT = 1 / 60, MAX_FRAME = .25, MAX_STEPS = 15;
-let hitT = 0, damageT = 0, muzzleShake = 0;
+let hitT = 0, damageT = 0, dmgArcT = 0, dmgArcPos = null, muzzleShake = 0;
 let fpsAcc = 0, fpsFrames = 0, fpsVal = 60, drawCalls = 0;
+let matchStartT = 0;
 
 const keys = Object.create(null);
-// 指针锁是否真的拿到过：requestPointerLock 可能被拒绝（无手势/内嵌/无头），
-// 不能在「从没锁上」时判定为暂停，否则 ESC 恢复会立刻被弹回暂停页。
 let pointerLocked = false;
-const mouse = { dx: 0, dy: 0, down: false, right: false };
+const mouse = { dx: 0, dy: 0, down: false, right: false, semiLock: false };
+const touchMove = { x: 0, z: 0 };
+const grenades = [];
+
+function makeWeaponSlots() {
+  return ARSENAL.map(w => ({ ammo: w.mag, reserve: w.reserve }));
+}
+
 const player = {
   pos: new THREE.Vector3(0, 0, 9.2),
   vel: new THREE.Vector3(),
@@ -101,34 +184,31 @@ const player = {
   feetY: 0, vy: 0, grounded: true,
   crouch: 0, sprint: false, bob: 0, landing: 0,
   hp: 100, armor: 100, alive: true,
-  ammo: 30, reserve: 120, magSize: 30,
+  weaponIdx: 0, lastWeaponIdx: 1, weapons: makeWeaponSlots(),
+  ammo: 30, reserve: 120, magSize: 30, grenades: MAX_GRENADES,
   reloading: false, reloadT: 0, fireT: 0, ads: 0,
-  shots: 0, hits: 0, kills: 0, score: 0,
+  shots: 0, hits: 0, headshots: 0, damageDealt: 0, kills: 0, score: 0,
+  streak: 0, streakT: 0, streakBannerT: 0,
   recoilPitch: 0, recoilYaw: 0
 };
+const curWeapon = () => ARSENAL[player.weaponIdx] || ARSENAL[0];
 const raycaster = new THREE.Raycaster();
 raycaster.far = 140;
-const tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3();
+const tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3(), tmpProj = new THREE.Vector3();
 const forward = new THREE.Vector3(), right = new THREE.Vector3();
 
 /* ---------------- opponent / agent session (v2) ---------------- */
-// 线上为「静态站 + 网关」同源单端口服务，默认走相对路径（同源）。
-// 本地把两个服务分开跑时，用 ?gw=http://127.0.0.1:8124 显式指向独立网关。
 const GATEWAY = (() => {
   const g = new URLSearchParams(location.search).get('gw');
   return g ? g.replace(/\/$/, '') : '';
 })();
-let opponentKind = 'engine';       // engine | agent | duel-human | duel-ai | auto-duel
-// 邀请页建的房间：房主返回/回大厅时主动注销，别让空房间挂满 TTL
-let openRoom = null;               // { kind:'match'|'duel', id, token }
+let opponentKind = 'engine';
+let openRoom = null;
 let session = null, agentDriver = null, matchState = null, roomInfo = null;
-let agentWaitT = 0, lastOutcome = null, agentSeat = 'blue';
+let lastOutcome = null, agentSeat = 'blue';
 const AGENT_DRONE_INDEX = 0;
 
-/* ---------------- 1v1 对决（v3） ----------------
-   房主在作战准备里选「双人对战 / AI 单挑」；客端通过 ?duel=&seat=&k= 入座。
-   所有对决逻辑都在 duel.active 分支内，原清剿战路径保持逐行等价。
---------------------------------------------------- */
+/* ---------------- 1v1 对决（v3） & 观战（v4） ---------------- */
 const duelParams = (() => {
   const q = new URLSearchParams(location.search);
   const id = q.get('duel');
@@ -139,10 +219,6 @@ const duelParams = (() => {
     key: q.get('k') || ''
   };
 })();
-/* ---------------- AI 对 AI 观战（v4） ----------------
-   ?spectate=<match_id> 直达公开观战（无凭证）；作战准备里先建房再观战。
-   执局完全在服务端（AutoReferee 10Hz），浏览器只读 /g/{id}/json 渲染。
---------------------------------------------------- */
 const spectateParams = (() => {
   const q = new URLSearchParams(location.search);
   const id = q.get('spectate');
@@ -152,7 +228,7 @@ const spec = {
   active: false, matchId: null, poll: null, view: null, finished: false,
   soldiers: null, lastEventTick: -1, sawFirstView: false,
   orbitYaw: .6, orbitPitch: .42, radius: 13, dragging: false, lastX: 0, lastY: 0,
-  waitSince: 0
+  waitSince: 0, camMode: 'orbit'
 };
 const autoSources = { red: null, blue: null };
 
@@ -166,15 +242,18 @@ const duel = {
 /* ---------------- boot ---------------- */
 async function boot() {
   try {
+    document.title = tr('docTitle');
+    updateLobbyProfile();
     dom.bootload.textContent = tr('bootAtlas');
     await nextFrame();
     assets = buildMaterials(renderer);
 
     dom.bootload.textContent = tr('bootWorld');
     await nextFrame();
-    world = buildWorld(renderer, scene, quality);
-    weaponScene.environment = scene.environment;   // IBL for the viewmodel too
-    renderer.info.autoReset = false;               // accumulate draws across the whole frame
+    world = buildWorld(renderer, scene, quality, currentMapId);
+    dom.objsub.textContent = `枫击 · ${world.mapConfig.sub}`;
+    weaponScene.environment = scene.environment;
+    renderer.info.autoReset = false;
 
     dom.bootload.textContent = tr('bootPost');
     await nextFrame();
@@ -184,24 +263,35 @@ async function boot() {
 
     effects = new Effects(scene, assets);
     weapon = new Weapon(assets.M, weaponScene, weaponCamera);
+    weapon.setSkin(career.profile.skinId || 'tactical');
     audio = new AudioEngine();
+    audio.setVolume(settings.volume, settings.muted);
     enemies = new EnemyManager(scene, effects, audio, assets.M, world.spawns, {
-      onKill: (k, total) => {
+      onKill: (k, total, drone) => {
         player.kills = k;
-        addFeed(tr('feedHostile', { k, total }));
+        registerStreak();
+        // 击杀战术回充：确保高强度清剿战有持续正反馈，不会打空弹匣变白板
+        const slot = player.weapons[player.weaponIdx];
+        if (slot) { slot.reserve = Math.min(curWeapon().reserve, slot.reserve + 12); player.reserve = slot.reserve; }
+        player.armor = Math.min(100, player.armor + 15);
+        if (player.feetY >= 1.5) announceMedals(career.bumpStat('highgroundKills', 1));
+        addFeed(tr('feedHostile', { k, total }) + (drone?.role ? ` · ${drone.role}` : ''));
         if (k >= total) setTimeout(() => endGame(true), 900);
       },
-      onPlayerHit: dmg => hurt(dmg)
+      onPlayerHit: (dmg, origin) => hurt(dmg, origin)
     });
     enemies.reset();
     enemies.active = false;
 
     applyProjection();
-    buildCompass();
     session = new AgentSession(GATEWAY, { onError: () => {} });
     bindOpponentUI();
+    bindSettingsAndModals();
+    bindTouchControls();
+    syncQualityButtons();
+    dom.perf.style.display = settings.showFps ? '' : 'none';
+
     if (spectateParams) {
-      // 观战直达：公开链接 ?spectate=<id>，无凭证，跳过对手选择
       dom.oppgrid.style.display = 'none';
       dom.oppnote.textContent = tr('specKicker');
       dom.bootload.textContent = tr('specKicker');
@@ -209,7 +299,6 @@ async function boot() {
       dom.deploy.disabled = false;
       dom.deploy.onclick = () => { audio.ui(); beginSpectate(spectateParams); };
     } else if (duelParams) {
-      // 客端：不走对手选择，直接以蓝方席位加入既有对局
       dom.oppgrid.style.display = 'none';
       dom.oppnote.textContent = tr('duelGuestRole');
       dom.bootload.textContent = tr('duelGuestBanner');
@@ -234,18 +323,275 @@ async function boot() {
 function applyProjection() {
   const h = renderer.getDrawingBufferSize(new THREE.Vector2()).y;
   effects.setProjection(h, camera.fov);
-  const d = assets.dot;
-  d.colorSpace = THREE.SRGBColorSpace;
+  assets.dot.colorSpace = THREE.SRGBColorSpace;
 }
 
-function buildCompass() {
-  const c = $('compass');
-  for (let i = 0; i < 13; i++) {
-    const d = document.createElement('div'); d.className = 'tick';
-    d.style.left = (i / 12 * 100) + '%';
-    d.style.height = (i % 3 === 0 ? 9 : 5) + 'px';
-    c.appendChild(d);
+function syncQualityButtons() {
+  document.querySelectorAll('[data-q]').forEach(b => b.classList.toggle('sel', b.dataset.q === quality));
+}
+
+function updateLobbyProfile() {
+  const p = career.profile, snap = career.snapshot();
+  dom.lobbyRank.textContent = snap.rank.name;
+  dom.lobbyRank.style.color = snap.rank.color;
+  dom.lobbyRank.style.borderColor = snap.rank.color;
+  dom.lobbyCallsign.textContent = p.callsign;
+  const wr = p.matches ? Math.round(p.wins / p.matches * 100) : 0;
+  dom.lobbyStats.textContent = `Lv.${snap.level} · Elo ${snap.rating} · ${p.matches} 场 (${wr}% 胜)`;
+}
+
+/* ---------------- 生涯 / 天梯 / 设置 / 战报卡 ---------------- */
+function openModal(el) { el.classList.add('on'); }
+function closeModals() {
+  [dom.settingsModal, dom.careerModal, dom.boardModal, dom.cardModal, dom.plazaModal, dom.llmModal, dom.armoryModal].forEach(m => m?.classList.remove('on'));
+}
+function hasOpenModal() {
+  return [dom.settingsModal, dom.careerModal, dom.boardModal, dom.cardModal, dom.plazaModal, dom.llmModal, dom.armoryModal].some(m => m?.classList.contains('on'));
+}
+
+function announceMedals(list) {
+  for (const m of list || []) {
+    audio?.streak?.(3);
+    addFeed(`<b>🏆 解锁勋章：${escHtml(m.name)}</b> · ${escHtml(m.desc)}`);
   }
+}
+
+function bindSettingsAndModals() {
+  document.querySelectorAll('[data-close]').forEach(btn => {
+    btn.onclick = () => { audio?.ui?.(); $(btn.dataset.close)?.classList.remove('on'); };
+  });
+  [dom.settingsModal, dom.careerModal, dom.boardModal, dom.cardModal, dom.plazaModal, dom.llmModal, dom.armoryModal].forEach(m => {
+    m?.addEventListener('click', e => { if (e.target === m) m.classList.remove('on'); });
+  });
+
+  const syncSettingsUI = () => {
+    dom.setCallsign.value = career.profile.callsign;
+    dom.setSens.value = settings.sens; dom.setSensVal.textContent = settings.sens.toFixed(2);
+    dom.setAds.value = settings.adsMul; dom.setAdsVal.textContent = settings.adsMul.toFixed(2);
+    dom.setFov.value = settings.fov; dom.setFovVal.textContent = settings.fov + '°';
+    dom.setVol.value = settings.volume; dom.setVolVal.textContent = Math.round(settings.volume * 100) + '%';
+    dom.setMuted.textContent = settings.muted ? tr('on') : tr('off');
+    dom.setInvert.textContent = settings.invertY ? tr('on') : tr('off');
+    dom.setDmgNum.textContent = settings.dmgNumbers ? tr('on') : tr('off');
+    dom.setFps.textContent = settings.showFps ? tr('on') : tr('off');
+  };
+
+  const openSet = () => { audio?.ui?.(); syncSettingsUI(); openModal(dom.settingsModal); };
+  dom.openSettings.onclick = openSet;
+  dom.pauseSettings.onclick = openSet;
+
+  dom.setCallsign.onchange = () => { career.setCallsign(dom.setCallsign.value); updateLobbyProfile(); };
+  dom.setSens.oninput = () => { settings.sens = Number(dom.setSens.value); dom.setSensVal.textContent = settings.sens.toFixed(2); saveSettings(settings); };
+  dom.setAds.oninput = () => { settings.adsMul = Number(dom.setAds.value); dom.setAdsVal.textContent = settings.adsMul.toFixed(2); saveSettings(settings); };
+  dom.setFov.oninput = () => { settings.fov = Number(dom.setFov.value); dom.setFovVal.textContent = settings.fov + '°'; saveSettings(settings); };
+  dom.setVol.oninput = () => {
+    settings.volume = Number(dom.setVol.value);
+    dom.setVolVal.textContent = Math.round(settings.volume * 100) + '%';
+    audio?.setVolume(settings.volume, settings.muted); saveSettings(settings);
+  };
+  dom.setMuted.onclick = () => {
+    settings.muted = !settings.muted; dom.setMuted.textContent = settings.muted ? tr('on') : tr('off');
+    audio?.setVolume(settings.volume, settings.muted); saveSettings(settings);
+  };
+  dom.setInvert.onclick = () => {
+    settings.invertY = !settings.invertY; dom.setInvert.textContent = settings.invertY ? tr('on') : tr('off');
+    saveSettings(settings);
+  };
+  dom.setDmgNum.onclick = () => {
+    settings.dmgNumbers = !settings.dmgNumbers; dom.setDmgNum.textContent = settings.dmgNumbers ? tr('on') : tr('off');
+    saveSettings(settings);
+  };
+  dom.setFps.onclick = () => {
+    settings.showFps = !settings.showFps; dom.setFps.textContent = settings.showFps ? tr('on') : tr('off');
+    dom.perf.style.display = settings.showFps ? '' : 'none'; saveSettings(settings);
+  };
+
+  dom.openCareer.onclick = () => { audio?.ui?.(); renderCareerModal(); openModal(dom.careerModal); };
+  dom.openArmory.onclick = () => { audio?.ui?.(); renderArmoryModal(); openModal(dom.armoryModal); };
+  dom.openBoard.onclick = () => { audio?.ui?.(); openModal(dom.boardModal); loadLeaderboard(); };
+  dom.openPlaza.onclick = () => { audio?.ui?.(); openModal(dom.plazaModal); loadPlazaRooms(); };
+  dom.openLLM.onclick = () => {
+    audio?.ui?.();
+    dom.llmEnabled.textContent = llmConfig.enabled ? tr('on') : tr('off');
+    dom.llmBase.value = llmConfig.api_base; dom.llmModel.value = llmConfig.model;
+    dom.llmKey.value = llmConfig.api_key; dom.llmStyle.value = llmConfig.style;
+    openModal(dom.llmModal);
+  };
+  dom.llmEnabled.onclick = () => {
+    llmConfig.enabled = !llmConfig.enabled;
+    dom.llmEnabled.textContent = llmConfig.enabled ? tr('on') : tr('off');
+    saveLLMConfig();
+  };
+  dom.presetOllama.onclick = () => {
+    dom.llmBase.value = 'http://127.0.0.1:11434/v1';
+    dom.llmModel.value = 'qwen2.5:7b';
+    dom.llmKey.value = '';
+    llmConfig.enabled = true; dom.llmEnabled.textContent = tr('on');
+  };
+  dom.saveLLMBtn.onclick = () => {
+    llmConfig.api_base = dom.llmBase.value.trim();
+    llmConfig.model = dom.llmModel.value.trim() || 'deepseek-chat';
+    llmConfig.api_key = dom.llmKey.value.trim();
+    llmConfig.style = dom.llmStyle.value.trim() || '均衡战术';
+    saveLLMConfig();
+    dom.llmModal.classList.remove('on');
+  };
+  dom.quickMatchBtn.onclick = () => { audio?.ui?.(); startQuickMatch(); };
+  dom.shareCardBtn.onclick = () => { audio?.ui?.(); showBattleCard(); };
+  dom.watchReplayBtn.onclick = () => { audio?.ui?.(); if (lastSavedReplay) beginReplay(lastSavedReplay); };
+  dom.replayPlayBtn.onclick = () => {
+    audio?.ui?.(); replayState.paused = !replayState.paused;
+    dom.replayPlayBtn.textContent = replayState.paused ? '播放' : '暂停';
+  };
+  dom.replaySpeedBtn.onclick = () => {
+    audio?.ui?.();
+    replayState.speed = replayState.speed === 1 ? 2 : replayState.speed === 2 ? .5 : 1;
+    dom.replaySpeedBtn.textContent = replayState.speed.toFixed(1) + 'x';
+  };
+  dom.replaySeek.oninput = () => {
+    if (!replayState.data) return;
+    replayState.cursor = (Number(dom.replaySeek.value) / 100) * (replayState.data.frames.length - 1);
+    replayState.lastFrameIdx = Math.floor(replayState.cursor) - 1;
+  };
+  dom.replayExit.onclick = () => { audio?.ui?.(); exitReplay(); };
+  document.querySelectorAll('[data-rcam]').forEach(btn => {
+    btn.onclick = () => {
+      audio?.ui?.(); replayState.camMode = btn.dataset.rcam;
+      document.querySelectorAll('[data-rcam]').forEach(b => b.classList.toggle('sel', b === btn));
+    };
+  });
+
+  dom.downloadCard.onclick = () => {
+    if (!lastCardUrl) return;
+    const a = document.createElement('a');
+    a.href = lastCardUrl; a.download = `maplestrike-report-${Date.now()}.png`; a.click();
+  };
+  dom.copyCardBtn.onclick = async () => {
+    if (!lastCardUrl) return;
+    const orig = dom.copyCardBtn.textContent;
+    try {
+      const blob = await (await fetch(lastCardUrl)).blob();
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+      dom.copyCardBtn.textContent = tr('copied');
+    } catch (_) {
+      dom.copyCardBtn.textContent = tr('copyFailed');
+    }
+    setTimeout(() => { dom.copyCardBtn.textContent = orig; }, 1600);
+  };
+}
+
+function escHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+}
+
+function renderCareerModal() {
+  const p = career.profile, snap = career.snapshot();
+  const wr = p.matches ? Math.round(p.wins / p.matches * 100) : 0;
+  const acc = p.shots ? Math.round(p.hits / p.shots * 100) : 0;
+  const hs = p.hits ? Math.round(p.headshots / p.hits * 100) : 0;
+  const rows = p.history.map(h => `<tr>
+    <td>${escHtml(h.modeCn)}</td><td>${escHtml(h.opponent || '—')}</td>
+    <td class="${h.win ? 'win' : 'lose'}">${h.win ? '胜利' : '战败'}</td>
+    <td class="mono">${h.kills}</td><td class="mono">${h.acc}%</td>
+    <td class="mono ${h.dR >= 0 ? 'win' : 'lose'}">${h.dR >= 0 ? '+' : ''}${h.dR}</td>
+  </tr>`).join('');
+
+  dom.careerBody.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px">
+      <div><span class="rankbadge" style="color:${snap.rank.color};border-color:${snap.rank.color}">${escHtml(snap.rank.name)}</span>
+        <b style="margin-left:10px;font-size:15px">${escHtml(p.callsign)}</b></div>
+      <div class="mono" style="font-size:11px;color:var(--dim)">Lv.${snap.level} (${snap.into}/${snap.need} XP) · Elo ${snap.rating}</div>
+    </div>
+    <div class="statgrid">
+      <div class="statbox"><div class="lbl">总场次 / 胜率</div><div class="v mono">${p.matches} <small style="font-size:12px;color:var(--dim)">${wr}%</small></div></div>
+      <div class="statbox"><div class="lbl">总击杀 / 爆头率</div><div class="v mono">${p.kills} <small style="font-size:12px;color:var(--dim)">${hs}%</small></div></div>
+      <div class="statbox"><div class="lbl">平均命中率</div><div class="v mono">${acc}%</div></div>
+      <div class="statbox"><div class="lbl">战胜 AI 战绩</div><div class="v mono">${p.aiWins}/${p.aiMatches}</div></div>
+    </div>
+    <div class="lbl" style="margin-top:14px">近期战绩（最近 12 场）</div>
+    ${rows ? `<table class="mtab"><thead><tr><th>模式</th><th>对手</th><th>结果</th><th>击杀</th><th>命中</th><th>Elo</th></tr></thead><tbody>${rows}</tbody></table>`
+      : `<div style="padding:18px 0;font-size:11px;color:var(--dim)">${tr('careerEmpty')}</div>`}`;
+  const reps = loadReplays();
+  if (reps.length) {
+    const sec = document.createElement('div');
+    sec.innerHTML = '<div class="lbl" style="margin:14px 0 8px">本地 3D 战局录像（最近 3 场）</div>';
+    reps.forEach(rep => {
+      const card = document.createElement('div'); card.className = 'roomcard';
+      card.innerHTML = `<div><b>${escHtml(rep.meta.modeCn)} · ${rep.meta.win ? '胜利' : '战败'}</b>
+        <div class="rmeta">战区 ${escHtml(getMapConfig(rep.meta.mapId).short)} · 对手 ${escHtml(rep.meta.opponent)} · 时长 ${rep.meta.duration}s</div></div>`;
+      const btn = document.createElement('button'); btn.textContent = '3D 回放';
+      btn.onclick = () => { audio.ui(); closeModals(); beginReplay(rep); };
+      card.appendChild(btn); sec.appendChild(card);
+    });
+    dom.careerBody.appendChild(sec);
+  }
+}
+
+function renderArmoryModal() {
+  const p = career.profile, snap = career.snapshot();
+  dom.skinGrid.innerHTML = '';
+  for (const sk of SKINS) {
+    const unlocked = sk.isUnlocked(p, snap);
+    const active = (p.skinId || 'tactical') === sk.id;
+    const hex1 = '#' + sk.tint.toString(16).padStart(6, '0');
+    const hex2 = '#' + sk.accent.toString(16).padStart(6, '0');
+    const card = document.createElement('div');
+    card.className = 'skincard' + (active ? ' sel' : '') + (unlocked ? '' : ' locked');
+    card.innerHTML = `<div class="skinswatch" style="background:linear-gradient(120deg,${hex1} 55%,${hex2})"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <b style="font-size:11px">${escHtml(sk.name)}</b>
+        <span style="font-size:9px;color:${sk.color}">${escHtml(sk.rarity)}</span>
+      </div>
+      <div style="font-size:9px;color:var(--dim);margin-top:4px">${unlocked ? (active ? '已装备' : '点击装备') : escHtml(sk.unlockText)}</div>`;
+    if (unlocked) {
+      card.onclick = () => {
+        audio?.ui?.();
+        career.setSkin(sk.id);
+        weapon?.setSkin(sk.id);
+        renderArmoryModal();
+      };
+    }
+    dom.skinGrid.appendChild(card);
+  }
+  dom.medalGrid.innerHTML = MEDALS.map(m => {
+    const got = p.medals.includes(m.id);
+    return `<div class="medalcard${got ? ' got' : ''}">
+      <b style="color:${got ? 'var(--accent)' : 'var(--dim)'}">${got ? '🏆 ' : '🔒 '}${escHtml(m.name)}</b>
+      <span style="color:var(--dim)">${escHtml(m.desc)}</span>
+    </div>`;
+  }).join('');
+}
+
+async function loadLeaderboard() {
+  dom.boardBody.innerHTML = '<div style="padding:14px 0;font-size:11px;color:var(--dim)">正在同步 AI 竞技场天梯…</div>';
+  try {
+    const r = await fetch(`${GATEWAY}/api/arena/leaderboard`, { signal: AbortSignal.timeout(3500) });
+    const d = await r.json();
+    if (!r.ok || !d.ok) throw new Error('offline');
+    if (!d.players.length) {
+      dom.boardBody.innerHTML = `<div style="padding:18px 0;font-size:11px;color:var(--dim)">${tr('boardEmpty')}</div>`;
+      return;
+    }
+    const rows = d.players.map((p, i) => `<tr>
+      <td class="mono">#${i + 1}</td>
+      <td>${escHtml(p.name)}</td>
+      <td><span class="tag ${p.kind === 'human' ? 'human' : ''}">${escHtml(p.kind_cn)}</span></td>
+      <td class="mono" style="color:var(--accent)">${p.rating}</td>
+      <td class="mono">${p.wins}胜 ${p.losses}负${p.draws ? ' ' + p.draws + '平' : ''}</td>
+    </tr>`).join('');
+    dom.boardBody.innerHTML = `
+      <div style="font-size:10px;color:var(--dim);margin-bottom:8px">${tr('boardNote', { n: d.total })}</div>
+      <table class="mtab"><thead><tr><th>排名</th><th>参赛者</th><th>类型</th><th>Elo</th><th>战绩</th></tr></thead><tbody>${rows}</tbody></table>`;
+  } catch (_) {
+    dom.boardBody.innerHTML = `<div style="padding:18px 0;font-size:11px;color:var(--dim)">${tr('boardOffline')}</div>`;
+  }
+}
+
+function showBattleCard() {
+  if (!lastBattleReport) return;
+  lastCardUrl = renderBattleCard(lastBattleReport, career.profile, career.snapshot());
+  dom.cardPreview.src = lastCardUrl;
+  openModal(dom.cardModal);
 }
 
 /* ---------------- 对手选择 / 邀请凭证 ---------------- */
@@ -272,13 +618,62 @@ function bindOpponentUI() {
     };
   });
 
-  // 「AI 单挑」的对手来源：外部 Agent / 内置算法，二者都是真正对等的 1v1 席位
+  // 大厅首发军械 / 战区地图 / 赛制选择
+  dom.loadoutBar.querySelectorAll('[data-w]').forEach(ch => {
+    ch.onclick = () => {
+      audio.ui();
+      loadoutIndex = Number(ch.dataset.w) || 0;
+      dom.loadoutBar.querySelectorAll('[data-w]').forEach(x => x.classList.toggle('sel', x === ch));
+    };
+  });
+  dom.loadoutBar.querySelectorAll('[data-map]').forEach(ch => {
+    ch.classList.toggle('sel', ch.dataset.map === currentMapId);
+    ch.onclick = () => {
+      audio.ui();
+      switchMap(ch.dataset.map);
+      dom.loadoutBar.querySelectorAll('[data-map]').forEach(x => x.classList.toggle('sel', x === ch));
+    };
+  });
+  dom.loadoutBar.querySelectorAll('[data-bo]').forEach(ch => {
+    ch.onclick = () => {
+      audio.ui();
+      duelBestOf = Number(ch.dataset.bo) || 1;
+      dom.loadoutBar.querySelectorAll('[data-bo]').forEach(x => x.classList.toggle('sel', x === ch));
+    };
+  });
+  dom.loadoutBar.querySelectorAll('[data-wing]').forEach(ch => {
+    ch.onclick = () => {
+      audio.ui();
+      wingmanEnabled = ch.dataset.wing === '1';
+      dom.loadoutBar.querySelectorAll('[data-wing]').forEach(x => x.classList.toggle('sel', x === ch));
+    };
+  });
+
+  // 「AI 单挑」的对手来源：外部 Agent / 内置算法
   dom.sourcePick.querySelectorAll('[data-src]').forEach(el => {
     el.onclick = () => {
       audio.ui();
       duel.source = el.dataset.src;
       dom.sourcePick.querySelectorAll('[data-src]').forEach(x => x.classList.toggle('sel', x === el));
       prepareDuelAI(duel.source);
+    };
+  });
+
+  // 内置算法战术人格选择
+  dom.personaPick.querySelectorAll('[data-persona]').forEach(el => {
+    el.onclick = () => {
+      audio.ui();
+      selectedPersona = el.dataset.persona;
+      dom.personaPick.querySelectorAll('[data-persona]').forEach(x => x.classList.toggle('sel', x === el));
+      if (duel.source === 'engine') prepareDuelAI('engine');
+    };
+  });
+
+  // 观战机位切换
+  dom.specCamBar.querySelectorAll('[data-cam]').forEach(btn => {
+    btn.onclick = () => {
+      audio.ui();
+      setSpecCam(btn.dataset.cam);
     };
   });
 
@@ -302,7 +697,6 @@ function bindOpponentUI() {
   copy(dom.copySpectator, () => dom.inviteSpectator.textContent);
   copy(dom.copyPrompt2, () => dom.invitePrompt2.value);
 
-  // 「AI 对 AI」：红蓝双方各选来源；两边都选定后自动建房
   dom.autoPick.querySelectorAll('[data-seat]').forEach(el => {
     el.onclick = () => {
       audio.ui();
@@ -321,12 +715,94 @@ function bindOpponentUI() {
   };
   dom.inviteStart.onclick = () => {
     audio.ui(); stopJoinPoll(); stopDuelPoll();
-    openRoom = null;   // 房间即刻投入使用，不再注销
+    openRoom = null;
     dom.invite.classList.remove('on');
     if (typeof duel.pendingStart === 'function') {
       const fn = duel.pendingStart; duel.pendingStart = null; fn();
     } else deploy(true);
   };
+}
+
+function switchMap(mapId) {
+  const cfg = getMapConfig(mapId);
+  if (world && world.mapId === cfg.id) return;
+  currentMapId = cfg.id;
+  if (world) world.dispose();
+  world = buildWorld(renderer, scene, quality, currentMapId);
+  weaponScene.environment = scene.environment;
+  if (post) post.sun.copy(world.sunPos);
+  if (enemies) { enemies.spawns = world.spawns; enemies.reset(); enemies.active = false; }
+  dom.objsub.textContent = `枫击 · ${cfg.sub}`;
+}
+
+let qmPoll = null;
+async function loadPlazaRooms() {
+  dom.plazaRooms.innerHTML = '<div style="font-size:11px;color:var(--dim);padding:10px 0">正在刷新公开房间…</div>';
+  try {
+    const d = await fetch(`${GATEWAY}/api/lobby/rooms`, { signal: AbortSignal.timeout(3500) }).then(r => r.json());
+    if (!d.ok || !d.rooms?.length) {
+      dom.plazaRooms.innerHTML = '<div style="font-size:11px;color:var(--dim);padding:10px 0">暂无进行中的公开 AI 对局，可在大厅发起一场「AI 对 AI · 观战」</div>';
+      return;
+    }
+    dom.plazaRooms.innerHTML = '';
+    for (const r of d.rooms) {
+      const card = document.createElement('div');
+      card.className = 'roomcard';
+      card.innerHTML = `<div><b>${escHtml(r.red.name)} (${r.red.hp}HP) VS ${escHtml(r.blue.name)} (${r.blue.hp}HP)</b>
+        <div class="rmeta">战区 ${escHtml(getMapConfig(r.map_id).short)} · 状态 ${escHtml(r.status)} · ${r.clock_sec}s</div></div>`;
+      const btn = document.createElement('button');
+      btn.textContent = '3D 观战';
+      btn.onclick = () => { audio.ui(); closeModals(); switchMap(r.map_id); beginSpectate(r.match_id); };
+      card.appendChild(btn);
+      dom.plazaRooms.appendChild(card);
+    }
+  } catch (_) {
+    dom.plazaRooms.innerHTML = '<div style="font-size:11px;color:var(--dim);padding:10px 0">接入服务离线，无法拉取广场房间</div>';
+  }
+}
+
+async function startQuickMatch() {
+  if (qmPoll) { clearInterval(qmPoll); qmPoll = null; }
+  dom.qmStatus.textContent = '正在匹配在线对手（30Hz WebSocket）…';
+  const enter = m => {
+    if (qmPoll) { clearInterval(qmPoll); qmPoll = null; }
+    closeModals();
+    switchMap(m.map_id || currentMapId);
+    const ds = new DuelSession(GATEWAY);
+    ds.attach(m.match_id, m.seat, m.key);
+    duel.session = ds; duel.seat = m.seat;
+    beginDuelWith(new NetworkOpponent(ds, { name: m.opponent || '联机对手', kind: 'human' }));
+  };
+  try {
+    const r = await fetch(`${GATEWAY}/api/duel/quickmatch`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ callsign: career.profile.callsign, map_id: currentMapId, best_of: duelBestOf })
+    }).then(x => x.json());
+    if (r.matched) { enter(r); return; }
+    let waited = 0;
+    qmPoll = setInterval(async () => {
+      waited += 1.5;
+      dom.qmStatus.textContent = `排队中（${Math.round(waited)}s）… 另一位点击快速匹配的玩家将立即与你开战`;
+      try {
+        const p = await fetch(`${GATEWAY}/api/duel/quickmatch`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ticket_id: r.ticket_id })
+        }).then(x => x.json());
+        if (p.matched) enter(p);
+        else if (p.expired || waited >= 25) {
+          clearInterval(qmPoll); qmPoll = null;
+          dom.qmStatus.textContent = '匹配超时，当前无空闲真人对手；可直接点击「AI 单挑」开打';
+        }
+      } catch (_) {}
+    }, 1500);
+  } catch (_) {
+    dom.qmStatus.textContent = '网关离线 · 请直接选择内置算法或本地 1v1';
+  }
+}
+
+function setSpecCam(mode) {
+  spec.camMode = mode;
+  dom.specCamBar.querySelectorAll('[data-cam]').forEach(b => b.classList.toggle('sel', b.dataset.cam === mode));
 }
 
 async function onDeployClick() {
@@ -351,7 +827,7 @@ async function prepareInvite() {
     const room = await session.createRoom({
       mode: 'elimination',
       seats: [
-        { seat: 'player', kind: 'human', team: 'red', name: '我' },
+        { seat: 'player', kind: 'human', team: 'red', name: career.profile.callsign },
         { seat: agentSeat, kind: 'agent', team: 'blue', name: '来访 Agent', droneIndex: AGENT_DRONE_INDEX }
       ],
       colliders: world.colliders,
@@ -360,17 +836,20 @@ async function prepareInvite() {
     roomInfo = room;
     openRoom = { kind: 'match', id: room.match_id, token: room.close_token };
     const e = room.entries[agentSeat];
-    dom.inviteEntry.textContent = e.entry_url;
-    dom.invitePrompt.value = e.prompt;
-    dom.inviteSpectator.textContent = room.spectator_url;
-    dom.inviteSeat.textContent = `${tr('seatLabel')} ${agentSeat}`;
-    dom.inviteExpire.textContent = `${tr('expiresLabel')} ${new Date(room.expires_at).toLocaleTimeString('zh-CN')}`;
-    dom.inviteStatus.textContent = tr('inviteWaiting');
+    configureInvitePage({
+      title: tr('inviteTitle'), desc: tr('inviteDesc'),
+      steps: ['1 复制提示词（入口已内嵌）', '2 整段发给对方 Agent', '3 等它入座后开始部署'],
+      entryLabel: tr('inviteEntry'), entry: e.entry_url,
+      prompt: e.prompt, showPrompt: true,
+      watch: room.spectator_url,
+      seat: agentSeat, expire: fmtExpire(room.expires_at),
+      status: tr('inviteWaiting')
+    });
 
     matchState = createMatchState({
       matchId: room.match_id, mode: 'elimination',
       seats: [
-        { seat: 'player', kind: 'human', team: 'red', name: '我' },
+        { seat: 'player', kind: 'human', team: 'red', name: career.profile.callsign },
         { seat: agentSeat, kind: 'agent', team: 'blue', name: '来访 Agent' }
       ],
       colliders: world.colliders, totalToKill: 6
@@ -379,8 +858,6 @@ async function prepareInvite() {
     enemies.detachDrivers();
     enemies.attachDriver(AGENT_DRONE_INDEX, agentDriver);
 
-    dom.boot.classList.remove('on');
-    dom.invite.classList.add('on');
     joinPoll = setInterval(async () => {
       try {
         const st = await session.status();
@@ -390,7 +867,7 @@ async function prepareInvite() {
           stopJoinPoll();
         }
       } catch (_) {}
-    }, 1000);   // 入座反馈要够快：低帧率环境下定时器还会被拖慢
+    }, 1000);
   } catch (err) {
     fallbackToEngine('接入服务异常：' + err.message + '；已回退为内置算法。');
     return;
@@ -409,8 +886,6 @@ function fallbackToEngine(reason) {
 }
 
 /* ---------------- 1v1 对决流程 ---------------- */
-
-/** 注销仍在等待的邀请房间（已开打的房间不动）。 */
 function closeOpenRoom() {
   if (!openRoom) return;
   const r = openRoom; openRoom = null;
@@ -443,11 +918,15 @@ function configureInvitePage(cfg) {
   dom.inviteEntry.textContent = cfg.entry;
   dom.invitePrompt.value = cfg.prompt || '';
   dom.invitePromptCard.style.display = cfg.showPrompt ? '' : 'none';
+  dom.inviteEntryCard.style.display = cfg.hideCreds ? 'none' : '';
+  dom.inviteWatchCard.style.display = cfg.hideCreds ? 'none' : '';
+  dom.inviteWarnBar.style.display = cfg.hideCreds ? 'none' : '';
   dom.inviteSpectator.textContent = cfg.watch;
   dom.inviteSeat.textContent = `${tr('seatLabel')} ${cfg.seat}`;
   dom.inviteExpire.textContent = `${tr('expiresLabel')} ${cfg.expire}`;
   dom.inviteStatus.textContent = cfg.status;
   dom.sourcePick.classList.remove('on');
+  dom.personaPick.classList.remove('on');
   dom.autoPick.classList.remove('on');
   dom.invitePromptCard2.style.display = 'none';
   dom.inviteStart.textContent = tr('inviteStart');
@@ -458,18 +937,20 @@ function configureInvitePage(cfg) {
 
 const fmtExpire = ts => new Date(ts).toLocaleTimeString('zh-CN');
 
-/** 真人对真人：生成客端入口；网关离线时如实降级为本地 1v1，不假装联机成功。 */
 async function prepareDuelHuman() {
   dom.deploy.disabled = true;
   const ds = new DuelSession(GATEWAY);
   if (!await ds.ping()) {
     dom.deploy.disabled = false;
     dom.oppnote.textContent = tr('inviteGatewayOff') + ' · 已切换为「AI 单挑 / 内置算法」';
-    beginDuelWith(new LocalOpponent());
+    beginDuelWith(new LocalOpponent({ persona: selectedPersona, colliders: world.colliders }));
     return;
   }
   try {
-    const room = await ds.createRoom({ guest_kind: 'human', host_name: '我', guest_name: '朋友' });
+    const room = await ds.createRoom({
+      guest_kind: 'human', host_name: career.profile.callsign, guest_name: '朋友',
+      best_of: duelBestOf, map_id: currentMapId
+    });
     duel.session = ds; duel.room = room; duel.seat = 'red';
     openRoom = { kind: 'duel', id: room.match_id, token: room.host_key };
     configureInvitePage({
@@ -500,15 +981,14 @@ async function prepareDuelHuman() {
   dom.deploy.disabled = false;
 }
 
-/** 「AI 单挑」：先让玩家选对手来源，再走对应准备流程。 */
 function showDuelSourcePicker() {
   configureInvitePage({
     title: tr('duelSourceTitle'), desc: tr('duelAIDesc'),
-    steps: ['1 选择对手来源', '2 外部 Agent 只需复制提示词（入口已内嵌）', '3 点「开始部署」'],
+    steps: ['1 选择对手来源', '2 外部 Agent 复制提示词 · 内置算法可选战术人格', '3 点「开始部署」'],
     entryLabel: '专属入口', entry: '选择上方来源后生成…',
     prompt: '', showPrompt: false, watch: '—',
     seat: 'blue（对手）', expire: '—',
-    status: '请先在上方选择对手来源'
+    status: '请先在上方选择对手来源', hideCreds: true
   });
   dom.sourcePick.classList.add('on');
   dom.sourcePick.querySelectorAll('[data-src]').forEach(x => x.classList.remove('sel'));
@@ -518,22 +998,26 @@ function showDuelSourcePicker() {
 
 async function prepareDuelAI(src) {
   if (src === 'engine') {
+    const p = AI_PERSONAS[selectedPersona] || AI_PERSONAS.sentinel;
     configureInvitePage({
       title: tr('duelSourceTitle'), desc: tr('duelSourceEngineDesc'),
-      steps: ['1 已选择内置算法', '2 无需联网，无需邀请', '3 点「开始部署」直接开打'],
-      entryLabel: '对手来源', entry: tr('duelSourceEngine') + ' · ' + tr('duelLocal'),
+      steps: ['1 已选内置算法', '2 选择下方战术人格', '3 点「开始部署」直接开打'],
+      entryLabel: '对手来源', entry: `${tr('duelSourceEngine')} · ${p.name}`,
       prompt: '', showPrompt: false, watch: '本地模拟，无观战页',
       seat: 'blue（对手）', expire: '—',
-      status: '已选内置算法 · 点「开始部署」即可开打（离线可玩）'
+      status: `已选内置算法（${p.name}） · 点「开始部署」即可开打（离线可玩）`,
+      hideCreds: true
     });
     dom.sourcePick.classList.add('on');
+    dom.personaPick.classList.add('on');
     dom.sourcePick.querySelectorAll('[data-src]').forEach(x => x.classList.toggle('sel', x.dataset.src === 'engine'));
     dom.copyEntry.textContent = tr('copyEntry');
-    duel.pendingStart = () => beginDuelWith(new LocalOpponent());
+    duel.pendingStart = () => beginDuelWith(new LocalOpponent({
+      persona: selectedPersona, colliders: world.colliders, bestOf: duelBestOf
+    }));
     return;
   }
 
-  // 外部 Agent：复用已验证 38 项的纯 GET 意图通道，但这次是真正对等的 1v1 席位
   dom.deploy.disabled = true;
   const as = new AgentSession(GATEWAY, { onError: () => {} });
   if (!await as.ping()) {
@@ -545,10 +1029,11 @@ async function prepareDuelAI(src) {
     const room = await as.createRoom({
       mode: 'duel',
       seats: [
-        { seat: 'player', kind: 'human', team: 'red', name: '我' },
+        { seat: 'player', kind: 'human', team: 'red', name: career.profile.callsign },
         { seat: 'blue', kind: 'agent', team: 'blue', name: 'AI 对手' }
       ],
       colliders: world.colliders, totalToKill: 1,
+      llm_config: activeLLMPayload(),
       mode_cn: '1v1 对决',
       rules_cn: '这是 1v1 对决：你与红方各有独立血条，先把对方打到 0 血者获胜。你只能提交语义意图，命中与血量由裁定端结算；意图动作租约 1.5 秒，到期自动固守。'
     });
@@ -593,7 +1078,6 @@ function beginDuelWith(opponent) {
   duel.selfHp = 100; duel.lastSelfHp = 100;
   duel.lastCursor = 0; duel.lastFireAt = t;
   duel.pendingStart = null;
-  // 清剿战的会话/驱动不参与对决，避免两套状态机同时写 HUD 与快照
   matchState = null; agentDriver = null;
   enemies.detachDrivers();
   if (duel.soldier) duel.soldier.dispose();
@@ -601,19 +1085,14 @@ function beginDuelWith(opponent) {
     team: duel.seat === 'blue' ? 'red' : 'blue',
     name: opponent.name || '对手'
   });
-  // 初始就摆到对方大致方位，避免第一帧从错误位置插值飘过来
   duel.soldier.snap(0, duel.seat === 'blue' ? 9.2 : -7.6, 0);
   dom.duelBarWrap.classList.add('on');
   dom.invite.classList.remove('on');
-  // 外部 Agent 席位需要立刻把 LIVE 同步给网关，否则第一条意图会被 409 拒
   try { duel.opponent?.start?.(); } catch (_) {}
   deploy(true);
 }
 
-/** 客端：入口链接带 match_id / seat / key，验证凭证后直接入座。 */
 async function joinDuelAsGuest() {
-  // 席位链接失效（过期/被改/对局已结束）时，必须把大厅还回来：
-  // 否则玩家只剩一个点不动的「加入对决」，只能刷新页面才能换玩法。
   const fail = msg => {
     backToBoot();
     dom.oppnote.textContent = tr('duelJoinFailed') + (msg ? '：' + msg : '');
@@ -637,8 +1116,6 @@ async function joinDuelAsGuest() {
 }
 
 /* ---------------- AI 对 AI 观战流程 ---------------- */
-
-/** 作战准备入口：展示双来源选择，选定后自动建房。 */
 function prepareAutoDuel() {
   autoSources.red = null; autoSources.blue = null;
   configureInvitePage({
@@ -655,7 +1132,6 @@ function prepareAutoDuel() {
   duel.pendingStart = null;
 }
 
-/** 双方来源齐备 → 服务端建房，回填提示词与观战链接。 */
 async function createAutoDuel() {
   dom.inviteStart.disabled = true;
   dom.inviteStatus.textContent = tr('autoDuelCreating');
@@ -664,8 +1140,11 @@ async function createAutoDuel() {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         red_kind: autoSources.red, blue_kind: autoSources.blue,
-        red_name: autoSources.red === 'agent' ? '红方 Agent' : '红方算法',
-        blue_name: autoSources.blue === 'agent' ? '蓝方 Agent' : '蓝方算法',
+        red_name: autoSources.red === 'agent' ? (activeLLMPayload()?.model || '红方 Agent') : '红方算法',
+        blue_name: autoSources.blue === 'agent' ? (activeLLMPayload()?.model || '蓝方 Agent') : '蓝方算法',
+        llm_red: autoSources.red === 'agent' ? activeLLMPayload() : null,
+        llm_blue: autoSources.blue === 'agent' ? activeLLMPayload() : null,
+        map_id: currentMapId,
         colliders: world.colliders, duration_sec: 90
       })
     }).then(x => x.json());
@@ -692,7 +1171,6 @@ async function createAutoDuel() {
   }
 }
 
-/** 进入 3D 观战：双 Soldier + 环绕相机 + 600ms 只读轮询。 */
 function beginSpectate(matchId) {
   stopDuelPoll(); stopJoinPoll();
   duel.active = false; matchState = null; agentDriver = null;
@@ -702,11 +1180,11 @@ function beginSpectate(matchId) {
   spec.finished = false; spec.view = null;
   spec.lastEventTick = -1; spec.sawFirstView = false;
   spec.orbitYaw = .6; spec.orbitPitch = .42; spec.radius = 13; spec.waitSince = 0;
+  setSpecCam('orbit');
   spec.soldiers = {
     red: new Soldier(scene, assets.M, { team: 'red', name: '红方' }),
     blue: new Soldier(scene, assets.M, { team: 'blue', name: '蓝方' })
   };
-  // 出生点与执局器一致（红 0,9.2 / 蓝 2.4,-7.6），首帧不飘
   spec.soldiers.red.snap(0, 9.2, .14);
   spec.soldiers.blue.snap(2.4, -7.6, Math.PI + .14);
   dom.invite.classList.remove('on');
@@ -740,12 +1218,10 @@ function startSpectatePoll() {
       spec.pollFails++;
       spec.lastPollError = '网络异常';
     }
-    // 连续失败说明对局不存在或已过期：明说原因并可返回大厅
     if (spec.pollFails >= 3) spectateFailed();
   }, 600);
 }
 
-/** 观战无法继续时收尾：中文说明 + 返回大厅。 */
 function spectateFailed() {
   stopSpectatePoll();
   if (spec.finished) return;
@@ -768,22 +1244,36 @@ function addSpecFeed(html) {
   while (dom.specFeed.children.length > 6) dom.specFeed.lastChild.remove();
 }
 
-/** 每帧：环绕相机 + 士兵插值 + 事件回放 + HUD。 */
 function updateSpectate(dt) {
-  if (!spec.dragging) spec.orbitYaw += dt * .12;
-  const mid = tmpV.set(0, 0, 0);
-  let n = 0;
-  for (const sol of Object.values(spec.soldiers || {})) { mid.add(sol.group.position); n++; }
-  if (n) mid.multiplyScalar(1 / n);
-  mid.y = 1.4;   // 看向胸口高度
-  const pitch = clamp(spec.orbitPitch, .12, 1.2), r = spec.radius;
-  camera.position.set(
-    mid.x + Math.sin(spec.orbitYaw) * Math.cos(pitch) * r,
-    mid.y + Math.sin(pitch) * r,
-    mid.z + Math.cos(spec.orbitYaw) * Math.cos(pitch) * r
-  );
-  camera.lookAt(mid);
-  camera.fov = 62; camera.updateProjectionMatrix();
+  const redSol = spec.soldiers?.red, blueSol = spec.soldiers?.blue;
+  if (spec.camMode === 'top') {
+    camera.position.set(0, 21.5, .01);
+    camera.lookAt(0, 0, 0);
+    camera.fov = 66;
+  } else if ((spec.camMode === 'red' && redSol) || (spec.camMode === 'blue' && blueSol)) {
+    const focus = spec.camMode === 'red' ? redSol : blueSol;
+    const p = focus.group.position;
+    const yaw = focus.group.rotation.y;
+    camera.position.set(p.x - Math.sin(yaw) * 3.8, 2.75, p.z - Math.cos(yaw) * 3.8);
+    camera.lookAt(p.x + Math.sin(yaw) * 4, 1.35, p.z + Math.cos(yaw) * 4);
+    camera.fov = 66;
+  } else {
+    if (!spec.dragging) spec.orbitYaw += dt * .12;
+    const mid = tmpV.set(0, 0, 0);
+    let n = 0;
+    for (const sol of Object.values(spec.soldiers || {})) { mid.add(sol.group.position); n++; }
+    if (n) mid.multiplyScalar(1 / n);
+    mid.y = 1.4;
+    const pitch = clamp(spec.orbitPitch, .12, 1.2), r = spec.radius;
+    camera.position.set(
+      mid.x + Math.sin(spec.orbitYaw) * Math.cos(pitch) * r,
+      mid.y + Math.sin(pitch) * r,
+      mid.z + Math.cos(spec.orbitYaw) * Math.cos(pitch) * r
+    );
+    camera.lookAt(mid);
+    camera.fov = 62;
+  }
+  camera.updateProjectionMatrix();
   weapon.root.visible = false;
 
   const v = spec.view;
@@ -798,7 +1288,6 @@ function updateSpectate(dt) {
     sol.update(dt, t);
   }
 
-  // 首个视图只对齐事件水位，不回放历史枪口焰
   if (!spec.sawFirstView) {
     spec.sawFirstView = true;
     spec.lastEventTick = Math.max(-1, ...(v.events || []).map(e => e.tick));
@@ -808,9 +1297,10 @@ function updateSpectate(dt) {
       if (e.type === 'fire') {
         const sol = spec.soldiers?.[e.by];
         if (sol?.alive) {
+          sol.fireFlash();
           effects.burst(sol.muzzlePos(), new THREE.Vector3(0, 1, 0),
             new THREE.Color(1, .55, .2), 8, 2.4, .03, .25, 0);
-          audio.enemyShot();
+          audio.enemyShot(sol.muzzlePos());
         }
       } else if (e.type === 'hit') {
         addSpecFeed(tr('specFeedHit', {
@@ -830,7 +1320,6 @@ function updateSpectate(dt) {
 function updateSpecHUD(v) {
   const left = Math.max(0, (v.duration_sec || 0) - (v.clock_sec || 0));
   setText(dom.specClock, `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`);
-  // 等待入座可能很久：超过 30 秒就明说还要等多久，并提示可退出
   if (v.status === 'waiting') {
     if (!spec.waitSince) spec.waitSince = Date.now();
     const waited = Math.round((Date.now() - spec.waitSince) / 1000);
@@ -847,6 +1336,7 @@ function updateSpecHUD(v) {
     setText(dom[pre + 'Hp'], String(Math.max(0, sv.hp ?? 100)));
     dom[pre + 'Bar'].style.width = Math.max(0, sv.hp ?? 100) + '%';
     setText(dom[pre + 'Label'], sv.label || (sv.joined ? '已入座' : '等待入座'));
+    if (dom[pre + 'Thought']) setText(dom[pre + 'Thought'], sv.thought || '战术推演待机中…');
   }
 }
 
@@ -874,7 +1364,6 @@ function exitSpectate() {
   backToBoot();
 }
 
-/** 每帧同步：三种对手源产出同一个 view，主循环完全不区分对面是谁。 */
 function updateDuel(dt) {
   const self = {
     x: camera.position.x, z: camera.position.z, y: camera.position.y,
@@ -893,19 +1382,31 @@ function updateDuel(dt) {
     duel.soldier.update(dt, t);
   }
 
-  // 自身血量以裁定端为准；只在下降时触发受击反馈，绝不二次扣血
   const hp = view.self?.hp ?? 100;
   player.hp = hp;
-  if (hp < duel.lastSelfHp) duelDamage(duel.lastSelfHp - hp);
+  if (hp < duel.lastSelfHp) duelDamage(duel.lastSelfHp - hp, duel.soldier?.group.position);
   duel.lastSelfHp = hp;
   duel.selfHp = hp;
 
   for (const e of view.events || []) {
     if (e.type === 'opponent_fire' && duel.soldier?.alive) {
       const from = duel.soldier.muzzlePos();
+      duel.soldier.fireFlash();
       effects.burst(from, new THREE.Vector3(0, 1, 0),
         new THREE.Color(1, .55, .2), 8, 2.4, .03, .25, 0);
-      audio.enemyShot();
+      audio.enemyShot(from);
+    } else if (e.type === 'round_end') {
+      // BO3 / BO5 回合切换：满血复位位置并播报比分
+      const won = e.winner === duel.seat;
+      const rs = e.scores?.red ?? 0, bs = e.scores?.blue ?? 0;
+      dom.roundTitle.textContent = won ? `第 ${e.round - 1} 回合获胜` : `第 ${e.round - 1} 回合失利`;
+      dom.roundSub.textContent = `红 ${rs} : ${bs} 蓝 · 进入第 ${e.round} 回合`;
+      dom.roundBanner.classList.add('on');
+      roundBannerT = 2.4;
+      const sp = duel.seat === 'blue' ? world.mapConfig.blueSpawn : world.mapConfig.redSpawn;
+      player.pos.set(sp[0], 0, sp[1]); player.feetY = 0; player.vy = 0;
+      player.armor = 100; duel.lastSelfHp = 100;
+      audio.supply();
     }
   }
 
@@ -915,8 +1416,9 @@ function updateDuel(dt) {
   }
 }
 
-function duelDamage(d) {
+function duelDamage(d, sourcePos = null) {
   damageT = .85;
+  if (sourcePos) { dmgArcPos = sourcePos.clone(); dmgArcT = .9; }
   audio.hurt();
   addFeed(tr('feedDuelIncoming', { dmg: Math.round(d) }));
   player.armor = Math.max(0, player.armor - d * .45);
@@ -924,18 +1426,196 @@ function duelDamage(d) {
 
 function endDuel(win) {
   duel.finished = true;
+  if (win) player.kills = Math.max(1, player.kills);
   try { duel.opponent?.finish?.(win); } catch (_) {}
   endGame(win);
 }
 
-/**
- * 返回大厅：把渲染态、网络态与大厅 UI 全部复位。
- * 任何模式（清剿战 / 双人对战 / AI 单挑 / AI 对 AI 观战）都必须能走回这里，
- * 否则玩家只能刷新页面才能换玩法。
- */
+function clearGrenades() {
+  for (const g of grenades) scene.remove(g.mesh);
+  grenades.length = 0;
+}
+
+function clearWingmen() {
+  if (allyWing) { allyWing.dispose(); allyWing = null; }
+  if (enemyWing) { enemyWing.dispose(); enemyWing = null; }
+  dom.wingmanHud.classList.remove('on');
+}
+
+function issueWingmanOrder(ord) {
+  if (!allyWing || !allyWing.alive) return;
+  const info = allyWing.setOrder(ord);
+  if (!info) return;
+  audio.ui();
+  addFeed(`<b>[僚机 · 猎隼]</b> ${info.radio}`);
+  dom.wingOrders.querySelectorAll('[data-ord]').forEach(el =>
+    el.classList.toggle('sel', el.dataset.ord === ord));
+}
+
+function updateWingmen(dt) {
+  if (!allyWing) return;
+  // 构建友方僚机的攻击目标清单
+  const targets = [];
+  if (duel.active) {
+    if (duel.soldier?.alive && duel.opponent) {
+      targets.push({
+        id: 'opp', pos: duel.soldier.group.position, alive: duel.soldier.alive,
+        onHit: (dmg, pt) => {
+          duel.opponent.reportHit?.(dmg);
+          duel.soldier.hitFlash();
+          effects.impact(pt, new THREE.Vector3(0, 1, 0), 'metal');
+        }
+      });
+    }
+    if (enemyWing?.alive) {
+      targets.push({
+        id: 'ewing', pos: enemyWing.pos, alive: enemyWing.alive,
+        onHit: (dmg, pt) => { enemyWing.damage(dmg); effects.impact(pt, new THREE.Vector3(0, 1, 0), 'metal'); }
+      });
+    }
+  } else {
+    for (const d of enemies.drones) {
+      if (d.dead) continue;
+      targets.push({
+        id: 'd' + d.index, pos: d.group.position, alive: !d.dead,
+        onHit: (dmg, pt) => {
+          const hitMesh = d.hitMeshes[0];
+          if (hitMesh) enemies.hit(hitMesh, pt, new THREE.Vector3(0, 1, 0), dmg);
+        }
+      });
+    }
+  }
+  allyWing.update(dt, t, player.pos, targets, effects, audio);
+  setText(dom.wingHp, String(Math.round(allyWing.hp)));
+  dom.wingBar.style.width = Math.max(0, allyWing.hp) + '%';
+  setText(dom.wingThink, allyWing.thought);
+
+  if (enemyWing && duel.active && duel.soldier) {
+    const eTargets = [{
+      id: 'player', pos: camera.position, alive: player.alive,
+      onHit: (dmg) => { if (duel.opponent?.isLocal) duelDamage(dmg * .65, enemyWing.pos); }
+    }];
+    if (allyWing.alive) eTargets.push({ id: 'ally', pos: allyWing.pos, alive: allyWing.alive, onHit: dmg => allyWing.damage(dmg) });
+    enemyWing.update(dt, t, duel.soldier.group.position, eTargets, effects, audio);
+  }
+}
+
+/* ---------------- 3D 战局录像回放引擎 ---------------- */
+function beginReplay(rep) {
+  if (!rep || !rep.frames?.length) return;
+  closeModals();
+  stopDuelPoll(); stopJoinPoll(); stopSpectatePoll();
+  clearGrenades(); clearWingmen();
+  duel.active = false; matchState = null; agentDriver = null;
+  enemies.detachDrivers(); enemies.active = false; enemies.clear();
+  if (duel.soldier) { duel.soldier.dispose(); duel.soldier = null; }
+  switchMap(rep.meta.mapId || 'section07');
+
+  clearReplayActors();
+  replayState.active = true; replayState.data = rep;
+  replayState.cursor = 0; replayState.paused = false; replayState.speed = 1;
+  replayState.camMode = 'orbit'; replayState.lastFrameIdx = -1;
+  replayState.playerActor = new Soldier(scene, assets.M, { team: 'red', name: career.profile.callsign });
+
+  dom.boot.classList.remove('on'); dom.over.classList.remove('on');
+  dom.pause.classList.remove('on'); dom.hud.classList.remove('on');
+  dom.specHud.classList.remove('on'); dom.replayHud.classList.add('on');
+  dom.replayMeta.textContent = `${rep.meta.modeCn} · ${getMapConfig(rep.meta.mapId).short} · 对手 ${rep.meta.opponent} · ${rep.meta.win ? '胜利' : '战败'}`;
+  dom.replayPlayBtn.textContent = '暂停'; dom.replaySpeedBtn.textContent = '1.0x';
+  document.querySelectorAll('[data-rcam]').forEach(b => b.classList.toggle('sel', b.dataset.rcam === 'orbit'));
+  state = 'replay';
+}
+
+function clearReplayActors() {
+  if (replayState.playerActor) { replayState.playerActor.dispose(); replayState.playerActor = null; }
+  for (const a of replayState.actors.values()) a.dispose();
+  replayState.actors.clear();
+}
+
+function updateReplay(dt) {
+  const rep = replayState.data;
+  if (!rep || !rep.frames.length) return;
+  const maxIdx = rep.frames.length - 1;
+  if (!replayState.paused) {
+    replayState.cursor = Math.min(maxIdx, replayState.cursor + dt * 10 * replayState.speed);
+    if (replayState.cursor >= maxIdx) {
+      replayState.paused = true; dom.replayPlayBtn.textContent = '重播';
+    }
+  }
+  const idx = Math.min(maxIdx, Math.floor(replayState.cursor));
+  const f = rep.frames[idx];
+  const [px, py, pz, pyaw, ppitch, php] = f.p;
+
+  const pa = replayState.playerActor;
+  if (pa) {
+    pa.setPose(px, pz, pyaw + Math.PI);
+    pa.group.position.y = py;
+    pa.setHp(php);
+    pa.group.visible = replayState.camMode !== 'pov';
+    pa.update(dt, t);
+  }
+
+  for (const u of f.u) {
+    const [uid, uteam, ux, uy, uz, uyaw, uhp, ualive] = u;
+    let act = replayState.actors.get(uid);
+    if (!act) {
+      act = new Soldier(scene, assets.M, { team: uteam === 'red' ? 'red' : 'blue', name: uid });
+      act.snap(ux, uz, uyaw);
+      replayState.actors.set(uid, act);
+    }
+    act.setPose(ux, uz, uyaw);
+    act.setHp(uhp);
+    if (!ualive) act.die();
+    act.update(dt, t);
+  }
+
+  // 回放关键事件（开火/爆炸/EMP）
+  if (idx !== replayState.lastFrameIdx) {
+    replayState.lastFrameIdx = idx;
+    for (const ev of f.ev || []) {
+      if (ev.type === 'fire' && pa) { pa.fireFlash(); audio.gunshot(ev.w || 'mk18'); }
+      else if (ev.type === 'explosion' && ev.p) { effects.explosion(new THREE.Vector3(...ev.p)); audio.explosion(); }
+      else if (ev.type === 'emp' && ev.p) { effects.emp(new THREE.Vector3(...ev.p)); audio.emp(); }
+    }
+  }
+
+  // 相机机位：自由环绕 / 主视角重播 / 战术俯视
+  weapon.root.visible = false;
+  if (replayState.camMode === 'pov') {
+    camera.position.set(px, py + 1.68, pz);
+    camera.rotation.set(ppitch, pyaw, 0, 'YXZ');
+    camera.fov = settings.fov || 74;
+  } else if (replayState.camMode === 'top') {
+    camera.position.set(0, 21.5, .01);
+    camera.lookAt(0, 0, 0); camera.fov = 66;
+  } else {
+    replayState.orbitYaw += dt * .16;
+    const r = replayState.radius, p = replayState.orbitPitch;
+    camera.position.set(px + Math.sin(replayState.orbitYaw) * Math.cos(p) * r,
+      2.2 + Math.sin(p) * r, pz + Math.cos(replayState.orbitYaw) * Math.cos(p) * r);
+    camera.lookAt(px, py + 1.3, pz); camera.fov = 64;
+  }
+  camera.updateProjectionMatrix();
+
+  dom.replaySeek.value = String(maxIdx ? Math.round((replayState.cursor / maxIdx) * 100) : 0);
+  setText(dom.replayTime, `${(replayState.cursor * .1).toFixed(1)}s / ${(maxIdx * .1).toFixed(1)}s`);
+}
+
+function exitReplay() {
+  replayState.active = false; replayState.data = null;
+  clearReplayActors();
+  dom.replayHud.classList.remove('on');
+  backToBoot();
+}
+
 function backToBoot() {
   state = 'boot';
+  closeModals();
   closeOpenRoom();
+  clearGrenades();
+  clearWingmen();
+  clearReplayActors();
+  replayState.active = false; dom.replayHud.classList.remove('on');
   duel.active = false; duel.finished = false; duel.pendingStart = null;
   duel.seat = 'red'; duel.view = null; duel.selfHp = 100; duel.lastSelfHp = 100;
   stopDuelPoll(); stopJoinPoll(); stopSpectatePoll();
@@ -946,12 +1626,13 @@ function backToBoot() {
   try { duel.opponent?.dispose?.(); } catch (_) {}
   duel.opponent = null; duel.session = null;
 
-  // 清剿战的会话与驱动同样断开，避免旧房间继续写 HUD/快照
   matchState = null; agentDriver = null; roomInfo = null;
   enemies.detachDrivers();
   enemies.clear();
   enemies.active = false;
   dom.feed.innerHTML = '';
+  dom.scope.classList.remove('on');
+  dom.touchHud.classList.remove('on');
 
   dom.duelBarWrap.classList.remove('on');
   dom.duelGuestBanner.classList.remove('on');
@@ -962,7 +1643,6 @@ function backToBoot() {
   dom.hud.classList.remove('on'); dom.boot.classList.add('on');
   dom.cross.style.opacity = '0';
 
-  // 大厅复原：对手卡重新可见，部署按钮回到「选卡 → 开打」的默认流程
   dom.oppgrid.style.display = '';
   dom.oppgrid.querySelectorAll('.opt').forEach(x =>
     x.classList.toggle('sel', x.dataset.opp === opponentKind));
@@ -973,8 +1653,8 @@ function backToBoot() {
   dom.deploy.disabled = false;
   dom.deploy.textContent = tr('deploy');
   dom.deploy.onclick = () => { audio.ui(); onDeployClick(); };
+  updateLobbyProfile();
 
-  // 丢掉 ?duel / ?spectate：刷新后不会再落回客端或观战视角
   if (/[?&](duel|spectate)=/.test(location.search)) {
     const q = new URLSearchParams(location.search);
     q.delete('duel'); q.delete('seat'); q.delete('k'); q.delete('spectate');
@@ -984,7 +1664,7 @@ function backToBoot() {
   targetFade = 1;
 }
 
-/* 对局状态同步：把渲染侧的真相写进可序列化 MatchState，供网关生成快照 */
+/* 对局状态同步 */
 function syncMatchState(dt) {
   if (!matchState) return;
   matchState.tick++;
@@ -1027,8 +1707,6 @@ function updateOpponentHUD() {
 }
 
 /* ---------------- state ---------------- */
-// Pointer lock can legitimately fail (embedded frames, headless, permission denial).
-// Swallow both the sync DOMException and the rejected promise so the game keeps running.
 function lockPointer() {
   try {
     const p = canvas.requestPointerLock?.();
@@ -1036,24 +1714,67 @@ function lockPointer() {
   } catch (_) {}
 }
 
+function switchWeapon(idx, silent = false) {
+  if (idx < 0 || idx >= ARSENAL.length) return;
+  if (idx === player.weaponIdx && !silent) return;
+  player.weapons[player.weaponIdx].ammo = player.ammo;
+  player.weapons[player.weaponIdx].reserve = player.reserve;
+  if (idx !== player.weaponIdx) player.lastWeaponIdx = player.weaponIdx;
+  player.weaponIdx = idx;
+  const w = curWeapon();
+  const s = player.weapons[idx];
+  player.ammo = s.ammo; player.reserve = s.reserve; player.magSize = w.mag;
+  player.reloading = false; player.reloadT = 0; player.fireT = .18;
+  dom.reloadbar.style.display = 'none';
+  weapon.endReload();
+  weapon.setVariant(w.id);
+  weapon.draw();
+  setText(dom.wname, `${w.name} · ${w.caliber}`);
+  setText(dom.firemode, `${w.mode} · ${w.rpm} 发/分`);
+  dom.weaponDock.querySelectorAll('[data-slot]').forEach(el =>
+    el.classList.toggle('sel', Number(el.dataset.slot) === idx));
+  if (!silent) audio?.ui?.();
+}
+
 function deploy(restart = false) {
-  audio.init(); audio.resume();
+  audio.init(); audio.resume(); audio.setVolume(settings.volume, settings.muted);
+  closeModals();
   if (restart) {
+    clearGrenades();
+    clearWingmen();
+    world.resetBarrels();
     Object.assign(player, {
       pos: new THREE.Vector3(0, 0, 9.2), vel: new THREE.Vector3(),
       yaw: 0, pitch: -0.02, roll: 0, feetY: 0, vy: 0, grounded: true,
       crouch: 0, sprint: false, bob: 0, landing: 0,
       hp: 100, armor: 100, alive: true,
-      ammo: 30, reserve: 120, reloading: false, reloadT: 0, fireT: 0, ads: 0,
-      shots: 0, hits: 0, kills: 0, score: 0, recoilPitch: 0, recoilYaw: 0
+      weapons: makeWeaponSlots(), grenades: MAX_GRENADES,
+      reloading: false, reloadT: 0, fireT: 0, ads: 0,
+      shots: 0, hits: 0, headshots: 0, damageDealt: 0, kills: 0, score: 0,
+      streak: 0, streakT: 0, streakBannerT: 0, recoilPitch: 0, recoilYaw: 0
     });
-    // 1v1 对决：两个席位出生在对角并互相对向，避免开局贴脸重叠
+    matchStartT = t;
+    switchWeapon(loadoutIndex, true);
     if (duel.active && duel.seat === 'blue') {
       player.pos.set(2.4, 0, -7.6);
       player.yaw = Math.PI;
     }
     if (duel.active) enemies.clear(); else enemies.reset();
+    if (wingmanEnabled) {
+      allyWing = new Wingman(scene, assets.M, { team: 'red', name: '猎隼 · 僚机', colliders: world.colliders });
+      dom.wingmanHud.classList.add('on');
+      if (duel.active && duel.opponent?.isLocal) {
+        enemyWing = new Wingman(scene, assets.M, { team: 'blue', name: '铁鸦 · 敌僚机', colliders: world.colliders });
+      }
+    }
+    recorder.start({
+      mapId: world.mapId,
+      mode: duel.active ? 'duel-ai' : opponentKind,
+      modeCn: duel.active ? '1v1 对决' : '清剿战',
+      opponent: duel.active ? (duel.opponent?.name || '对手') : (agentDriver ? '来访 Agent' : tr('swarmName'))
+    });
     dom.feed.innerHTML = '';
+    dom.dmgNums.innerHTML = '';
     targetFade = 1;
   }
   enemies.active = !duel.active;
@@ -1076,9 +1797,9 @@ function pauseGame() {
   if (state !== 'playing') return;
   state = 'paused';
   mouse.down = false; mouse.right = false;
+  dom.scope.classList.remove('on');
   dom.pause.classList.add('on');
   dom.cross.style.opacity = '0';
-  // 联机对决没法重开同一局（对手在另一台机器上），只保留「继续 / 返回大厅」
   dom.restart.style.display = duel.active ? 'none' : '';
   dom.lobbybtn.textContent = tr('lobbyBack');
   document.exitPointerLock?.();
@@ -1086,6 +1807,7 @@ function pauseGame() {
 
 function resumeGame() {
   if (state !== 'paused') return;
+  closeModals();
   state = 'playing';
   dom.pause.classList.remove('on');
   dom.cross.style.opacity = '1';
@@ -1097,27 +1819,78 @@ function endGame(win) {
   state = 'over';
   enemies.active = false;
   mouse.down = false; mouse.right = false;
+  dom.scope.classList.remove('on');
+  dom.touchHud.classList.remove('on');
   document.exitPointerLock?.();
   targetFade = .35;
   dom.hud.classList.remove('on');
   dom.cross.style.opacity = '0';
+
   const D = duel.active;
+  const title = tr(D ? (win ? 'duelWinTitle' : 'duelLoseTitle') : (win ? 'endWinTitle' : 'endLoseTitle'));
   dom.endkicker.textContent = tr(D ? (win ? 'duelWinKicker' : 'duelLoseKicker') : (win ? 'endWinKicker' : 'endLoseKicker'));
-  dom.endtitle.textContent = tr(D ? (win ? 'duelWinTitle' : 'duelLoseTitle') : (win ? 'endWinTitle' : 'endLoseTitle'));
+  dom.endtitle.textContent = title;
   dom.endtitle.style.color = win ? '#e0a458' : '#d64b3c';
   dom.endmsg.textContent = tr(D ? (win ? 'duelWinMsg' : 'duelLoseMsg') : (win ? 'endWinMsg' : 'endLoseMsg'));
   dom.again.textContent = D ? tr('duelBackBtn') : tr('redeploy');
-  // 对决的 againbtn 自己就回大厅；清剿战另给一个显式「返回大厅」
   dom.lobbyendbtn.style.display = D ? 'none' : '';
   dom.lobbyendbtn.textContent = tr('lobbyBack');
+
   if (matchState) {
     matchState.status = MatchStatus.RESOLVED;
     matchState.resolvedReason = win ? '任务完成' : '玩家阵亡';
     session.finish(matchState, '对局结束，请进入赛后交流').catch(() => {});
   }
+
+  const accPct = player.shots ? Math.round(player.hits / player.shots * 100) : 0;
   dom.endkills.textContent = player.kills;
   dom.endscore.textContent = String(player.score).padStart(6, '0');
-  dom.endacc.textContent = (player.shots ? Math.round(player.hits / player.shots * 100) : 0) + '%';
+  dom.endacc.textContent = accPct + '%';
+
+  // 生涯记录 & AI 竞技场天梯上报
+  const oppKind = D ? (duel.opponent?.kind || 'engine') : (agentDriver ? 'agent' : 'engine');
+  const oppName = D ? (duel.opponent?.name || '对手') : (agentDriver ? '来访 Agent' : tr('swarmName'));
+  const durSec = Math.max(1, Math.round(t - matchStartT));
+  const modeKey = D ? (oppKind === 'human' ? 'duel-human' : 'duel-ai') : (agentDriver ? 'agent' : 'engine');
+  const rec = career.record({
+    mode: modeKey, win, kills: player.kills, died: !win,
+    shots: player.shots, hits: player.hits, headshots: player.headshots,
+    dmg: Math.round(player.damageDealt), score: player.score, duration: durSec,
+    oppKind, opponent: oppName
+  });
+  announceMedals(rec.newMedals);
+  lastSavedReplay = recorder.finish({ win, kills: player.kills, score: player.score });
+  dom.watchReplayBtn.style.display = lastSavedReplay ? '' : 'none';
+  clearWingmen();
+  const snap = rec.after;
+  dom.endRank.textContent = snap.rank.name + (rec.rankUp ? ' ↑' : '');
+  dom.endRank.style.color = snap.rank.color;
+  dom.endRank.style.borderColor = snap.rank.color;
+  dom.endElo.textContent = `Elo ${snap.rating} (${rec.dR >= 0 ? '+' : ''}${rec.dR})`;
+  dom.endXp.textContent = `Lv.${snap.level} · +${rec.xpGain} XP${rec.levelUp ? ' · ' + tr('levelUp') : ''}`;
+  dom.endXpBar.style.width = Math.min(100, Math.round(snap.into / snap.need * 100)) + '%';
+  updateLobbyProfile();
+
+  lastBattleReport = {
+    win, title, modeCn: career.profile.history[0]?.modeCn || modeKey, opponent: oppName,
+    kills: player.kills, headshots: player.headshots, acc: accPct,
+    dmg: Math.round(player.damageDealt), score: player.score,
+    time: `${Math.floor(durSec / 60)}:${String(durSec % 60).padStart(2, '0')}`,
+    xpGain: rec.xpGain, dR: rec.dR
+  };
+
+  // 非真人对局上报天梯（离线静默忽略，零报错）
+  if (oppKind !== 'human') {
+    fetch(`${GATEWAY}/api/arena/report`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        callsign: career.profile.callsign, opponent_kind: oppKind, opponent_name: oppName,
+        win: !!win, mode: modeKey
+      }),
+      signal: AbortSignal.timeout(3000)
+    }).catch(() => {});
+  }
+
   dom.over.classList.add('on');
 }
 
@@ -1127,14 +1900,55 @@ function addFeed(html) {
   setTimeout(() => e.remove(), 3800);
 }
 
+function registerStreak() {
+  player.streak = player.streakT > 0 ? player.streak + 1 : 1;
+  player.streakT = 4.5;
+  if (player.streak >= 2) {
+    audio.streak(player.streak);
+    const key = player.streak >= 5 ? 'streak5' : 'streak' + player.streak;
+    dom.streakTitle.textContent = tr(key);
+    dom.streakSub.textContent = tr('streakSub', { n: player.streak });
+    dom.streakBanner.classList.add('on');
+    player.streakBannerT = 1.6;
+  }
+}
+
 /* ---------------- input ---------------- */
 addEventListener('keydown', e => {
+  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) {
+    if (e.code === 'Escape') closeModals();
+    return;
+  }
   keys[e.code] = true;
   if (['Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ControlLeft', 'ShiftLeft'].includes(e.code)) e.preventDefault();
-  if (e.code === 'KeyR' && state === 'playing') startReload();
+  if (state === 'playing') {
+    if (e.code === 'KeyR') startReload();
+    if (e.code === 'KeyF') { weapon.inspect(); audio.ui(); }
+    if (e.code === 'KeyG') throwGrenade();
+    if (e.code === 'KeyE') trySupply();
+    if (e.code === 'KeyZ') issueWingmanOrder('follow');
+    if (e.code === 'KeyX') issueWingmanOrder('flank');
+    if (e.code === 'KeyC') issueWingmanOrder('push');
+    if (e.code === 'KeyV') issueWingmanOrder('hold');
+    if (e.code === 'KeyQ') switchWeapon(player.lastWeaponIdx);
+    if (e.code === 'Digit1') switchWeapon(0);
+    if (e.code === 'Digit2') switchWeapon(1);
+    if (e.code === 'Digit3') switchWeapon(2);
+    if (e.code === 'Digit4') switchWeapon(3);
+  } else if (state === 'spectate') {
+    if (e.code === 'Digit1') setSpecCam('orbit');
+    if (e.code === 'Digit2') setSpecCam('red');
+    if (e.code === 'Digit3') setSpecCam('blue');
+    if (e.code === 'Digit4') setSpecCam('top');
+  } else if (state === 'replay') {
+    if (e.code === 'Space') { e.preventDefault(); dom.replayPlayBtn.click(); }
+    if (e.code === 'Escape') exitReplay();
+    return;
+  }
   if (e.code === 'Escape') {
-    if (state === 'playing') pauseGame();
-    else if (state === 'paused') resumeGame();   // ESC 来回切换，不必非点按钮
+    if (hasOpenModal()) closeModals();
+    else if (state === 'playing') pauseGame();
+    else if (state === 'paused') resumeGame();
     else if (state === 'spectate') exitSpectate();
   }
 });
@@ -1143,17 +1957,17 @@ addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouse.do
 
 canvas.addEventListener('mousedown', e => {
   if (state !== 'playing') return;
-  if (e.button === 0) mouse.down = true;
+  if (e.button === 0) { mouse.down = true; mouse.semiLock = false; }
   if (e.button === 2) mouse.right = true;
   audio.resume();
 });
 addEventListener('mouseup', e => {
-  if (e.button === 0) mouse.down = false;
+  if (e.button === 0) { mouse.down = false; mouse.semiLock = false; }
   if (e.button === 2) mouse.right = false;
 });
 addEventListener('contextmenu', e => e.preventDefault());
 
-/* 观战相机输入：不锁指针，拖动即旋转，滚轮缩放 */
+/* 观战相机 + 滚轮切枪 */
 canvas.addEventListener('mousedown', e => {
   if (state !== 'spectate') return;
   if (e.button === 0) { spec.dragging = true; spec.lastX = e.clientX; spec.lastY = e.clientY; }
@@ -1166,15 +1980,20 @@ addEventListener('mousemove', e => {
 });
 addEventListener('mouseup', e => { if (e.button === 0) spec.dragging = false; });
 addEventListener('wheel', e => {
-  if (state !== 'spectate') return;
-  spec.radius = clamp(spec.radius + e.deltaY * .01, 6, 24);
+  if (state === 'spectate') {
+    spec.radius = clamp(spec.radius + e.deltaY * .01, 6, 24);
+  } else if (state === 'playing' && !hasOpenModal()) {
+    const dir = e.deltaY > 0 ? 1 : -1;
+    switchWeapon((player.weaponIdx + dir + ARSENAL.length) % ARSENAL.length);
+  }
 }, { passive: true });
 addEventListener('mousemove', e => {
   if (state !== 'playing' || document.pointerLockElement !== canvas) return;
-  const s = .00205;
+  const s = .00205 * settings.sens * (player.ads > .5 ? settings.adsMul : 1);
   mouse.dx += e.movementX; mouse.dy += e.movementY;
   player.yaw -= e.movementX * s;
-  player.pitch = clamp(player.pitch - e.movementY * s, -1.48, 1.48);
+  const inv = settings.invertY ? -1 : 1;
+  player.pitch = clamp(player.pitch - e.movementY * s * inv, -1.48, 1.48);
 });
 document.addEventListener('pointerlockchange', () => {
   const locked = document.pointerLockElement === canvas;
@@ -1202,20 +2021,76 @@ addEventListener('resize', () => {
 
 function setQuality(q) {
   quality = q;
+  settings.quality = q;
+  saveSettings(settings);
   const dpr = Math.min(window.devicePixelRatio || 1, q === 'ultra' ? 2 : q === 'low' ? 1 : 1.5);
   renderer.setPixelRatio(dpr);
   renderer.setSize(innerWidth, innerHeight, false);
-  if (post) { post.setQuality(q); }
+  if (post) post.setQuality(q);
   if (world) world.setShadowQuality(q);
   if (effects) applyProjection();
-  document.querySelectorAll('[data-q]').forEach(b => b.classList.toggle('sel', b.dataset.q === q));
+  syncQualityButtons();
 }
 
-/* ---------------- combat ---------------- */
+/* ---------------- 移动端虚拟触控 ---------------- */
+function bindTouchControls() {
+  let joyId = null, lookId = null, lookX = 0, lookY = 0;
+  canvas.addEventListener('touchstart', e => {
+    if (state !== 'playing') return;
+    dom.touchHud.classList.add('on');
+    for (const tc of e.changedTouches) {
+      if (lookId === null) { lookId = tc.identifier; lookX = tc.clientX; lookY = tc.clientY; }
+    }
+  }, { passive: true });
+  canvas.addEventListener('touchmove', e => {
+    if (state !== 'playing') return;
+    for (const tc of e.changedTouches) {
+      if (tc.identifier === lookId) {
+        const s = .0055 * settings.sens;
+        player.yaw -= (tc.clientX - lookX) * s;
+        player.pitch = clamp(player.pitch - (tc.clientY - lookY) * s, -1.45, 1.45);
+        lookX = tc.clientX; lookY = tc.clientY;
+      }
+    }
+  }, { passive: true });
+  canvas.addEventListener('touchend', e => {
+    for (const tc of e.changedTouches) if (tc.identifier === lookId) lookId = null;
+  }, { passive: true });
+
+  const updJoy = (tc) => {
+    const r = dom.joyZone.getBoundingClientRect();
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2, maxR = r.width * .42;
+    let dx = tc.clientX - cx, dy = tc.clientY - cy;
+    const d = Math.hypot(dx, dy);
+    if (d > maxR) { dx = dx / d * maxR; dy = dy / d * maxR; }
+    dom.joyKnob.style.transform = `translate(${dx}px,${dy}px)`;
+    touchMove.x = dx / maxR; touchMove.z = -dy / maxR;
+  };
+  dom.joyZone.addEventListener('touchstart', e => {
+    if (joyId === null) { joyId = e.changedTouches[0].identifier; updJoy(e.changedTouches[0]); }
+  }, { passive: true });
+  dom.joyZone.addEventListener('touchmove', e => {
+    for (const tc of e.changedTouches) if (tc.identifier === joyId) updJoy(tc);
+  }, { passive: true });
+  dom.joyZone.addEventListener('touchend', e => {
+    for (const tc of e.changedTouches) if (tc.identifier === joyId) {
+      joyId = null; touchMove.x = 0; touchMove.z = 0; dom.joyKnob.style.transform = '';
+    }
+  }, { passive: true });
+
+  dom.tFire.addEventListener('touchstart', () => { mouse.down = true; mouse.semiLock = false; }, { passive: true });
+  dom.tFire.addEventListener('touchend', () => { mouse.down = false; mouse.semiLock = false; }, { passive: true });
+  dom.tAds.addEventListener('touchstart', () => { mouse.right = !mouse.right; }, { passive: true });
+  dom.tReload.addEventListener('touchstart', () => startReload(), { passive: true });
+  dom.tSwap.addEventListener('touchstart', () => switchWeapon((player.weaponIdx + 1) % ARSENAL.length), { passive: true });
+  dom.tEmp.addEventListener('touchstart', () => throwGrenade(), { passive: true });
+}
+
+/* ---------------- combat: 武器 / 油桶 / EMP / 补给 ---------------- */
 function startReload() {
   if (player.reloading || player.ammo >= player.magSize || player.reserve <= 0) return;
   player.reloading = true; player.reloadT = 0;
-  weapon.startReload();
+  weapon.startReload(curWeapon().reload);
   audio.reload(0);
   dom.reloadbar.style.display = 'block';
 }
@@ -1224,76 +2099,238 @@ function muzzleWorld() {
   return camera.localToWorld(new THREE.Vector3(.15, -.07, -.98));
 }
 
+function spawnDmgNum(worldPos, dmg, head = false) {
+  if (!settings.dmgNumbers) return;
+  tmpProj.copy(worldPos).project(camera);
+  if (tmpProj.z > 1) return;
+  const x = (tmpProj.x * .5 + .5) * innerWidth;
+  const y = (-tmpProj.y * .5 + .5) * innerHeight;
+  const el = document.createElement('div');
+  el.className = 'dnum' + (head ? ' head' : '');
+  el.textContent = head ? `${Math.round(dmg)}!` : String(Math.round(dmg));
+  el.style.left = x + 'px'; el.style.top = y + 'px';
+  dom.dmgNums.appendChild(el);
+  setTimeout(() => el.remove(), 660);
+}
+
+function detonateBarrel(b) {
+  if (!b || b.exploded) return;
+  b.exploded = true;
+  b.group.visible = false;
+  const idx = world.hitMeshes.indexOf(b.mesh);
+  if (idx !== -1) world.hitMeshes.splice(idx, 1);
+  effects.explosion(b.pos);
+  audio.explosion(b.pos);
+  post?.pulsePunch(.010, .34);
+  recorder.event('explosion', { p: [b.pos.x, b.pos.y, b.pos.z] });
+  muzzleShake = 1.0;
+
+  let k = 0;
+  if (duel.active) {
+    duel.opponent?.applyExplosion?.(b.pos, 6.2, 65, 0);
+  } else {
+    k = enemies.applyExplosion(b.pos, 6.2, 145, 0);
+  }
+  if (k > 0) announceMedals(career.bumpStat('barrelKills', k));
+  const pDist = camera.position.distanceTo(b.pos);
+  if (pDist < 4.2 && !duel.active) hurt(Math.round(32 * (1 - pDist / 4.2)), b.pos);
+  addFeed(`<b>${tr('barrelBoom')}</b>` + (k > 0 ? ` · ${tr('barrelKills', { n: k })}` : ''));
+
+  // 链式引爆附近油桶
+  for (const other of world.barrels) {
+    if (!other.exploded && other.pos.distanceTo(b.pos) < 4.6) {
+      setTimeout(() => detonateBarrel(other), 140);
+    }
+  }
+}
+
+function throwGrenade() {
+  if (player.grenades <= 0 || !player.alive) return;
+  player.grenades--;
+  audio.ui();
+  addFeed(`<b>${tr('empThrown')}</b>`);
+  const gMesh = new THREE.Mesh(
+    new THREE.OctahedronGeometry(.11, 0),
+    new THREE.MeshStandardMaterial({ color: 0x223846, emissive: 0x3ec6ff, emissiveIntensity: 2.8, roughness: .3 })
+  );
+  const start = camera.getWorldPosition(new THREE.Vector3()).addScaledVector(
+    new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion), .6
+  );
+  gMesh.position.copy(start);
+  scene.add(gMesh);
+  const vel = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).multiplyScalar(14.5);
+  vel.y += 3.2;
+  grenades.push({ mesh: gMesh, pos: start, vel, fuse: 1.35 });
+}
+
+function updateGrenades(dt) {
+  for (let i = grenades.length - 1; i >= 0; i--) {
+    const g = grenades[i];
+    g.fuse -= dt;
+    g.vel.y -= 16 * dt;
+    g.pos.addScaledVector(g.vel, dt);
+    const fy = world.floorHeightAt(g.pos.x, g.pos.z, g.pos.y) + .11;
+    if (g.pos.y < fy) { g.pos.y = fy; g.vel.y *= -.42; g.vel.x *= .72; g.vel.z *= .72; }
+    if (Math.abs(g.pos.x) > 12.2) { g.pos.x = clamp(g.pos.x, -12.2, 12.2); g.vel.x *= -.5; }
+    if (Math.abs(g.pos.z) > 12.2) { g.pos.z = clamp(g.pos.z, -12.2, 12.2); g.vel.z *= -.5; }
+    g.mesh.position.copy(g.pos);
+    g.mesh.rotation.x += dt * 7; g.mesh.rotation.y += dt * 9;
+    if (g.fuse <= 0) {
+      effects.emp(g.pos);
+      audio.emp(g.pos);
+      post?.pulsePunch(.008, .22);
+      recorder.event('emp', { p: [g.pos.x, g.pos.y, g.pos.z] });
+      muzzleShake = Math.min(1, muzzleShake + .75);
+      if (duel.active) {
+        duel.opponent?.applyExplosion?.(g.pos, 6.5, 45, 2.2);
+        addFeed(`<b>${tr('empBurst')}</b>`);
+        announceMedals(career.bumpStat('empStuns', 1));
+      } else {
+        let affected = 0;
+        for (const d of enemies.drones) if (!d.dead && d.group.position.distanceTo(g.pos) <= 6.5) affected++;
+        enemies.applyExplosion(g.pos, 6.5, 85, 2.4);
+        if (affected > 0) announceMedals(career.bumpStat('empStuns', affected));
+        addFeed(`<b>${tr('empBurst')}</b>` + (affected ? ` · ${tr('empStunned', { n: affected })}` : ''));
+      }
+      scene.remove(g.mesh);
+      grenades.splice(i, 1);
+    }
+  }
+}
+
+function nearestSupply() {
+  if (!world?.supplyCrates) return null;
+  for (const sc of world.supplyCrates) {
+    const d = Math.hypot(player.pos.x - sc.pos.x, player.pos.z - sc.pos.z);
+    if (d < 2.2 && Math.abs(player.feetY - sc.pos.y) < 1.2) return sc;
+  }
+  return null;
+}
+
+function trySupply() {
+  const sc = nearestSupply();
+  if (!sc) return;
+  if (sc.cooldown > 0) {
+    addFeed(tr('supplyCooldown', { s: Math.ceil(sc.cooldown) }));
+    return;
+  }
+  let used = false;
+  ARSENAL.forEach((w, i) => {
+    if (player.weapons[i].reserve < w.reserve) { player.weapons[i].reserve = w.reserve; used = true; }
+  });
+  player.reserve = player.weapons[player.weaponIdx].reserve;
+  if (player.armor < 100) { player.armor = 100; used = true; }
+  if (!duel.active && player.hp < 100) { player.hp = Math.min(100, player.hp + 35); used = true; }
+  if (player.grenades < MAX_GRENADES) { player.grenades = MAX_GRENADES; used = true; }
+  if (!used) { addFeed(tr('supplyFull')); return; }
+  sc.cooldown = 18;
+  audio.supply();
+  addFeed(`<b>${tr('supplyDone')}</b>`);
+}
+
 function shoot() {
+  const w = curWeapon();
   camera.updateMatrixWorld(true);
-  player.fireT = .0706;
+  player.fireT = 60 / w.rpm;
   player.ammo--; player.shots++;
-  weapon.fire();
-  audio.gunshot();
-  muzzleShake = Math.min(1, muzzleShake + .55);
-  // 让对手那边看到「有人在开火」；节流避免 850 发/分打爆事件通道
+  player.weapons[player.weaponIdx].ammo = player.ammo;
+  if (!w.auto) mouse.semiLock = true;
+  weapon.fire(w.id);
+  audio.gunshot(w.id);
+  recorder.event('fire', { w: w.id });
+  muzzleShake = Math.min(1, muzzleShake + (w.id === 'm870' || w.id === 'm24' ? .9 : .55));
+
   if (duel.active && t - duel.lastFireAt > .22) {
     duel.lastFireAt = t;
     duel.opponent?.reportFire?.();
   }
 
-  // recoil climb (player compensates with the mouse)
-  player.recoilPitch += .0105 + Math.random() * .004;
-  player.recoilYaw += (Math.random() - .5) * .010;
-  player.pitch = clamp(player.pitch + .0065, -1.48, 1.48);
+  // 下蹲切实降低后坐力与散布（修复此前 * 0 的遗留）
+  const crouchMul = 1 - player.crouch * .42;
+  player.recoilPitch += (w.recoil + Math.random() * w.recoil * .38) * crouchMul;
+  player.recoilYaw += (Math.random() - .5) * w.recoilYaw * crouchMul;
+  player.pitch = clamp(player.pitch + w.recoil * .62 * crouchMul, -1.48, 1.48);
 
   const ads = player.ads;
   const moving = Math.min(1, player.vel.length() / 5);
-  const spread = (0.0075 - ads * 0.0062) + moving * .0045 + (1 - player.crouch) * 0;
-  const dir = new THREE.Vector3(
-    (Math.random() - .5) * spread,
-    (Math.random() - .5) * spread,
-    -1
-  ).applyQuaternion(camera.quaternion).normalize();
-
+  const spread = ((w.spread - ads * (w.spread - w.adsSpread)) + moving * w.moveSpread) * crouchMul;
   const origin = camera.getWorldPosition(new THREE.Vector3());
-  raycaster.set(origin, dir);
+  const mw = muzzleWorld();
   const targets = world.hitMeshes.concat(enemies.hitMeshes);
   if (duel.active && duel.soldier?.alive) targets.push(...duel.soldier.hitMeshes);
-  const hits = raycaster.intersectObjects(targets, false);
-  const h = hits.find(o => o.object.userData.drone === undefined || !o.object.userData.drone.dead) || hits[0];
-  const end = h ? h.point : origin.clone().addScaledVector(dir, 70);
-  effects.tracer(muzzleWorld(), end);
+  if (enemyWing?.alive) targets.push(...enemyWing.soldier.hitMeshes);
+  raycaster.far = w.range || 140;
 
-  const mw = muzzleWorld();
-  effects.muzzleSmoke(mw, dir);
+  let anyHit = false;
+  for (let p = 0; p < (w.pellets || 1); p++) {
+    const dir = new THREE.Vector3(
+      (Math.random() - .5) * spread,
+      (Math.random() - .5) * spread,
+      -1
+    ).applyQuaternion(camera.quaternion).normalize();
 
-  if (h) {
-    const obj = h.object;
-    const n = h.face ? h.face.normal.clone().transformDirection(obj.matrixWorld) : new THREE.Vector3(0, 1, 0);
-    if (duel.active && obj.userData.soldier) {
-      // 命中对等对手：只上报「我打中了」，血量由裁定端结算
-      const dmg = obj.userData.head ? 100 : 34;
-      duel.opponent?.reportHit?.(dmg);
-      duel.soldier.hitFlash();
-      player.hits++;
-      player.score += 15;
-      showHitmarker(false);
-      audio.hitConfirm(false);
-      addFeed(tr('feedDuelHit', { dmg }));
-      effects.impact(h.point, n, 'metal');
-      audio.impact(true);
-    } else if (obj.userData.drone) {
-      const res = enemies.hit(obj, h.point, n);
-      if (res) {
-        player.hits++;
-        player.score += res.kill ? (res.head ? 450 : 300) : 15;
-        showHitmarker(!!res.kill);
-        audio.hitConfirm(!!res.kill);
-        if (res.head) addFeed(tr('feedHeadshot'));
+    raycaster.set(origin, dir);
+    const hits = raycaster.intersectObjects(targets, false);
+    const h = hits.find(o => o.object.userData.drone === undefined || !o.object.userData.drone.dead) || hits[0];
+    const end = h ? h.point : origin.clone().addScaledVector(dir, Math.min(70, raycaster.far));
+    effects.tracer(mw, end);
+    if (p === 0) effects.muzzleSmoke(mw, dir);
+
+    if (h) {
+      const obj = h.object;
+      const n = h.face ? h.face.normal.clone().transformDirection(obj.matrixWorld) : new THREE.Vector3(0, 1, 0);
+      if (obj.userData.barrel) {
+        const b = obj.userData.barrel;
+        b.hp -= w.body;
+        effects.impact(h.point, n, 'metal');
+        audio.impact(true, h.point);
+        if (b.hp <= 0 && !b.exploded) detonateBarrel(b);
+      } else if (enemyWing?.alive && obj.userData.soldier === enemyWing.soldier) {
+        const head = !!obj.userData.head;
+        const dmg = head ? w.head : w.body;
+        enemyWing.damage(dmg);
+        anyHit = true; player.damageDealt += dmg;
+        if (head) player.headshots++;
+        showHitmarker(!enemyWing.alive); audio.hitConfirm(!enemyWing.alive);
+        spawnDmgNum(h.point, dmg, head);
+        effects.impact(h.point, n, 'metal'); audio.impact(true, h.point);
+      } else if (duel.active && obj.userData.soldier) {
+        const head = !!obj.userData.head;
+        const dmg = Math.min(100, head ? w.head : w.body);
+        duel.opponent?.reportHit?.(dmg);
+        duel.soldier.hitFlash();
+        anyHit = true;
+        player.damageDealt += dmg;
+        if (head) player.headshots++;
+        player.score += head ? 40 : 15;
+        showHitmarker(false);
+        audio.hitConfirm(false);
+        spawnDmgNum(h.point, dmg, head);
+        addFeed(tr('feedDuelHit', { dmg }));
+        effects.impact(h.point, n, 'metal');
+        audio.impact(true, h.point);
+      } else if (obj.userData.drone) {
+        const head = !!obj.userData.head;
+        const dmg = head ? w.head : w.body;
+        const res = enemies.hit(obj, h.point, n, dmg);
+        if (res) {
+          anyHit = true;
+          player.damageDealt += dmg;
+          if (res.head) player.headshots++;
+          player.score += res.kill ? (res.head ? 450 : 300) : 15;
+          showHitmarker(!!res.kill);
+          audio.hitConfirm(!!res.kill);
+          spawnDmgNum(h.point, dmg, res.head);
+          if (res.head) addFeed(tr('feedHeadshot'));
+        }
+      } else {
+        const surf = obj.material?.userData?.surf || 'concrete';
+        effects.impact(h.point, n, surf);
+        if (p === 0) audio.impact(surf === 'metal' || surf === 'wood', h.point);
       }
-    } else {
-      const surf = obj.material?.userData?.surf || 'concrete';
-      effects.impact(h.point, n, surf);
-      audio.impact(surf === 'metal' || surf === 'wood');
-      player.hits += 0; // world hits don't count towards accuracy
     }
   }
+  if (anyHit) player.hits++;
 
   if (player.ammo <= 0) setTimeout(() => { if (state === 'playing') startReload(); }, 180);
 }
@@ -1304,7 +2341,7 @@ function showHitmarker(kill) {
   dom.hit.style.opacity = '1';
 }
 
-function hurt(dmg) {
+function hurt(dmg, sourcePos = null) {
   if (!player.alive) return;
   let d = dmg;
   if (player.armor > 0) {
@@ -1313,14 +2350,19 @@ function hurt(dmg) {
   }
   player.hp = Math.max(0, player.hp - d);
   damageT = .85;
+  post?.pulsePunch(.005, .08);
+  if (sourcePos) { dmgArcPos = sourcePos.clone(); dmgArcT = .9; }
   audio.hurt();
   if (player.hp <= 0) { player.alive = false; setTimeout(() => endGame(false), 650); }
 }
 
-/* ---------------- collision ---------------- */
+/* ---------------- 3D collision & verticality ---------------- */
 function resolveXZ(px, pz, feetY) {
   const R = .34, H = 1.74;
   for (const c of world.colliders) {
+    if (c.isBarrel && c.barrel?.exploded) continue;
+    // 允许站在箱子 / 护栏顶部（已跃上掩体时不再水平推开）
+    if (c.max.y <= 2.6 && feetY >= c.max.y - .35) continue;
     if (feetY > c.max.y - .04 || feetY + H < c.min.y + .04) continue;
     const cx = clamp(px, c.min.x, c.max.x), cz = clamp(pz, c.min.z, c.max.z);
     const dx = px - cx, dz = pz - cz;
@@ -1349,12 +2391,13 @@ function updatePlayer(dt) {
 
   forward.set(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
   right.set(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
-  const ix = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
-  const iz = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
+  const ix = clamp((keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + touchMove.x, -1, 1);
+  const iz = clamp((keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0) + touchMove.z, -1, 1);
   tmpV.set(0, 0, 0).addScaledVector(forward, iz).addScaledVector(right, ix);
   if (tmpV.lengthSq() > 1) tmpV.normalize();
 
-  let speed = crouching ? 2.25 : player.sprint ? 7.0 : 4.35;
+  const w = curWeapon();
+  let speed = (crouching ? 2.25 : player.sprint ? 7.0 : 4.35) * (w.id === 'mp7' ? 1.12 : 1);
   if (player.ads > .1) speed *= 1 - player.ads * .38;
   const accel = player.grounded ? 13 : 3.2;
   tmpV2.copy(tmpV).multiplyScalar(speed);
@@ -1363,26 +2406,34 @@ function updatePlayer(dt) {
   if (!player.grounded && tmpV.lengthSq() < .01) { player.vel.x *= Math.exp(-.4 * dt); player.vel.z *= Math.exp(-.4 * dt); }
 
   if (keys.Space && player.grounded && player.alive) {
-    player.vy = 6.15; player.grounded = false; audio.footstep(true);
-  }
-  player.vy -= 18.5 * dt;
-  player.feetY += player.vy * dt;
-  if (player.feetY <= 0) {
-    if (!player.grounded && player.vy < -4) player.landing = Math.min(.12, -player.vy * .012);
-    player.feetY = 0; player.vy = 0; player.grounded = true;
+    player.vy = 6.35; player.grounded = false; audio.footstep(true);
   }
 
   const [nx, nz] = resolveXZ(player.pos.x + player.vel.x * dt, player.pos.z + player.vel.z * dt, player.feetY);
   player.pos.x = nx; player.pos.z = nz;
 
-  // footsteps
+  // 3D 地面高度：支持楼梯缓坡上二楼高架与站在掩体顶部
+  const groundY = world.floorHeightAt(player.pos.x, player.pos.z, player.feetY);
+  if (player.grounded && groundY > player.feetY && groundY - player.feetY <= .55) {
+    player.feetY = groundY;
+    player.vy = 0;
+  } else {
+    player.vy -= 18.5 * dt;
+    player.feetY += player.vy * dt;
+    if (player.feetY <= groundY) {
+      if (!player.grounded && player.vy < -4) player.landing = Math.min(.12, -player.vy * .012);
+      player.feetY = groundY; player.vy = 0; player.grounded = true;
+    } else if (player.feetY > groundY + .14) {
+      player.grounded = false;
+    }
+  }
+
   const planar = Math.hypot(player.vel.x, player.vel.z);
   if (player.grounded && planar > .9) {
     stepAcc += dt * planar * (player.sprint ? 1.35 : 1.0);
     if (stepAcc > 2.05) { stepAcc = 0; audio.footstep(player.sprint); }
   } else stepAcc = 1.2;
 
-  // head bob + landing dip + recoil recovery
   player.bob += dt * planar * 1.9;
   player.landing *= Math.exp(-9 * dt);
   player.recoilPitch *= Math.exp(-6.5 * dt);
@@ -1390,45 +2441,150 @@ function updatePlayer(dt) {
   const eye = 1.70 - player.crouch * .62;
   const bobY = Math.sin(player.bob * 2) * .026 * Math.min(1, planar / 4) * (1 - player.ads * .6);
   const bobX = Math.cos(player.bob) * .018 * Math.min(1, planar / 4);
-  const roll = -player.vel.x * .0025 * 0 + Math.sin(player.bob) * .006 * Math.min(1, planar / 4)
-             + (ix ? -ix * .012 * (1 - player.ads) : 0);
+  const roll = Math.sin(player.bob) * .006 * Math.min(1, planar / 4) + (ix ? -ix * .012 * (1 - player.ads) : 0);
 
   camera.position.set(player.pos.x, player.feetY + eye + bobY - player.landing, player.pos.z);
   camera.rotation.set(player.pitch + player.recoilPitch * .22 + bobX * .06,
                       player.yaw + player.recoilYaw * .2, roll, 'YXZ');
+  audio.setListener(camera);
 
-  // FOV: sprint widen, ADS tighten
-  const targetFov = 74 + (player.sprint ? 4 : 0) - player.ads * 29;
+  // FOV & M24 狙击镜
+  const baseFov = settings.fov || 74;
+  const adsDrop = w.adsFov ? (baseFov - w.adsFov) : 29;
+  const targetFov = baseFov + (player.sprint ? 4 : 0) - player.ads * adsDrop;
   camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 10);
   camera.updateProjectionMatrix();
   const wf = 55 - player.ads * 10;
   weaponCamera.fov += (wf - weaponCamera.fov) * Math.min(1, dt * 10);
   weaponCamera.updateProjectionMatrix();
 
+  const scoped = w.id === 'm24' && player.ads > .68 && state === 'playing';
+  dom.scope.classList.toggle('on', scoped);
+  weapon.root.visible = state === 'playing' && !scoped;
+
   // firing / reload
   player.fireT -= dt;
-  if (mouse.down && player.alive && !player.reloading && player.fireT <= 0) {
+  if (mouse.down && !mouse.semiLock && player.alive && !player.reloading && player.fireT <= 0) {
     if (player.ammo > 0) shoot();
     else { player.fireT = .25; audio.dryFire(); startReload(); }
   }
   if (player.reloading) {
     player.reloadT += dt;
-    const q = clamp(player.reloadT / 1.85, 0, 1);
+    const dur = w.reload;
+    const q = clamp(player.reloadT / dur, 0, 1);
     dom.reloadfill.style.width = (q * 100) + '%';
-    if (player.reloadT > .72 && player.reloadT - dt <= .72) audio.reload(1);
+    if (player.reloadT > dur * .4 && player.reloadT - dt <= dur * .4) audio.reload(1);
     if (q >= 1) {
       const need = player.magSize - player.ammo;
       const take = Math.min(need, player.reserve);
       player.ammo += take; player.reserve -= take;
+      player.weapons[player.weaponIdx].ammo = player.ammo;
+      player.weapons[player.weaponIdx].reserve = player.reserve;
       player.reloading = false; weapon.endReload();
       dom.reloadbar.style.display = 'none';
       audio.reload(2);
     }
   }
+  if (player.streakT > 0) player.streakT -= dt;
+  if (player.streakBannerT > 0) {
+    player.streakBannerT -= dt;
+    if (player.streakBannerT <= 0) dom.streakBanner.classList.remove('on');
+  }
+  if (roundBannerT > 0) {
+    roundBannerT -= dt;
+    if (roundBannerT <= 0) dom.roundBanner.classList.remove('on');
+  }
   muzzleShake *= Math.exp(-14 * dt);
 }
 
-/* ---------------- HUD ---------------- */
+/* ---------------- HUD & 动态罗盘 ---------------- */
+const CARDINALS = [
+  [0, '北', true], [45, '东北', false], [90, '东', true], [135, '东南', false],
+  [180, '南', true], [225, '西南', false], [270, '西', true], [315, '西北', false]
+];
+let compassAcc = 0;
+function updateCompass(dt) {
+  compassAcc += dt;
+  if (compassAcc < .05) return;
+  compassAcc = 0;
+  // yaw=0 朝向 -z（正北）
+  const heading = (((-player.yaw * 180 / Math.PI) % 360) + 360) % 360;
+  const halfSpan = 95;
+  let html = '';
+  for (const [deg, lbl, card] of CARDINALS) {
+    let diff = deg - heading;
+    while (diff > 180) diff -= 360;
+    while (diff < -180) diff += 360;
+    if (Math.abs(diff) <= halfSpan) {
+      const pct = 50 + (diff / halfSpan) * 50;
+      html += `<span class="ctick${card ? ' card' : ''}" style="left:${pct.toFixed(1)}%">${lbl}</span>`;
+    }
+  }
+  // 敌方实时方位点
+  const foes = duel.active && duel.soldier?.alive
+    ? [{ p: duel.soldier.group.position, agent: duel.opponent?.kind === 'agent' }]
+    : enemies.drones.filter(d => !d.dead).map(d => ({ p: d.group.position, agent: !!d.driver }));
+  for (const f of foes) {
+    const bearing = Math.atan2(f.p.x - player.pos.x, -(f.p.z - player.pos.z)) * 180 / Math.PI;
+    let diff = ((bearing % 360) + 360) % 360 - heading;
+    while (diff > 180) diff -= 360;
+    while (diff < -180) diff += 360;
+    if (Math.abs(diff) <= halfSpan) {
+      const pct = 50 + (diff / halfSpan) * 50;
+      html += `<i class="cblip${f.agent ? ' agent' : ''}" style="left:${pct.toFixed(1)}%"></i>`;
+    }
+  }
+  dom.compassTrack.innerHTML = html;
+}
+
+let minimapAcc = 0;
+function updateMinimap(dt) {
+  minimapAcc += dt;
+  if (minimapAcc < .08 || !dom.minimap) return;
+  minimapAcc = 0;
+  const ctx = dom.minimap.getContext('2d'), W = 128, H = 128;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(7,11,15,.85)';
+  ctx.fillRect(0, 0, W, H);
+  const toM = (x, z) => [((x + 13) / 26) * W, ((z + 13) / 26) * H];
+  // 掩体轮廓
+  ctx.fillStyle = 'rgba(130,145,155,.32)';
+  for (const c of world.colliders) {
+    if (c.isBarrel && c.barrel?.exploded) continue;
+    if (c.max.y > 5) continue;
+    const [x1, y1] = toM(c.min.x, c.min.z), [x2, y2] = toM(c.max.x, c.max.z);
+    ctx.fillRect(x1, y1, Math.max(2, x2 - x1), Math.max(2, y2 - y1));
+  }
+  // 补给站（蓝菱形）与油桶（橙点）
+  ctx.fillStyle = '#6fd2ff';
+  for (const sc of world.supplyCrates || []) {
+    const [sx, sy] = toM(sc.pos.x, sc.pos.z);
+    ctx.fillRect(sx - 2.5, sy - 2.5, 5, 5);
+  }
+  ctx.fillStyle = '#e07a38';
+  for (const b of world.barrels || []) {
+    if (b.exploded) continue;
+    const [bx, by] = toM(b.pos.x, b.pos.z);
+    ctx.beginPath(); ctx.arc(bx, by, 2, 0, 6.28); ctx.fill();
+  }
+  // 敌方目标
+  const foes = duel.active && duel.soldier?.alive
+    ? [{ p: duel.soldier.group.position, agent: duel.opponent?.kind === 'agent' }]
+    : enemies.drones.filter(d => !d.dead).map(d => ({ p: d.group.position, agent: !!d.driver }));
+  for (const f of foes) {
+    const [fx, fy] = toM(f.p.x, f.p.z);
+    ctx.fillStyle = f.agent ? '#49b6ff' : '#e8523e';
+    ctx.beginPath(); ctx.arc(fx, fy, 3.2, 0, 6.28); ctx.fill();
+  }
+  // 玩家位置 + 视野扇形
+  const [px, py] = toM(player.pos.x, player.pos.z);
+  const ang = -player.yaw - Math.PI / 2;
+  ctx.fillStyle = 'rgba(224,164,88,.20)';
+  ctx.beginPath(); ctx.moveTo(px, py); ctx.arc(px, py, 24, ang - .55, ang + .55); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#e0a458';
+  ctx.beginPath(); ctx.arc(px, py, 3.6, 0, 6.28); ctx.fill();
+}
+
 let lastHud = {};
 function setText(el, v) { if (lastHud[el.id] !== v) { lastHud[el.id] = v; el.innerHTML = v; } }
 function updateHUD(dt) {
@@ -1438,10 +2594,13 @@ function updateHUD(dt) {
   dom.armorbar.style.width = player.armor + '%';
   setText(dom.hpstate, tr(player.hp > 65 ? 'stable' : player.hp > 30 ? 'wounded' : 'critical'));
   setText(dom.ammonum, `${player.ammo}<small>/ ${player.reserve}</small>`);
-  dom.ammonum.classList.toggle('low', player.ammo <= 6);
+  dom.ammonum.classList.toggle('low', player.ammo <= Math.max(2, Math.floor(player.magSize * .2)));
+  setText(dom.empSlot, `G EMP×${player.grenades}`);
   setText(dom.score, String(player.score).padStart(6, '0'));
   setText(dom.obj, duel.active
-    ? tr('duelObjective')
+    ? (duel.view?.bestOf > 1
+      ? `1v1 对决 · 第 ${duel.view.round} 回合 · 红 ${duel.view.scores?.red ?? 0}:${duel.view.scores?.blue ?? 0} 蓝`
+      : tr('duelObjective'))
     : tr('objective', { k: player.kills, total: enemies.totalToKill }));
   dom.lowhp.style.opacity = player.hp < 30 && player.alive ? '1' : '0';
 
@@ -1449,17 +2608,35 @@ function updateHUD(dt) {
   if (damageT > 0) { damageT -= dt; dom.damage.style.opacity = String(clamp(damageT / .85, 0, 1) * .9); }
   else dom.damage.style.opacity = '0';
 
-  const spread = 3 + Math.min(1, Math.hypot(player.vel.x, player.vel.z) / 6) * 8 - player.ads * 9;
-  dom.cross.style.transform = `translate(-50%,-50%) scale(${1 + spread / 22})`;
-  dom.cross.style.opacity = player.ads > .7 ? '.25' : '1';
-  dom.hint.textContent = player.reloading ? tr('reloading') :
-    (player.ammo === 0 ? tr('pressReload') : '');
+  // 360° 受击方向指示弧
+  if (dmgArcT > 0 && dmgArcPos) {
+    dmgArcT -= dt;
+    const bearing = Math.atan2(dmgArcPos.x - player.pos.x, -(dmgArcPos.z - player.pos.z));
+    const relDeg = (bearing + player.yaw) * 180 / Math.PI;
+    dom.dmgArc.style.transform = `rotate(${relDeg.toFixed(1)}deg)`;
+    dom.dmgArc.style.opacity = String(clamp(dmgArcT / .9, 0, 1));
+  } else dom.dmgArc.style.opacity = '0';
+
+  const spread = 3 + Math.min(1, Math.hypot(player.vel.x, player.vel.z) / 6) * 8 - player.ads * 9 - player.crouch * 2.5;
+  dom.cross.style.transform = `translate(-50%,-50%) scale(${Math.max(.55, 1 + spread / 22)})`;
+  dom.cross.style.opacity = dom.scope.classList.contains('on') ? '0' : (player.ads > .7 ? '.25' : '1');
+  dom.hint.textContent = player.reloading ? tr('reloading') : (player.ammo === 0 ? tr('pressReload') : '');
   dom.hint.style.opacity = (player.reloading || player.ammo === 0) && state === 'playing' ? '1' : '0';
 
+  // 补给站交互提示
+  const sc = nearestSupply();
+  if (sc && state === 'playing') {
+    dom.supplyHint.textContent = sc.cooldown > 0
+      ? tr('supplyCooldown', { s: Math.ceil(sc.cooldown) })
+      : `按 E 补给 · ${sc.tag}`;
+    dom.supplyHint.style.opacity = '1';
+  } else dom.supplyHint.style.opacity = '0';
+
+  updateCompass(dt);
+  updateMinimap(dt);
   dom.perf.textContent = tr('fps', { fps: fpsVal | 0, draws: drawCalls, quality: qualityName(quality) });
 }
 
-/** 对决模式：对手来源、「谁在想」、链路状态与对手独立血条。 */
 function updateDuelHUD() {
   const v = duel.view;
   dom.oppHud.classList.add('on');
@@ -1473,7 +2650,7 @@ function updateDuelHUD() {
 }
 
 /* ---------------- boot-camera cinematic ---------------- */
-function cinematic(dt) {
+function cinematic() {
   const a = t * .075;
   camera.position.set(Math.sin(a) * 8.4, 2.55 + Math.sin(t * .22) * .22, Math.cos(a) * 8.4);
   camera.lookAt(0, 2.1, 0);
@@ -1486,14 +2663,12 @@ function loop(now) {
   requestAnimationFrame(loop);
   const rawDt = Math.max(0, (now - last) / 1000);
   last = now;
-  drawCalls = renderer.info.render.calls;   // total from the previous frame
+  drawCalls = renderer.info.render.calls;
   renderer.info.reset();
 
   fpsAcc += rawDt; fpsFrames++;
   if (fpsAcc > .5) { fpsVal = fpsFrames / fpsAcc; fpsAcc = 0; fpsFrames = 0; }
 
-  // 固定时间步长：无头/后台等节流环境下 rAF 可能被压到几赫兹，
-  // 可变 dt 会让整个游戏变慢动作；这里按真实时间把逻辑补齐到 60Hz。
   acc += Math.min(rawDt, MAX_FRAME);
   let steps = 0;
   while (acc >= FIXED_DT && steps < MAX_STEPS) {
@@ -1502,7 +2677,7 @@ function loop(now) {
     acc -= FIXED_DT;
     steps++;
   }
-  if (acc >= FIXED_DT) acc = 0;   // 极端掉帧不无限追帧，丢弃积压
+  if (acc >= FIXED_DT) acc = 0;
 
   post.mPresent.uniforms.uFade.value = fade;
   post.render(t, 1);
@@ -1512,15 +2687,16 @@ function updateGame(dt) {
   fade += (targetFade - fade) * Math.min(1, dt * 3.5);
 
   if (state === 'playing') {
-    weapon.root.visible = true;
     updatePlayer(dt);
+    updateGrenades(dt);
   } else if (state === 'boot') {
-    cinematic(dt);
+    cinematic();
   } else if (state === 'spectate') {
     updateSpectate(dt);
+  } else if (state === 'replay') {
+    updateReplay(dt);
   }
 
-  // weapon animation (uses last-known motion state)
   const planar = Math.hypot(player.vel.x, player.vel.z);
   weapon.update(dt, t, {
     ads: player.ads > .5 && state === 'playing',
@@ -1537,24 +2713,34 @@ function updateGame(dt) {
       updateDuel(dt);
       updateDuelHUD();
     } else {
-      enemies.update(dt, t, camera.position, player.alive);
+      enemies.update(dt, t, camera.position, player.alive, world.colliders);
       if (matchState && session) {
         syncMatchState(dt);
-        // 网络往返绝不等在渲染路径上；失败由 AgentSession 内部吞掉
         session.tick(dt, matchState, lastOutcome).then(applyIntents).catch(() => {});
         updateOpponentHUD();
       } else dom.oppHud.classList.remove('on');
     }
+    updateWingmen(dt);
+    const units = [];
+    if (duel.active && duel.soldier) {
+      units.push({ id: duel.soldier.name, team: duel.soldier.team, x: duel.soldier.group.position.x, y: 0, z: duel.soldier.group.position.z, yaw: duel.soldier.group.rotation.y, hp: duel.soldier.hp, alive: duel.soldier.alive });
+    } else {
+      for (const d of enemies.drones) units.push({ id: '哨卫' + (d.index + 1), team: 'blue', x: d.group.position.x, y: d.group.position.y, z: d.group.position.z, yaw: d.body.rotation.y, hp: d.hp, alive: !d.dead });
+    }
+    if (allyWing) units.push({ id: '猎隼', team: 'red', x: allyWing.pos.x, y: 0, z: allyWing.pos.z, yaw: allyWing.yaw, hp: allyWing.hp, alive: allyWing.alive });
+    if (enemyWing) units.push({ id: '铁鸦', team: 'blue', x: enemyWing.pos.x, y: 0, z: enemyWing.pos.z, yaw: enemyWing.yaw, hp: enemyWing.hp, alive: enemyWing.alive });
+    recorder.sample(dt, { t: t - matchStartT, player: { x: player.pos.x, y: player.feetY, z: player.pos.z, yaw: player.yaw, pitch: player.pitch, hp: player.hp }, units });
     updateHUD(dt);
   }
   effects.update(dt, camera);
 }
 
-/* 只读诊断快照：供自动化验收与线上排障。不含任何席位凭证，也不提供写能力。 */
+/* 只读诊断快照 */
 Object.defineProperty(window, '__section07', {
   configurable: false,
   get: () => ({
     state, quality,
+    weapon: curWeapon().id,
     spectate: spec.active ? {
       active: true, matchId: spec.matchId,
       status: spec.view?.status || 'waiting',
@@ -1581,12 +2767,11 @@ Object.defineProperty(window, '__section07', {
     draws: drawCalls,
     player: {
       hp: player.hp, ammo: player.ammo, kills: player.kills, score: player.score,
-      x: player.pos.x, z: player.pos.z, yaw: player.yaw, pitch: player.pitch,
-      alive: player.alive
+      x: player.pos.x, y: player.feetY, z: player.pos.z, yaw: player.yaw, pitch: player.pitch,
+      alive: player.alive, grenades: player.grenades
     },
-    // 只读敌人列表：自动瞄准验收要用，不含任何写能力
     enemies: (enemies && !duel.active) ? enemies.drones.map(d => ({
-      i: d.index,
+      i: d.index, role: d.role,
       x: Number(d.group.position.x.toFixed(2)),
       y: Number(d.group.position.y.toFixed(2)),
       z: Number(d.group.position.z.toFixed(2)),
