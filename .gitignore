@@ -18,3 +18,5 @@ dist/
 .lark-cli/
 .scale/
 skills-lock.json
+
+# 仓库根目录不再用 /* 全量忽略；如需临时产物请在此显式追加
