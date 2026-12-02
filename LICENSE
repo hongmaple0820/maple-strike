@@ -1,0 +1,212 @@
+# 枫击 MapleStrike 社区许可协议 v1.0
+# MapleStrike Community License v1.0
+
+**项目名称 / Project:** 枫击 MapleStrike · 第七区（Section 07）
+**上游仓库 / Upstream:** https://github.com/hongmaple0820/maple-strike
+**镜像仓库 / Mirror:** https://gitee.com/hongmaple/maple-strike
+**作者 / Author:** 洪枫 / huangmaple（hongmaple）
+**官网 / Website:** https://scale-os.hongmaple.top/
+**联系邮箱 / Email:** 2496155694@qq.com
+**协议版本 / Version:** 1.0
+**生效日期 / Effective Date:** 2026-02-10
+
+---
+
+本协议由两部分组成，二者不可分割：
+
+- **第一部分：** PolyForm Noncommercial License 1.0.0（下称「基础许可」）原文，定义非商业用途下的使用、修改与分发条件。
+- **第二部分：** 枫击附加条款（下称「附加条款」），叠加署名与上游声明义务、商用授权收费、禁止违法用途、免责与责任限制、第三方组件声明。
+
+第一部分与第二部分冲突时，就冲突事项以第二部分为准；第二部分未涉及的事项，依第一部分执行。
+
+---
+
+## 第一部分 · 基础许可原文（PolyForm Noncommercial License 1.0.0）
+
+Copyright (c) 2026 洪枫 (huangmaple / hongmaple)
+
+### Noncommercial License
+
+#### Acceptance
+
+In order to get any license under these terms, you must agree to them as both strict obligations and conditions to all your licenses.
+
+#### Copyright License
+
+The licensor grants you a copyright license for the software to do everything you might do with the software that would otherwise infringe the licensor's copyright in it for any permitted purpose. However, you may only distribute the software according to [Distribution License](#distribution-license) and make changes or new works based on the software according to [Changes and New Works License](#changes-and-new-works-license).
+
+#### Distribution License
+
+The licensor grants you an additional copyright license to distribute copies of the software. Your license to distribute covers distributing the software with changes and new works permitted by [Changes and New Works License](#changes-and-new-works-license).
+
+#### Notices
+
+You must ensure that anyone who gets a copy of any part of the software from you also gets a copy of these terms or the URL for them above, as well as copies of any plain-text lines beginning with `Required Notice:` that the licensor provided with the software. For example:
+
+> Required Notice: Copyright 2026 洪枫 (huangmaple / hongmaple) — 枫击 MapleStrike · 第七区, https://github.com/hongmaple0820/maple-strike
+
+#### Changes and New Works License
+
+The licensor grants you an additional copyright license to make changes and new works based on the software for any permitted purpose.
+
+#### Patent License
+
+The licensor grants you a patent license for the software that covers patent claims the licensor can license, or becomes able to license, that you would infringe by using the software.
+
+#### Noncommercial Purposes
+
+Any noncommercial purpose is a permitted purpose. **本协议项下「非商业目的」的具体判定标准，见第二部分第 3 条。**
+
+#### Personal Uses
+
+Personal use for research, experiment, and testing for the benefit of public knowledge, personal study, private entertainment, hobby projects, amateur pursuits, or religious observance, without any anticipated commercial application, is use for a permitted purpose.
+
+#### Noncommercial Organizations
+
+Use by any charitable organization, educational institution, public research organization, public safety or health organization, environmental protection organization, or government institution is use for a permitted purpose regardless of the source of funding or obligations resulting from the funding.
+
+#### Fair Use
+
+You may have "fair use" rights for the software under the law. These terms do not limit them.
+
+#### No Other Rights
+
+These terms do not allow you to sublicense or transfer any of your licenses to anyone else, or prevent the licensor from granting licenses to anyone else. These terms do not imply any other licenses.
+
+#### Patent Defense
+
+If you make any written claim that the software infringes or contributes to infringement of any patent, your patent license for the software granted under these terms ends immediately. If your company makes such a claim, your patent license ends immediately for work on behalf of your company.
+
+#### Violations
+
+The first time you are notified in writing that you have violated any of these terms, or done anything with the software not covered by the licenses granted, your licenses can nonetheless continue if you come into full compliance with these terms, and take practical steps to correct past violations, within 32 days of receiving the notice. Otherwise, all your licenses end immediately.
+
+#### No Liability
+
+***As far as the law allows, the software comes as is, without any warranty or condition, and the licensor will not be liable to you for any damages arising out of these terms or the use or nature of the software, under any kind of legal claim.***
+
+#### Definitions
+
+The **licensor** is the individual or entity offering these terms, and the **software** is the software the licensor makes available under these terms.
+
+**You** refers to the individual or entity agreeing to these terms.
+
+**Your company** is any legal entity, sole proprietorship, or other kind of organization that you work for, plus all organizations that have control over, are under the control of, or are under common control with that organization. **Control** means ownership of substantially all the assets of an entity, or the power to direct its management and policies by vote, contract, or otherwise. Control can be direct or indirect.
+
+**Your licenses** are all the licenses granted to you for the software under these terms.
+
+**Use** means anything you do with the software requiring one of your licenses.
+
+**Trademark** means trademarks, service marks, and similar rights.
+
+---
+
+## 第二部分 · 枫击附加条款（MapleStrike Additional Terms）
+
+### 1. 允许二次开发（Permitted Derivative Works）
+
+你可以在**非商业目的**下自由地：
+
+1. 阅读、编译、运行、部署本项目（含本地、内网、公开可访问的**不盈利**演示）；
+2. 修改源码、增删功能、替换素材、适配新平台；
+3. 分发你修改后的版本（含闭源修改），但必须完整遵守第 2 条的署名与上游声明义务；
+4. 用于个人学习、技术研究、课程教学、开源社区交流、非营利组织的内部使用。
+
+### 2. 强制署名与上游声明（Mandatory Attribution，核心义务）
+
+任何人对本项目的复制、修改、衍生、分发（无论是否公开、是否商业化与否），**必须同时满足以下全部条件**：
+
+1. **保留原文件**：不得删除、改写或隐藏本 `LICENSE` 文件，不得移除源码中已有的版权声明。
+2. **显著署名**：在你分发或展示的所有副本与衍生作品中，须在以下至少两处显著位置注明原作者与上游仓库：
+   - 项目根目录 README（或等效的说明文档）首部；
+   - 程序界面（启动页 / 关于页面 / 页脚）、发行说明、或软件包元数据。
+   署名格式（必须包含作者名与完整上游仓库 URL）：
+   ```
+   本项目基于 枫击 MapleStrike · 第七区 二次开发
+   原作者：洪枫（huangmaple / hongmaple）
+   上游仓库：https://github.com/hongmaple0820/maple-strike
+   本项目遵循《枫击 MapleStrike 社区许可协议 v1.0》：见 LICENSE 文件
+   ```
+3. **协议随行**：衍生产品的许可证不得放宽于本协议，必须附带本协议全文或其永久链接，并使接收方知晓这些条款。
+4. **不得误导致谢**：不得以任何方式暗示原作者为你或你的衍生品背书、担保、合作或提供技术支持。
+
+### 3. 「商用」判定标准（Commercial Use）
+
+**只要直接或间接产生任何商业利益，即构成商业用途**，包括但不限于：
+
+1. 以任何形式**售卖、出租、订阅收费**本项目或其衍生产品（含换皮、改名、打包进付费产品）；
+2. 本项目或其衍生品作为**付费服务、付费 SaaS、付费托管、云游戏、订阅制平台**的组成部分；
+3. 用于**广告变现、流量分成、打赏分成、带货、联盟营销**等获取收益的内容或服务；
+4. 用于**收费赛事、收费直播、收费培训、付费课程**；
+5. 任何**公司、企业或经营性组织**将其部署于生产环境或对外提供服务（无论是否直接向终端用户收费）；
+6. 用于**商业产品的赠品、促销品、捆绑销售**；
+7. 为你或你的客户**承接的付费项目**提供服务。
+
+未落入上述任一项、且不产生任何直接或间接经济收益的使用，视为非商业用途。
+
+### 4. 商业授权（Commercial Licensing，须付费联系作者）
+
+1. 任何商业用途**必须事先取得作者的书面商业授权**，并支付相应授权费用。未经授权的一切商业使用均属违约，作者保留追究法律责任的权利。
+2. 授权申请须写明：使用主体、使用场景、部署形态、预期营收规模、授权期限。
+3. 授权范围、期限、地域、费用与技术支持内容，以双方另行签署的书面商业授权协议为准。本协议不构成任何商业授权的承诺或要约。
+4. 联系方式：
+   - 邮箱：2496155694@qq.com
+   - 官网：https://scale-os.hongmaple.top/
+   - 上游仓库 Issues：https://github.com/hongmaple0820/maple-strike/issues
+   - QQ 群：628043364（仅限技术交流，商业授权请走邮箱或官网）
+
+### 5. 禁止违法及不当用途（Prohibited Uses）
+
+无论商业与否，你**不得**将本项目或其衍生品用于：
+
+1. 违反任何适用法律、法规、规章、司法解释或强制性标准的行为；
+2. 危害国家安全、泄露国家秘密、破坏民族团结、宣扬恐怖主义或极端主义；
+3. 制作、传播色情低俗、暴力血腥、赌博、诈骗、传销、毒品相关或其他违法有害内容；
+4. 侵犯他人知识产权、肖像权、名誉权、隐私权、商业秘密或其他合法权益；
+5. 未经授权采集、存储、传输他人个人信息，或违反《个人信息保护法》《数据安全法》《网络安全法》等数据处理义务；
+6. 传播计算机病毒、木马、勒索软件，实施网络攻击、未授权渗透、DDoS、钓鱼或任何破坏网络与信息系统安全的行为；
+7. 搭建面向未成年人的不当内容或赌博性质的对战、抽奖、盲盒、开箱等机制；
+8. 绕过、破坏或滥用本项目内置的安全约束、Agent 网关鉴权与速率限制机制；
+9. 其他违背公序良俗或损害第三方合法权益的行为。
+
+因你的使用行为引发的任何法律责任、行政处罚、民事赔偿或刑事追责，**全部由你自行承担**，与作者无关。
+
+### 6. 免责声明与责任限制（Disclaimer & Limitation of Liability）
+
+1. **按原样提供（AS IS）**：本项目按「现状」提供，不附带任何明示或默示的保证，包括但不限于适销性、特定用途适用性、不侵权、无缺陷、无中断、无错误、安全或无有害组件的保证。
+2. **使用风险自负**：你理解并同意，使用、修改、部署、分发本项目的**全部风险由你自行承担**。因使用本项目导致的设备损坏、数据丢失、业务中断、利润损失、商誉损害或任何其他直接、间接、附带、特殊、惩罚性损害，作者**不承担任何责任**。
+3. **无技术支持义务**：作者没有义务提供更新、维护、缺陷修复、答疑或任何形式的技术支持。Issue 与讨论区的回复属自愿行为，不构成任何承诺。
+4. **法律责任上限**：在适用法律允许的最大范围内，作者对任何原因引起的索赔所承担的责任总额，以你为获取本项目实际支付的金额为上限；本项目为免费提供，故该上限为零。
+5. **不可排除条款**：本条不排除或限制依适用法律不得排除或限制的责任。
+
+### 7. 第三方组件（Third-Party Components）
+
+本项目内置 `vendor/three.module.js`（Three.js r160），依其 **MIT 许可证**分发，版权归 Three.js Authors 所有。该组件**不受**本协议第 3、4 条商业限制的约束，其许可条款优先适用。
+
+完整的第三方组件清单与许可原文见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。你分发本项目时，必须一并保留该文件。
+
+### 8. 商标（Trademarks）
+
+本协议不授予你使用「枫击」「MapleStrike」「第七区」「Section 07」及作者姓名、标识、域名作为商标、商号或产品名的任何权利。你可以事实性说明「本项目基于枫击 MapleStrike 二次开发」，但不得使他人误认你的衍生品为官方版本。
+
+### 9. 协议终止（Termination）
+
+1. 你违反本协议任一条款，且未在收到书面通知后 32 日内完全纠正的，你依本协议取得的全部权利**立即终止**。协议终止后，你须停止使用并删除所有副本及其衍生产品。
+2. 依第 4 条取得的商业授权不因本协议终止而自动失效，其效力以该商业授权协议为准。
+3. 第 5、6、8 条在协议终止后继续有效。
+
+### 10. 其他（Miscellaneous）
+
+1. **可分割性**：本协议任一条款被认定无效或不可执行的，不影响其余条款的效力。
+2. **不弃权**：作者未行使或延迟行使本协议项下任何权利，不构成对该权利的放弃。
+3. **完整协议**：本协议构成双方就本项目达成的完整约定，取代此前一切口头或书面的相关陈述。
+4. **语言**：本协议以中文为准；任何译文仅供参考，与中文版本冲突时以中文版本为准。
+5. **版本**：作者有权发布本协议的新版本。新版协议仅适用于发布之后取得本项目副本的使用者；已按旧版取得的授权继续有效。
+
+---
+
+**简言之：** 拿去玩、拿去学、拿去改，随便折腾 —— **但要写上是谁写的、上游在哪**；**要赚钱先找作者谈授权**；**别做违法的事**；出了事**自己担着**。
+
+---
+
+*MapleStrike Community License v1.0 — 第一部分 PolyForm Noncommercial License 1.0.0 © PolyForm Project, CC BY-ND 4.0 原文派生的许可文本；第二部分 © 2026 洪枫 (huangmaple / hongmaple)。*

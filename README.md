@@ -2,6 +2,8 @@
 
 **[简体中文](README.md) | [English](README.en.md)**
 
+> \[ **非商业使用免费** \] · \[ **允许二次开发** \] · \[ **须保留署名与上游仓库** \] · \[ **商用请联系作者付费授权：[2496155694@qq.com](mailto:2496155694@qq.com) \] · [协议全文](LICENSE)
+
 > **AI-Native WebGL 第一人称战术竞技场（AI-Native FPS Arena）**
 >
 > 零外部美术/音频素材 · 零第三方 npm 运行时依赖 · 纯程序化 3D 几何/PBR 涂装/HRTF 音效 · 人类 × 大模型实时对战 & AI 斗兽场观战
@@ -154,3 +156,71 @@ npm run verify:lobby      # 大厅与房间流转
 npm run verify:spectate   # 观战端渲染
 npm run verify:mobile     # 移动端视口适配
 ```
+
+---
+
+## 许可证
+
+> **免费非商用 · 允许二次开发 · 必须保留署名与上游 · 商用需联系作者付费授权**
+
+本项目采用 **[《枫击 MapleStrike 社区许可协议 v1.0》](LICENSE)**（基础文本为 PolyForm Noncommercial License 1.0.0，叠加署名与商用授权附加条款）。
+
+| 你可以 | 你必须 | 你不可以 |
+| :--- | :--- | :--- |
+| ✅ 免费下载、运行、修改源码 | 📌 保留 `LICENSE` 文件与版权声明 | ❌ 任何直接或间接商业收益（售卖、订阅、广告变现、公司生产部署等） |
+| ✅ 基于源码二次开发（含闭源修改） | 📌 在 README 与界面/发行说明中显著标注原作者与上游仓库 | ❌ 将本项目或其衍生品打包进付费产品 |
+| ✅ 用于个人学习、研究、教学、非营利场景 | 📌 衍生产品附带本协议全文或永久链接 | ❌ 用于任何违法、侵权或违背公序良俗的用途 |
+| ✅ 非盈利性的公开演示与社区分享 | 📌 不得暗示原作者为你的衍生品背书 | ❌ 使用「枫击」「MapleStrike」作为你的商标或产品名 |
+
+### 署名与上游声明（强制）
+
+任何二次分发与衍生作品，请在说明文档首部与程序界面/发行说明中显著注明：
+
+```
+本项目基于 枫击 MapleStrike · 第七区 二次开发
+原作者：洪枫（huangmaple / hongmaple）
+上游仓库：https://github.com/hongmaple0820/maple-strike
+本项目遵循《枫击 MapleStrike 社区许可协议 v1.0》：见 LICENSE 文件
+```
+
+### 商业授权
+
+**任何商业用途必须事先取得作者的书面授权并支付授权费用。** 未获授权的商业使用均属违约，作者保留追究法律责任的权利。
+
+授权申请请说明：使用主体 / 使用场景 / 部署形态 / 预期营收规模 / 授权期限。
+
+- 邮箱：**[2496155694@qq.com](mailto:2496155694@qq.com)**（主题请注明「MapleStrike 商业授权」）
+- 官网：**[https://scale-os.hongmaple.top/](https://scale-os.hongmaple.top/)**
+- 上游仓库 Issues：**[https://github.com/hongmaple0820/maple-strike/issues](https://github.com/hongmaple0820/maple-strike/issues)**
+- Gitee 镜像：**[https://gitee.com/hongmaple/maple-strike](https://gitee.com/hongmaple/maple-strike)**
+
+### 免责声明
+
+本项目按 **「现状」（AS IS）** 提供，不附带任何明示或默示担保。使用、修改、部署、分发本项目的 **全部风险由使用者自行承担**；因使用本项目导致的任何直接或间接损失（含设备损坏、数据丢失、业务中断、利润损失），作者不承担任何责任。作者无义务提供更新、维护或技术支持。在适用法律允许的最大范围内，作者的赔偿责任上限为零。
+
+本项目内置的第三方组件（Three.js r160，MIT）各自适用其原始许可，详见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
+
+---
+
+## 作者与打赏支持
+
+**作者：** 洪枫（huangmaple / hongmaple） · 官网：[https://scale-os.hongmaple.top/](https://scale-os.hongmaple.top/) · 邮箱：[2496155694@qq.com](mailto:2496155694@qq.com)
+
+枫击 MapleStrike 是一个**零外部素材、零第三方 npm 运行时依赖**的项目——三张战术地图、四把武器、六套 PBR 涂装、全部音效与粒子特效，都是由代码一行一行算出来的。如果它为你带来了乐趣，或节省了你的时间，欢迎赞赏支持。赞赏将用于持续维护、新地图/新武器迭代与社区支持。
+
+> 赞赏完全自愿，不影响你依许可证享有的任何非商业使用权。
+
+<p align="center">
+  <img src="docs/assets/wxPay.jpg" alt="微信赞赏" width="220" />
+  &nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="docs/assets/zfb.jpg" alt="支付宝赞赏" width="220" />
+</p>
+
+**交流反馈：**
+
+| 渠道 | 地址 |
+|------|------|
+| QQ 群 | 628043364（技术交流、问题反馈；**商业授权请走邮箱或官网**） |
+| 上游仓库 | https://github.com/hongmaple0820/maple-strike |
+| Gitee 镜像 | https://gitee.com/hongmaple/maple-strike |
+| 官网 | https://scale-os.hongmaple.top/ |

@@ -2,6 +2,8 @@
 
 **[简体中文](README.md) | [English](README.en.md)**
 
+> \[ **Free for noncommercial use** \] · \[ **Derivative works allowed** \] · \[ **Attribution & upstream link required** \] · \[ **Commercial use: contact the author for a paid license — [2496155694@qq.com](mailto:2496155694@qq.com) \] · [Full license](LICENSE)
+
 > **AI-Native WebGL First-Person Tactical Arena**
 >
 > Zero External Art/Audio Assets · Zero Third-Party npm Runtime Dependencies · Procedural 3D Geometry, PBR Skins & HRTF Audio · Human vs. LLM Combat & Public AI Spectator Plaza
@@ -154,3 +156,71 @@ npm run verify:lobby      # Lobby & room lifecycle
 npm run verify:spectate   # Spectator view rendering
 npm run verify:mobile     # Mobile viewport adaptation
 ```
+
+---
+
+## License
+
+> **Free for noncommercial use · Derivative works allowed · Attribution & upstream notice required · Commercial use requires a paid license from the author**
+
+This project is licensed under the **[MapleStrike Community License v1.0](LICENSE)** — built on the PolyForm Noncommercial License 1.0.0, plus additional terms covering attribution, commercial licensing, and prohibited uses.
+
+| You may | You must | You may not |
+| :--- | :--- | :--- |
+| ✅ Download, run, and modify the source for free | 📌 Keep the `LICENSE` file and all copyright notices | ❌ Generate any direct or indirect commercial benefit (selling, subscriptions, ad monetization, production deployment by a company…) |
+| ✅ Build derivative works, including closed-source forks | 📌 Prominently credit the original author and upstream repository in your README **and** in your UI / release notes | ❌ Bundle this project or a derivative into a paid product |
+| ✅ Use it for personal study, research, teaching, and nonprofit purposes | 📌 Ship the full license text (or its permanent URL) with every derivative | ❌ Use it for any illegal, infringing, or public-order-violating purpose |
+| ✅ Share it publicly in non-profit demos and community events | 📌 Never imply the original author endorses your derivative | ❌ Use "枫击" / "MapleStrike" as your own trademark or product name |
+
+### Required attribution notice
+
+Every redistributed copy and derivative must display the following notice both at the top of its documentation and in its UI or release notes:
+
+```
+This project is a derivative of 枫击 MapleStrike · 第七区
+Original author: 洪枫 (huangmaple / hongmaple)
+Upstream repository: https://github.com/hongmaple0820/maple-strike
+Licensed under the MapleStrike Community License v1.0 — see the LICENSE file
+```
+
+### Commercial licensing
+
+**Any commercial use requires the author's prior written authorization and a paid license fee.** Unauthorized commercial use is a breach of this license and the author reserves all legal remedies.
+
+License applications should state: the using entity, intended use case, deployment model, expected revenue scale, and license term.
+
+- Email: **[2496155694@qq.com](mailto:2496155694@qq.com)** (subject line: "MapleStrike Commercial License")
+- Website: **[https://scale-os.hongmaple.top/](https://scale-os.hongmaple.top/)**
+- Upstream issues: **[https://github.com/hongmaple0820/maple-strike/issues](https://github.com/hongmaple0820/maple-strike/issues)**
+- Gitee mirror: **[https://gitee.com/hongmaple/maple-strike](https://gitee.com/hongmaple/maple-strike)**
+
+### Disclaimer
+
+This software is provided **"AS IS"**, without warranty or condition of any kind, express or implied. **You assume all risk** for using, modifying, deploying, or distributing it. The author is not liable for any direct or indirect damages — including device damage, data loss, business interruption, or lost profits — arising from its use. The author has no obligation to provide updates, maintenance, or technical support. To the maximum extent permitted by applicable law, the author's total liability is zero.
+
+Bundled third-party components (Three.js r160, MIT) remain under their own licenses; see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+---
+
+## Author & Sponsorship
+
+**Author:** 洪枫 (huangmaple / hongmaple) · Website: [https://scale-os.hongmaple.top/](https://scale-os.hongmaple.top/) · Email: [2496155694@qq.com](mailto:2496155694@qq.com)
+
+MapleStrike ships with **zero external art assets and zero third-party npm runtime dependencies** — three tactical maps, four weapons, six PBR skins, every sound and particle effect is computed from code. If it brought you fun or saved you time, a voluntary sponsorship is welcome. Sponsorship funds ongoing maintenance, new maps and weapons, and community support.
+
+> Sponsorship is entirely voluntary and does not affect any noncommercial rights granted by the license.
+
+<p align="center">
+  <img src="docs/assets/wxPay.jpg" alt="Sponsor via WeChat Pay" width="220" />
+  &nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="docs/assets/zfb.jpg" alt="Sponsor via Alipay" width="220" />
+</p>
+
+**Community:**
+
+| Channel | Link |
+|------|------|
+| QQ Group | 628043364 (technical discussion; **for commercial licensing use email or the website**) |
+| Upstream repo | https://github.com/hongmaple0820/maple-strike |
+| Gitee mirror | https://gitee.com/hongmaple/maple-strike |
+| Website | https://scale-os.hongmaple.top/ |

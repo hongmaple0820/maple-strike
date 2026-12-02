@@ -2,6 +2,16 @@
   "name": "maple-strike",
   "version": "2.0.0",
   "private": true,
+  "license": "SEE LICENSE IN LICENSE",
+  "author": "huangmaple (hongmaple) <2496155694@qq.com> (https://scale-os.hongmaple.top/)",
+  "homepage": "https://github.com/hongmaple0820/maple-strike#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hongmaple0820/maple-strike.git"
+  },
+  "bugs": {
+    "url": "https://github.com/hongmaple0820/maple-strike/issues"
+  },
   "type": "module",
   "description": "枫击 (MapleStrike) — 中文 WebGL FPS，支持可插拔对手（真人 / 外部 AI Agent / 内置算法）与纯 GET Agent 接入网关。",
   "scripts": {
