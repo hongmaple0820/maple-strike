@@ -1,27 +1,32 @@
-# 枫击 MapleStrike 社区许可协议 v1.0
 # MapleStrike Community License v1.0
+# 枫击 MapleStrike 社区许可协议 v1.0
 
-**项目名称 / Project:** 枫击 MapleStrike · 第七区（Section 07）
-**上游仓库 / Upstream:** https://github.com/hongmaple0820/maple-strike
-**镜像仓库 / Mirror:** https://gitee.com/hongmaple/maple-strike
-**作者 / Author:** 洪枫 / huangmaple（hongmaple）
-**官网 / Website:** https://scale-os.hongmaple.top/
-**联系邮箱 / Email:** 2496155694@qq.com
-**协议版本 / Version:** 1.0
-**生效日期 / Effective Date:** 2026-02-10
+**Project / 项目:** 枫击 MapleStrike · 第七区（Section 07）
+**Upstream / 上游仓库:** https://github.com/hongmaple0820/maple-strike
+**Mirror / 镜像仓库:** https://gitee.com/hongmaple/maple-strike
+**Author / 作者:** 洪枫 / huangmaple (hongmaple)
+**Website / 官网:** https://scale-os.hongmaple.top/
+**Email / 邮箱:** 2496155694@qq.com
+**Version / 版本:** 1.0
+**Effective Date / 生效日期:** 2026-02-10
 
----
-
-本协议由两部分组成，二者不可分割：
-
-- **第一部分：** PolyForm Noncommercial License 1.0.0（下称「基础许可」）原文，定义非商业用途下的使用、修改与分发条件。
-- **第二部分：** 枫击附加条款（下称「附加条款」），叠加署名与上游声明义务、商用授权收费、禁止违法用途、免责与责任限制、第三方组件声明。
-
-第一部分与第二部分冲突时，就冲突事项以第二部分为准；第二部分未涉及的事项，依第一部分执行。
+> **This license is drafted in English. A simplified Chinese translation is provided for reference and convenience only.**
+> **If there is any conflict or inconsistency between the English text and the Chinese translation, the English text prevails.**
+>
+> 本许可正文以英文撰写，中文译文仅供参考与便利，如与英文正文存在冲突或不一致，以英文正文为准。
 
 ---
 
-## 第一部分 · 基础许可原文（PolyForm Noncommercial License 1.0.0）
+This license consists of two inseparable parts:
+
+- **Part I — PolyForm Noncommercial License 1.0.0** (the "Base License"), defining permitted uses, modifications, and distribution for noncommercial purposes.
+- **Part II — MapleStrike Additional Terms** (the "Additional Terms"), adding mandatory attribution and upstream-notice obligations, paid commercial licensing, prohibited uses, disclaimer and limitation of liability, and third-party component notices.
+
+Where Part I and Part II conflict, Part II governs the conflicting matter. Matters not addressed in Part II are governed by Part I.
+
+---
+
+## Part I — PolyForm Noncommercial License 1.0.0
 
 Copyright (c) 2026 洪枫 (huangmaple / hongmaple)
 
@@ -55,7 +60,7 @@ The licensor grants you a patent license for the software that covers patent cla
 
 #### Noncommercial Purposes
 
-Any noncommercial purpose is a permitted purpose. **本协议项下「非商业目的」的具体判定标准，见第二部分第 3 条。**
+Any noncommercial purpose is a permitted purpose. **The specific test for "commercial purpose" under this license is set out in Section 3 of Part II below.**
 
 #### Personal Uses
 
@@ -101,7 +106,126 @@ The **licensor** is the individual or entity offering these terms, and the **sof
 
 ---
 
-## 第二部分 · 枫击附加条款（MapleStrike Additional Terms）
+## Part II — MapleStrike Additional Terms
+
+### 1. Permitted Derivative Works
+
+For **noncommercial purposes** you may freely:
+
+1. read, compile, run, and deploy this project (including locally, on an intranet, or as a public **non-profit** demo);
+2. modify the source, add or remove features, replace assets, and port it to new platforms;
+3. distribute your modified versions (including closed-source modifications), provided you fully comply with the attribution and upstream-notice obligations in Section 2;
+4. use it for personal study, technical research, classroom teaching, open-source community exchange, and internal use by nonprofit organizations.
+
+### 2. Mandatory Attribution & Upstream Notice (Core Obligation)
+
+Anyone who copies, modifies, creates derivative works of, or distributes this project — **whether publicly or privately, commercially or not** — **must** satisfy **all** of the following:
+
+1. **Retain the original files.** You may not delete, rewrite, or hide this `LICENSE` file, and you may not remove existing copyright notices from the source code.
+2. **Prominent attribution.** In every copy and derivative work you distribute or display, you must credit the original author and the upstream repository prominently in **at least two** of the following locations:
+   - the top of the project root README (or equivalent documentation);
+   - the program interface (splash / about page / footer), the release notes, or the package metadata.
+
+   The attribution must include the author name and the full upstream repository URL:
+
+   ```
+   This project is a derivative of 枫击 MapleStrike · 第七区
+   Original author: 洪枫 (huangmaple / hongmaple)
+   Upstream repository: https://github.com/hongmaple0820/maple-strike
+   Licensed under the MapleStrike Community License v1.0 — see the LICENSE file
+   ```
+3. **License travels with the work.** A derivative work may not be licensed on terms more permissive than this license. You must include the full text of this license, or a permanent link to it, and make the recipient aware of these terms.
+4. **No misleading endorsement.** You may not suggest in any way that the original author endorses, sponsors, warrants, partners with, or provides technical support for you or your derivative work.
+
+### 3. Commercial Use Test
+
+**Any use that generates commercial benefit, directly or indirectly, constitutes commercial use**, including without limitation:
+
+1. **selling, renting, or charging a subscription** for this project or any derivative work in any form (including re-skins, renames, or bundling into a paid product);
+2. incorporating this project or a derivative work into any **paid service, paid SaaS, paid hosting, cloud gaming, or subscription platform**;
+3. using it for **ad monetization, traffic revenue sharing, donation revenue sharing, affiliate marketing, or similar monetized content or services**;
+4. use in **paid tournaments, paid live streams, paid training, or paid courses**;
+5. deploying it in a production environment or as an externally available service by **any company, enterprise, or commercial organization** (whether or not end users are charged directly);
+6. use as a **giveaway, promotional item, or bundle** for a commercial product;
+7. use in the delivery of **paid client engagements** for yourself or your customers.
+
+Uses that fall outside all of the above and generate no direct or indirect economic benefit are treated as noncommercial.
+
+### 4. Commercial Licensing (Paid, by Contacting the Author)
+
+1. **Any commercial use requires the author's prior written commercial license and payment of the applicable license fee.** Any unauthorized commercial use is a breach of this license, and the author reserves all legal remedies.
+2. A license application must state: the using entity, the intended use case, the deployment model, the expected revenue scale, and the license term.
+3. The scope, term, territory, fees, and technical support of a commercial license are governed by a separate written commercial license agreement between the parties. This license is not a promise or an offer of any commercial license.
+4. Contact:
+   - Email: 2496155694@qq.com
+   - Website: https://scale-os.hongmaple.top/
+   - Upstream issues: https://github.com/hongmaple0820/maple-strike/issues
+   - QQ Group: 628043364 (technical discussion only; for commercial licensing use email or the website)
+
+### 5. Prohibited Uses
+
+Whether commercial or not, you **may not** use this project or any derivative work for:
+
+1. any activity that violates any applicable law, regulation, rule, judicial interpretation, or mandatory standard;
+2. endangering national security, disclosing state secrets, undermining national unity, or promoting terrorism or extremism;
+3. producing or disseminating pornography, violent or gory content, gambling, fraud, pyramid schemes, drug-related content, or any other illegal or harmful content;
+4. infringing any third party's intellectual property, portrait rights, reputation, privacy, trade secrets, or other lawful rights;
+5. collecting, storing, or transmitting another person's personal information without authorization, or violating obligations under the Personal Information Protection Law, the Data Security Law, the Cybersecurity Law, or similar data protection laws;
+6. spreading computer viruses, trojans, or ransomware, or conducting cyberattacks, unauthorized penetration testing, DDoS, phishing, or any activity that damages the security of networks and information systems;
+7. building inappropriate content for minors, or gambling-like matchmaking, lotteries, blind boxes, or loot-box mechanics;
+8. circumventing, disabling, or abusing the project's built-in security constraints, agent gateway authentication, or rate limiting;
+9. any other conduct contrary to public order and good morals or that harms the lawful rights of third parties.
+
+**You bear sole responsibility** for any legal liability, administrative penalty, civil damages, or criminal liability arising from your use. The author bears none.
+
+### 6. Disclaimer & Limitation of Liability
+
+1. **AS IS.** This project is provided "AS IS", without any express or implied warranty or condition, including but not limited to warranties of merchantability, fitness for a particular purpose, non-infringement, absence of defects, uninterrupted operation, error-free operation, security, or absence of harmful components.
+2. **Assumption of risk.** You understand and agree that **all risk** of using, modifying, deploying, or distributing this project rests with you. The author is **not liable** for device damage, data loss, business interruption, lost profits, loss of goodwill, or any other direct, indirect, incidental, special, or punitive damages arising from its use.
+3. **No support obligation.** The author has no obligation to provide updates, maintenance, bug fixes, answers, or any form of technical support. Replies in issues and discussions are voluntary and constitute no commitment.
+4. **Liability cap.** To the maximum extent permitted by applicable law, the author's total aggregate liability for any claim arising from any cause shall not exceed the amount you actually paid to obtain this project; this project is provided free of charge, so that cap is zero.
+5. **Non-excludable liability.** Nothing in this section excludes or limits any liability that cannot be excluded or limited under applicable law.
+
+### 7. Third-Party Components
+
+This project bundles `vendor/three.module.js` (Three.js r160), distributed under its **MIT License**, copyright Three.js Authors. That component is **not subject to** the commercial-use restrictions in Sections 3 and 4 of this Part II, and its own license terms prevail.
+
+See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for the complete list of third-party components and their license texts. You must retain that file when you distribute this project.
+
+### 8. Trademarks
+
+This license grants you no right to use "枫击", "MapleStrike", "第七区", "Section 07", or the author's name, marks, or domain as a trademark, trade name, or product name. You may state factually that your work "is a derivative of MapleStrike", but you may not cause others to mistake your derivative for an official release.
+
+### 9. Termination
+
+1. If you breach any term of this license and fail to come into full compliance within 32 days of receiving written notice, **all rights granted to you under this license terminate immediately**. Upon termination you must stop using the project and delete all copies and derivative works.
+2. A commercial license obtained under Section 4 does not automatically terminate with this license; its effect is governed by that commercial license agreement.
+3. Sections 5, 6, and 8 survive termination.
+
+### 10. Miscellaneous
+
+1. **Severability.** If any provision of this license is held invalid or unenforceable, the remaining provisions remain in full force.
+2. **No waiver.** The author's failure or delay in exercising any right under this license is not a waiver of that right.
+3. **Entire agreement.** This license constitutes the entire agreement between the parties with respect to this project and supersedes all prior oral or written statements relating to it.
+4. **Language.** This license is drafted in English and prevails over any translation.
+5. **Versions.** The author may publish new versions of this license. A new version applies only to recipients who obtain the project after it is published; licenses already granted under an earlier version remain in effect.
+
+---
+
+**In short:** play with it, learn from it, fork it, break it — **but say who wrote it and where upstream is**; **if you want to make money, talk to the author about a license first**; **don't do illegal things**; **if something goes wrong, that's on you**.
+
+---
+
+*MapleStrike Community License v1.0 — Part I is the PolyForm Noncommercial License 1.0.0 © PolyForm Project. Part II © 2026 洪枫 (huangmaple / hongmaple).*
+
+---
+---
+
+# 中文译文（仅供参考）
+
+> **本节为英文正文的中文参考译文。若与英文正文存在冲突，以英文正文为准。**
+
+## 第二部分 · 枫击附加条款（MapleStrike Additional Terms）[译]
 
 ### 1. 允许二次开发（Permitted Derivative Works）
 
