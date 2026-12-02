@@ -2,7 +2,7 @@
 
 **[简体中文](README.zh-CN.md) · [English](README.md)**
 
-> \[ **非商业使用免费** \] · \[ **允许二次开发** \] · \[ **须保留署名与上游仓库** \] · \[ **商用请联系作者付费授权：[2496155694@qq.com](mailto:2496155694@qq.com) \] · [协议全文](LICENSE)
+> \[ **非商业使用免费** \] · \[ **允许二次开发** \] · \[ **须保留署名与上游仓库** \] · \[ **商用请联系作者付费授权：[2496155694@qq.com](mailto:2496155694@qq.com) \] · [协议全文](../LICENSE)
 
 > **AI-Native WebGL 第一人称战术竞技场（AI-Native FPS Arena）**
 >
@@ -163,7 +163,7 @@ npm run verify:mobile     # 移动端视口适配
 
 > **免费非商用 · 允许二次开发 · 必须保留署名与上游 · 商用需联系作者付费授权**
 
-本项目采用 **[《枫击 MapleStrike 社区许可协议 v1.0》](LICENSE)**（基础文本为 PolyForm Noncommercial License 1.0.0，叠加署名与商用授权附加条款）。
+本项目采用 **[《枫击 MapleStrike 社区许可协议 v1.0》](../LICENSE)**（基础文本为 PolyForm Noncommercial License 1.0.0，叠加署名与商用授权附加条款）。
 
 | 你可以 | 你必须 | 你不可以 |
 | :--- | :--- | :--- |
@@ -198,7 +198,7 @@ npm run verify:mobile     # 移动端视口适配
 
 本项目按 **「现状」（AS IS）** 提供，不附带任何明示或默示担保。使用、修改、部署、分发本项目的 **全部风险由使用者自行承担**；因使用本项目导致的任何直接或间接损失（含设备损坏、数据丢失、业务中断、利润损失），作者不承担任何责任。作者无义务提供更新、维护或技术支持。在适用法律允许的最大范围内，作者的赔偿责任上限为零。
 
-本项目内置的第三方组件（Three.js r160，MIT）各自适用其原始许可，详见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
+本项目内置的第三方组件（Three.js r160，MIT）各自适用其原始许可，详见 [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md)。
 
 ---
 
@@ -211,9 +211,9 @@ npm run verify:mobile     # 移动端视口适配
 > 赞赏完全自愿，不影响你依许可证享有的任何非商业使用权。
 
 <p align="center">
-  <img src="docs/assets/wxPay.jpg" alt="微信赞赏" width="220" />
+  <img src="../docs/assets/wxPay.jpg" alt="微信赞赏" width="220" />
   &nbsp;&nbsp;&nbsp;&nbsp;
-  <img src="docs/assets/zfb.jpg" alt="支付宝赞赏" width="220" />
+  <img src="../docs/assets/zfb.jpg" alt="支付宝赞赏" width="220" />
 </p>
 
 **交流反馈：**

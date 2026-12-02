@@ -2,7 +2,7 @@
 
 **[English](README.md) · [简体中文](README.zh-CN.md)**
 
-> \[ **Free for noncommercial use** \] · \[ **Derivative works allowed** \] · \[ **Attribution & upstream link required** \] · \[ **Commercial use: contact the author for a paid license — [2496155694@qq.com](mailto:2496155694@qq.com) \] · [Full license](LICENSE)
+> \[ **Free for noncommercial use** \] · \[ **Derivative works allowed** \] · \[ **Attribution & upstream link required** \] · \[ **Commercial use: contact the author for a paid license — [2496155694@qq.com](mailto:2496155694@qq.com) \] · [Full license](../LICENSE)
 
 > **AI-Native WebGL First-Person Tactical Arena**
 >
@@ -163,7 +163,7 @@ npm run verify:mobile     # Mobile viewport adaptation
 
 > **Free for noncommercial use · Derivative works allowed · Attribution & upstream notice required · Commercial use requires a paid license from the author**
 
-This project is licensed under the **[MapleStrike Community License v1.0](LICENSE)** — built on the PolyForm Noncommercial License 1.0.0, plus additional terms covering attribution, commercial licensing, and prohibited uses.
+This project is licensed under the **[MapleStrike Community License v1.0](../LICENSE)** — built on the PolyForm Noncommercial License 1.0.0, plus additional terms covering attribution, commercial licensing, and prohibited uses.
 
 | You may | You must | You may not |
 | :--- | :--- | :--- |
@@ -198,7 +198,7 @@ License applications should state: the using entity, intended use case, deployme
 
 This software is provided **"AS IS"**, without warranty or condition of any kind, express or implied. **You assume all risk** for using, modifying, deploying, or distributing it. The author is not liable for any direct or indirect damages — including device damage, data loss, business interruption, or lost profits — arising from its use. The author has no obligation to provide updates, maintenance, or technical support. To the maximum extent permitted by applicable law, the author's total liability is zero.
 
-Bundled third-party components (Three.js r160, MIT) remain under their own licenses; see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+Bundled third-party components (Three.js r160, MIT) remain under their own licenses; see [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md).
 
 ---
 
@@ -211,9 +211,9 @@ MapleStrike ships with **zero external art assets and zero third-party npm runti
 > Sponsorship is entirely voluntary and does not affect any noncommercial rights granted by the license.
 
 <p align="center">
-  <img src="docs/assets/wxPay.jpg" alt="Sponsor via WeChat Pay" width="220" />
+  <img src="../docs/assets/wxPay.jpg" alt="Sponsor via WeChat Pay" width="220" />
   &nbsp;&nbsp;&nbsp;&nbsp;
-  <img src="docs/assets/zfb.jpg" alt="Sponsor via Alipay" width="220" />
+  <img src="../docs/assets/zfb.jpg" alt="Sponsor via Alipay" width="220" />
 </p>
 
 **Community:**
