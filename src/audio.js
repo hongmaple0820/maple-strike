@@ -212,6 +212,39 @@ export class AudioEngine {
 
   ui() { this.tone(760, 620, .05, .045, 'sine'); }
 
+  dodge(pos = null) {
+    if (!this.ready || this.muted) return;
+    const d = this.spatial(pos, false);
+    this.noise(.16, d ? .11 : .06, 'bandpass', 1900, 2.2, d || this.bus);
+    this.tone(420, 980, .14, d ? .07 : .04, 'triangle', d || this.bus);
+  }
+
+  shieldBreak(pos = null) {
+    if (!this.ready || this.muted) return;
+    const d = this.spatial(pos);
+    this.tone(2400, 420, .28, .12, 'sawtooth', d || this.bus);
+    this.noise(.22, .14, 'highpass', 3400, 1.4, d || this.send);
+  }
+
+  waveStart(isBoss = false) {
+    if (!this.ready || this.muted) return;
+    if (isBoss) {
+      this.tone(110, 82, .45, .14, 'sawtooth', this.bus, 0);
+      this.tone(165, 110, .45, .12, 'sawtooth', this.bus, .22);
+      this.noise(.35, .08, 'lowpass', 600, 1, this.send, .05);
+    } else {
+      [520, 780, 1040].forEach((f, i) => this.tone(f, f * 1.02, .12, .065, 'triangle', this.bus, i * .08));
+    }
+  }
+
+  gradeReveal(grade = 'B') {
+    if (!this.ready || this.muted) return;
+    const notes = (grade === 'S+' || grade === 'S')
+      ? [523, 659, 784, 1046]
+      : grade === 'A' ? [440, 554, 659] : [392, 494];
+    notes.forEach((f, i) => this.tone(f, f, .18, .08, 'triangle', this.bus, i * .09));
+  }
+
   startAmbience() {
     const c = this.ctx;
     const src = c.createBufferSource(); src.buffer = this.noiseBuf; src.loop = true;

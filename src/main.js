@@ -21,6 +21,9 @@ import { getMapConfig } from './maps.js';
 import { SKINS, getSkin } from './skins.js';
 import { Wingman, WINGMAN_ORDERS } from './duel/wingman.js';
 import { ReplayRecorder, loadReplays } from './replay.js';
+import { getDifficulty } from './core/tactical-ai.js';
+import { getStage } from './stages.js';
+import { ScoreTracker, COMBO_WINDOW } from './scoring.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -33,7 +36,13 @@ const dom = {
   supplyHint: $('supplyHint'), scope: $('scope'), dmgArc: $('dmgArc'), dmgNums: $('dmgNums'),
   streakBanner: $('streakBanner'), streakTitle: $('streakTitle'), streakSub: $('streakSub'),
   roundBanner: $('roundBanner'), roundTitle: $('roundTitle'), roundSub: $('roundSub'),
-  minimap: $('minimap'), objsub: $('objsub'),
+  minimap: $('minimap'), objsub: $('objsub'), objKicker: $('objKicker'),
+  bossHud: $('bossHud'), bossName: $('bossName'), bossHpText: $('bossHpText'),
+  bossShieldBar: $('bossShieldBar'), bossHpBar: $('bossHpBar'),
+  comboWrap: $('comboWrap'), comboVal: $('comboVal'), comboBar: $('comboBar'), scorePop: $('scorePop'),
+  tacticBar: $('tacticBar'), stageNote: $('stageNote'), duelDiffPick: $('duelDiffPick'),
+  endGradeBadge: $('endGradeBadge'), endGradeChar: $('endGradeChar'), endGradeNote: $('endGradeNote'),
+  scoreBreakdown: $('scoreBreakdown'), nextStageBtn: $('nextStageBtn'),
   compassTrack: $('compassTrack'), weaponDock: $('weaponDock'), empSlot: $('empSlot'),
   hpnum: $('hpnum'), hpbar: $('hpbar'), armorbar: $('armorbar'), hpstate: $('hpstate'),
   ammonum: $('ammonum'), wname: $('wname'), firemode: $('firemode'),
@@ -100,10 +109,19 @@ const settings = loadSettings();
 const career = new Career();
 let loadoutIndex = 0;
 let selectedPersona = 'sentinel';
+let selectedDifficulty = settings.difficulty || 'normal';
+let selectedStageId = (() => {
+  const s = new URLSearchParams(location.search).get('stage');
+  return ['stage1', 'stage2', 'stage3', 'stage4', 'endless'].includes(s) ? s : (settings.stageId || 'stage1');
+})();
 let currentMapId = (() => {
   const m = new URLSearchParams(location.search).get('map');
-  return ['section07', 'harbor', 'datacenter'].includes(m) ? m : 'section07';
+  if (['section07', 'harbor', 'datacenter'].includes(m)) return m;
+  return getStage(selectedStageId).mapId || 'section07';
 })();
+const scoreTracker = new ScoreTracker(getDifficulty(selectedDifficulty).scoreMul);
+let wavesCleared = 0;
+let bossKillsThisMatch = 0;
 let duelBestOf = 1;
 let wingmanEnabled = false;
 let allyWing = null, enemyWing = null;
@@ -267,7 +285,7 @@ async function boot() {
     audio = new AudioEngine();
     audio.setVolume(settings.volume, settings.muted);
     enemies = new EnemyManager(scene, effects, audio, assets.M, world.spawns, {
-      onKill: (k, total, drone) => {
+      onKill: (k, total, drone, res) => {
         player.kills = k;
         registerStreak();
         // 击杀战术回充：确保高强度清剿战有持续正反馈，不会打空弹匣变白板
@@ -275,11 +293,43 @@ async function boot() {
         if (slot) { slot.reserve = Math.min(curWeapon().reserve, slot.reserve + 12); player.reserve = slot.reserve; }
         player.armor = Math.min(100, player.armor + 15);
         if (player.feetY >= 1.5) announceMedals(career.bumpStat('highgroundKills', 1));
-        addFeed(tr('feedHostile', { k, total }) + (drone?.role ? ` · ${drone.role}` : ''));
-        if (k >= total) setTimeout(() => endGame(true), 900);
+        if (res?.isBoss) bossKillsThisMatch++;
+        const totalTxt = Number.isFinite(total) ? total : '∞';
+        addFeed(tr('feedHostile', { k, total: totalTxt }) + (drone?.role ? ` · ${drone.role}` : ''));
+        if (Number.isFinite(total) && k >= total) setTimeout(() => endGame(true), 900);
+      },
+      onWaveStart: (waveNum, _totalWaves, def) => {
+        dom.roundTitle.textContent = def.title;
+        dom.roundSub.textContent = def.sub || '';
+        dom.roundBanner.classList.add('on');
+        roundBannerT = 2.2;
+        audio.waveStart(!!def.isBossWave);
+        addFeed(`<b>${escHtml(def.title)}</b>`);
+      },
+      onWaveClear: (waveNum) => {
+        wavesCleared = waveNum;
+        const evs = scoreTracker.onWaveClear(waveNum);
+        player.score = scoreTracker.score;
+        for (const ev of evs) pushScorePop(ev.label, ev.awarded);
+        // 波间战术补给回充
+        player.hp = Math.min(100, player.hp + 28);
+        player.armor = Math.min(100, player.armor + 40);
+        player.grenades = Math.min(MAX_GRENADES, player.grenades + 1);
+        ARSENAL.forEach((w, idx) => {
+          const s = player.weapons[idx];
+          if (s) s.reserve = Math.min(w.reserve, s.reserve + Math.ceil(w.reserve * 0.45));
+        });
+        player.reserve = player.weapons[player.weaponIdx]?.reserve ?? player.reserve;
+        audio.supply();
+        addFeed(`<b>第 ${waveNum} 波已肃清</b> · 生命/护甲/EMP 已战术回充`);
+      },
+      onBossEnrage: (boss) => {
+        addFeed(`<b>⚠ ${escHtml(boss.role)}进入狂暴二阶段！</b>`);
+        audio.waveStart(true);
       },
       onPlayerHit: (dmg, origin) => hurt(dmg, origin)
     });
+    enemies.configureStage(getStage(selectedStageId), selectedDifficulty, false);
     enemies.reset();
     enemies.active = false;
 
@@ -649,6 +699,48 @@ function bindOpponentUI() {
     };
   });
 
+  // AI 强度与战役关卡选择（大厅 & AI 单挑页双向同步）
+  const syncDifficultyUI = (diffId) => {
+    selectedDifficulty = getDifficulty(diffId).id;
+    settings.difficulty = selectedDifficulty;
+    saveSettings(settings);
+    dom.tacticBar?.querySelectorAll('[data-diff]').forEach(x => x.classList.toggle('sel', x.dataset.diff === selectedDifficulty));
+    dom.duelDiffPick?.querySelectorAll('[data-ddiff]').forEach(x => x.classList.toggle('sel', x.dataset.ddiff === selectedDifficulty));
+    enemies?.setDifficulty(selectedDifficulty);
+  };
+  const syncStageUI = (stageId, syncMap = false) => {
+    const stg = getStage(stageId);
+    selectedStageId = stg.id;
+    settings.stageId = stg.id;
+    saveSettings(settings);
+    dom.tacticBar?.querySelectorAll('[data-stage]').forEach(x => x.classList.toggle('sel', x.dataset.stage === stg.id));
+    const rec = career.profile.stageRecords?.[stg.id];
+    const recTxt = rec
+      ? (stg.endless ? ` · 最佳波次 ${rec.bestWave}波` : rec.cleared ? ` · 已通关 (${rec.bestGrade})` : '')
+      : '';
+    if (dom.stageNote) dom.stageNote.textContent = `${stg.name}：${stg.desc}${recTxt}`;
+    if (syncMap && stg.mapId && world && world.mapId !== stg.mapId) {
+      switchMap(stg.mapId);
+      dom.loadoutBar.querySelectorAll('[data-map]').forEach(x => x.classList.toggle('sel', x.dataset.map === stg.mapId));
+    }
+  };
+  syncDifficultyUI(selectedDifficulty);
+  syncStageUI(selectedStageId, false);
+
+  dom.tacticBar?.querySelectorAll('[data-diff]').forEach(ch => {
+    ch.onclick = () => { audio.ui(); syncDifficultyUI(ch.dataset.diff); };
+  });
+  dom.tacticBar?.querySelectorAll('[data-stage]').forEach(ch => {
+    ch.onclick = () => { audio.ui(); syncStageUI(ch.dataset.stage, true); };
+  });
+  dom.duelDiffPick?.querySelectorAll('[data-ddiff]').forEach(el => {
+    el.onclick = () => {
+      audio.ui();
+      syncDifficultyUI(el.dataset.ddiff);
+      if (duel.source === 'engine') prepareDuelAI('engine');
+    };
+  });
+
   // 「AI 单挑」的对手来源：外部 Agent / 内置算法
   dom.sourcePick.querySelectorAll('[data-src]').forEach(el => {
     el.onclick = () => {
@@ -926,6 +1018,7 @@ function configureInvitePage(cfg) {
   dom.inviteExpire.textContent = `${tr('expiresLabel')} ${cfg.expire}`;
   dom.inviteStatus.textContent = cfg.status;
   dom.sourcePick.classList.remove('on');
+  dom.duelDiffPick?.classList.remove('on');
   dom.personaPick.classList.remove('on');
   dom.autoPick.classList.remove('on');
   dom.invitePromptCard2.style.display = 'none';
@@ -943,7 +1036,7 @@ async function prepareDuelHuman() {
   if (!await ds.ping()) {
     dom.deploy.disabled = false;
     dom.oppnote.textContent = tr('inviteGatewayOff') + ' · 已切换为「AI 单挑 / 内置算法」';
-    beginDuelWith(new LocalOpponent({ persona: selectedPersona, colliders: world.colliders }));
+    beginDuelWith(new LocalOpponent({ persona: selectedPersona, difficulty: selectedDifficulty, colliders: world.colliders }));
     return;
   }
   try {
@@ -999,21 +1092,24 @@ function showDuelSourcePicker() {
 async function prepareDuelAI(src) {
   if (src === 'engine') {
     const p = AI_PERSONAS[selectedPersona] || AI_PERSONAS.sentinel;
+    const d = getDifficulty(selectedDifficulty);
     configureInvitePage({
       title: tr('duelSourceTitle'), desc: tr('duelSourceEngineDesc'),
-      steps: ['1 已选内置算法', '2 选择下方战术人格', '3 点「开始部署」直接开打'],
-      entryLabel: '对手来源', entry: `${tr('duelSourceEngine')} · ${p.name}`,
+      steps: ['1 已选内置算法', '2 选择下方强度与战术人格', '3 点「开始部署」直接开打'],
+      entryLabel: '对手来源', entry: `${tr('duelSourceEngine')} · ${p.name} · ${d.label}`,
       prompt: '', showPrompt: false, watch: '本地模拟，无观战页',
       seat: 'blue（对手）', expire: '—',
-      status: `已选内置算法（${p.name}） · 点「开始部署」即可开打（离线可玩）`,
+      status: `已选内置算法（${p.name} · ${d.label}） · 点「开始部署」即可开打（离线可玩）`,
       hideCreds: true
     });
     dom.sourcePick.classList.add('on');
+    dom.duelDiffPick?.classList.add('on');
     dom.personaPick.classList.add('on');
     dom.sourcePick.querySelectorAll('[data-src]').forEach(x => x.classList.toggle('sel', x.dataset.src === 'engine'));
+    dom.duelDiffPick?.querySelectorAll('[data-ddiff]').forEach(x => x.classList.toggle('sel', x.dataset.ddiff === selectedDifficulty));
     dom.copyEntry.textContent = tr('copyEntry');
     duel.pendingStart = () => beginDuelWith(new LocalOpponent({
-      persona: selectedPersona, colliders: world.colliders, bestOf: duelBestOf
+      persona: selectedPersona, difficulty: selectedDifficulty, colliders: world.colliders, bestOf: duelBestOf
     }));
     return;
   }
@@ -1367,7 +1463,11 @@ function exitSpectate() {
 function updateDuel(dt) {
   const self = {
     x: camera.position.x, z: camera.position.z, y: camera.position.y,
-    yaw: player.yaw, firing: !!mouse.down
+    yaw: player.yaw, pitch: player.pitch,
+    vx: player.vel.x, vz: player.vel.z,
+    firing: !!mouse.down && !player.reloading,
+    reloading: !!player.reloading,
+    grenades: grenades.map(g => ({ x: g.pos.x, z: g.pos.z }))
   };
   const v = duel.opponent?.tick(dt, self);
   if (v) duel.view = v;
@@ -1376,7 +1476,7 @@ function updateDuel(dt) {
 
   if (duel.soldier) {
     if (view.opponent?.pose)
-      duel.soldier.setPose(view.opponent.pose.x, view.opponent.pose.z, view.opponent.pose.yaw);
+      duel.soldier.setPose(view.opponent.pose.x, view.opponent.pose.z, view.opponent.pose.yaw, view.opponent.pose.crouch || 0);
     duel.soldier.setHp(view.opponent?.hp ?? 100);
     if (view.opponent?.alive === false) duel.soldier.die();
     duel.soldier.update(dt, t);
@@ -1392,6 +1492,7 @@ function updateDuel(dt) {
     if (e.type === 'opponent_fire' && duel.soldier?.alive) {
       const from = duel.soldier.muzzlePos();
       duel.soldier.fireFlash();
+      if (e.to) effects.tracer(from, new THREE.Vector3(e.to.x, e.to.y, e.to.z));
       effects.burst(from, new THREE.Vector3(0, 1, 0),
         new THREE.Color(1, .55, .2), 8, 2.4, .03, .25, 0);
       audio.enemyShot(from);
@@ -1759,7 +1860,18 @@ function deploy(restart = false) {
       player.pos.set(2.4, 0, -7.6);
       player.yaw = Math.PI;
     }
-    if (duel.active) enemies.clear(); else enemies.reset();
+    if (duel.active) enemies.clear();
+    else {
+      enemies.configureStage(getStage(selectedStageId), selectedDifficulty, opponentKind === 'agent' || !!agentDriver);
+      enemies.reset();
+    }
+    scoreTracker.reset(getDifficulty(selectedDifficulty).scoreMul);
+    wavesCleared = 0; bossKillsThisMatch = 0;
+    dom.bossHud?.classList.remove('on');
+    dom.comboWrap?.classList.remove('on');
+    if (dom.scorePop) dom.scorePop.innerHTML = '';
+    const stg = getStage(selectedStageId);
+    if (dom.objKicker) dom.objKicker.textContent = duel.active ? '对决 // 1v1' : `${stg.short} · ${getDifficulty(selectedDifficulty).label}`;
     if (wingmanEnabled) {
       allyWing = new Wingman(scene, assets.M, { team: 'red', name: '猎隼 · 僚机', colliders: world.colliders });
       dom.wingmanHud.classList.add('on');
@@ -1843,23 +1955,86 @@ function endGame(win) {
   }
 
   const accPct = player.shots ? Math.round(player.hits / player.shots * 100) : 0;
+  const stg = getStage(selectedStageId);
+  const diff = getDifficulty(selectedDifficulty);
+  const durSec = Math.max(1, Math.round(t - matchStartT));
+  const effWin = win || (!D && stg.endless && wavesCleared >= 1);
+  const fin = scoreTracker.finalize({
+    win: effWin,
+    durationSec: durSec,
+    parTime: D ? 45 : (agentDriver ? 50 : stg.parTime),
+    shots: player.shots,
+    hits: player.hits,
+    hp: player.hp,
+    armor: player.armor,
+    wavesCleared,
+    isDuel: D
+  });
+  player.score = fin.finalScore;
+
   dom.endkills.textContent = player.kills;
-  dom.endscore.textContent = String(player.score).padStart(6, '0');
+  dom.endscore.textContent = String(fin.finalScore).padStart(6, '0');
   dom.endacc.textContent = accPct + '%';
+  if (dom.endGradeBadge) {
+    dom.endGradeBadge.classList.add('on');
+    dom.endGradeChar.textContent = fin.grade;
+    dom.endGradeChar.style.color = fin.gradeColor;
+    dom.endGradeBadge.style.borderColor = fin.gradeColor;
+    dom.endGradeNote.textContent = fin.gradeNote;
+  }
+  if (dom.scoreBreakdown) {
+    const chips = [
+      { label: `强度倍率 (${diff.label})`, points: `×${diff.scoreMul}` },
+      { label: '最高连击', points: `${fin.maxCombo} 连击` },
+      ...fin.breakdown.map(b => ({ label: b.label, points: `+${b.points}` }))
+    ];
+    dom.scoreBreakdown.innerHTML = chips.map(c => `<span class="sbchip">${escHtml(c.label)}<b>${escHtml(c.points)}</b></span>`).join('');
+  }
+  audio.gradeReveal?.(fin.grade);
+
+  // 下一关按钮（仅战役 1-3 关胜出时显示）
+  const nextId = (!D && win && !agentDriver && stg.index >= 1 && stg.index <= 3) ? `stage${stg.index + 1}` : null;
+  if (dom.nextStageBtn) {
+    if (nextId) {
+      const nextStg = getStage(nextId);
+      dom.nextStageBtn.style.display = '';
+      dom.nextStageBtn.textContent = `挑战下一关 · ${nextStg.short}`;
+      dom.nextStageBtn.onclick = () => {
+        audio.ui();
+        selectedStageId = nextStg.id;
+        settings.stageId = nextStg.id;
+        saveSettings(settings);
+        dom.tacticBar?.querySelectorAll('[data-stage]').forEach(x => x.classList.toggle('sel', x.dataset.stage === nextStg.id));
+        if (nextStg.mapId) {
+          switchMap(nextStg.mapId);
+          dom.loadoutBar.querySelectorAll('[data-map]').forEach(x => x.classList.toggle('sel', x.dataset.map === nextStg.mapId));
+        }
+        deploy(true);
+      };
+    } else {
+      dom.nextStageBtn.style.display = 'none';
+    }
+  }
 
   // 生涯记录 & AI 竞技场天梯上报
   const oppKind = D ? (duel.opponent?.kind || 'engine') : (agentDriver ? 'agent' : 'engine');
-  const oppName = D ? (duel.opponent?.name || '对手') : (agentDriver ? '来访 Agent' : tr('swarmName'));
-  const durSec = Math.max(1, Math.round(t - matchStartT));
+  const oppName = D ? (duel.opponent?.name || '对手') : (agentDriver ? '来访 Agent' : `${stg.short} · ${diff.label}`);
   const modeKey = D ? (oppKind === 'human' ? 'duel-human' : 'duel-ai') : (agentDriver ? 'agent' : 'engine');
   const rec = career.record({
     mode: modeKey, win, kills: player.kills, died: !win,
     shots: player.shots, hits: player.hits, headshots: player.headshots,
-    dmg: Math.round(player.damageDealt), score: player.score, duration: durSec,
-    oppKind, opponent: oppName
+    dmg: Math.round(player.damageDealt), score: fin.finalScore, duration: durSec,
+    oppKind, opponent: oppName, oppRating: oppKind === 'human' ? 1100 : diff.eloOpp,
+    stageId: (!D && !agentDriver) ? stg.id : null,
+    stageName: (!D && !agentDriver) ? stg.short : '',
+    difficulty: selectedDifficulty,
+    grade: fin.grade,
+    wavesCleared,
+    maxCombo: fin.maxCombo,
+    bossKills: bossKillsThisMatch
   });
   announceMedals(rec.newMedals);
-  lastSavedReplay = recorder.finish({ win, kills: player.kills, score: player.score });
+  lastSavedReplay = recorder.finish({ win, kills: player.kills, score: fin.finalScore });
   dom.watchReplayBtn.style.display = lastSavedReplay ? '' : 'none';
   clearWingmen();
   const snap = rec.after;
@@ -1873,8 +2048,10 @@ function endGame(win) {
 
   lastBattleReport = {
     win, title, modeCn: career.profile.history[0]?.modeCn || modeKey, opponent: oppName,
+    stageName: (!D && !agentDriver) ? stg.short : '', diffLabel: diff.label,
+    grade: fin.grade, gradeColor: fin.gradeColor,
     kills: player.kills, headshots: player.headshots, acc: accPct,
-    dmg: Math.round(player.damageDealt), score: player.score,
+    dmg: Math.round(player.damageDealt), score: fin.finalScore,
     time: `${Math.floor(durSec / 60)}:${String(durSec % 60).padStart(2, '0')}`,
     xpGain: rec.xpGain, dR: rec.dR
   };
@@ -1892,6 +2069,23 @@ function endGame(win) {
   }
 
   dom.over.classList.add('on');
+}
+
+function pushScorePop(label, pts, mult = 1) {
+  if (!dom.scorePop) return;
+  const el = document.createElement('div');
+  el.className = 'spop mono';
+  el.textContent = `+${pts} ${label}${mult > 1 ? ` ×${mult.toFixed(1)}` : ''}`;
+  dom.scorePop.prepend(el);
+  setTimeout(() => el.remove(), 1950);
+  while (dom.scorePop.children.length > 3) dom.scorePop.lastChild.remove();
+}
+
+function awardStyleScore(kind, basePts, label, bumpCombo = true) {
+  const r = scoreTracker.addBonus(kind, basePts, label, bumpCombo);
+  player.score = scoreTracker.score;
+  pushScorePop(r.label, r.awarded, r.multiplier);
+  return r;
 }
 
 function addFeed(html) {
@@ -2129,7 +2323,11 @@ function detonateBarrel(b) {
   if (duel.active) {
     duel.opponent?.applyExplosion?.(b.pos, 6.2, 65, 0);
   } else {
-    k = enemies.applyExplosion(b.pos, 6.2, 145, 0);
+    const res = enemies.applyExplosion(b.pos, 6.2, 145, 0);
+    k = res.kills;
+    if (res.shieldBreaks > 0) awardStyleScore('shieldBreaks', 120 * res.shieldBreaks, '爆破破盾', false);
+    if (k > 0) awardStyleScore('barrelKills', 380 * k, `油桶殉爆 ×${k}`, true);
+    if (res.killedBoss > 0) awardStyleScore('bossKills', 800, '斩杀指挥官', false);
   }
   if (k > 0) announceMedals(career.bumpStat('barrelKills', k));
   const pDist = camera.position.distanceTo(b.pos);
@@ -2188,7 +2386,10 @@ function updateGrenades(dt) {
       } else {
         let affected = 0;
         for (const d of enemies.drones) if (!d.dead && d.group.position.distanceTo(g.pos) <= 6.5) affected++;
-        enemies.applyExplosion(g.pos, 6.5, 85, 2.4);
+        const res = enemies.applyExplosion(g.pos, 6.5, 85, 2.4);
+        if (res.shieldBreaks > 0) awardStyleScore('shieldBreaks', 150 * res.shieldBreaks, 'EMP 击碎护盾', false);
+        if (res.kills > 0) awardStyleScore('empKills', 360 * res.kills, '电磁脉冲击杀', true);
+        if (res.killedBoss > 0) awardStyleScore('bossKills', 800, '斩杀指挥官', false);
         if (affected > 0) announceMedals(career.bumpStat('empStuns', affected));
         addFeed(`<b>${tr('empBurst')}</b>` + (affected ? ` · ${tr('empStunned', { n: affected })}` : ''));
       }
@@ -2317,7 +2518,26 @@ function shoot() {
           anyHit = true;
           player.damageDealt += dmg;
           if (res.head) player.headshots++;
-          player.score += res.kill ? (res.head ? 450 : 300) : 15;
+          if (res.shieldBroken) awardStyleScore('shieldBreaks', 120, '击破能量护盾', false);
+          if (res.kill) {
+            if (res.isBoss) {
+              awardStyleScore('bossKills', 850, `斩杀 ${res.role}`, true);
+            } else if (res.head) {
+              awardStyleScore('headshots', 420, res.oneShot ? '一击爆头' : '精准爆头', true);
+            } else if (res.wasEvading) {
+              awardStyleScore('dodgeKills', 360, '截击闪避目标', true);
+            } else if (res.wasStunned) {
+              awardStyleScore('empKills', 340, '瘫痪补刀', true);
+            } else if (player.feetY >= 1.5) {
+              awardStyleScore('highgroundKills', 350, '制高点压制', true);
+            } else {
+              const baseKill = res.archetypeId === 'heavy' ? 350 : res.archetypeId === 'sniper' ? 340 : 280;
+              awardStyleScore(null, baseKill, `击落 ${res.role}`, true);
+            }
+          } else {
+            scoreTracker.recordHit(15);
+            player.score = scoreTracker.score;
+          }
           showHitmarker(!!res.kill);
           audio.hitConfirm(!!res.kill);
           spawnDmgNum(h.point, dmg, res.head);
@@ -2349,6 +2569,7 @@ function hurt(dmg, sourcePos = null) {
     player.armor -= absorbed; d -= absorbed;
   }
   player.hp = Math.max(0, player.hp - d);
+  scoreTracker.onPlayerDamage(d);
   damageT = .85;
   post?.pulsePunch(.005, .08);
   if (sourcePos) { dmgArcPos = sourcePos.clone(); dmgArcT = .9; }
@@ -2597,11 +2818,34 @@ function updateHUD(dt) {
   dom.ammonum.classList.toggle('low', player.ammo <= Math.max(2, Math.floor(player.magSize * .2)));
   setText(dom.empSlot, `G EMP×${player.grenades}`);
   setText(dom.score, String(player.score).padStart(6, '0'));
+  if (dom.comboWrap) {
+    const showCombo = scoreTracker.combo >= 2 || scoreTracker.comboT > 0;
+    dom.comboWrap.classList.toggle('on', showCombo && !duel.active);
+    if (showCombo) {
+      setText(dom.comboVal, `×${scoreTracker.multiplier.toFixed(1)} · ${scoreTracker.combo} 连击`);
+      dom.comboBar.style.width = Math.round((scoreTracker.comboT / COMBO_WINDOW) * 100) + '%';
+    }
+  }
+  const boss = !duel.active ? enemies.getActiveBoss() : null;
+  if (dom.bossHud) {
+    dom.bossHud.classList.toggle('on', !!boss);
+    if (boss) {
+      setText(dom.bossName, `★ ${boss.role}${boss.phase2 ? ' · 狂暴二阶段' : ''}`);
+      setText(dom.bossHpText, `${Math.max(0, Math.ceil(boss.hp))}${boss.maxShield > 0 ? ` (+${Math.ceil(boss.shield)})` : ''}`);
+      dom.bossHpBar.style.width = Math.max(0, Math.min(100, (boss.hp / boss.maxHp) * 100)) + '%';
+      dom.bossShieldBar.style.width = boss.maxShield > 0 ? Math.max(0, Math.min(100, (boss.shield / boss.maxShield) * 100)) + '%' : '0%';
+    }
+  }
+  const stg = getStage(selectedStageId);
   setText(dom.obj, duel.active
     ? (duel.view?.bestOf > 1
       ? `1v1 对决 · 第 ${duel.view.round} 回合 · 红 ${duel.view.scores?.red ?? 0}:${duel.view.scores?.blue ?? 0} 蓝`
       : tr('duelObjective'))
-    : tr('objective', { k: player.kills, total: enemies.totalToKill }));
+    : (stg.endless && !enemies.agentMode
+      ? tr('objectiveEndless', { w: enemies.currentWaveNumber, k: player.kills })
+      : (!enemies.agentMode && stg.waves.length > 1
+        ? tr('objectiveWave', { w: enemies.currentWaveNumber, tw: stg.waves.length, k: player.kills, total: enemies.totalToKill })
+        : tr('objective', { k: player.kills, total: enemies.totalToKill }))));
   dom.lowhp.style.opacity = player.hp < 30 && player.alive ? '1' : '0';
 
   if (hitT > 0) { hitT -= dt; dom.hit.style.opacity = String(clamp(hitT / .18, 0, 1)); }
@@ -2687,6 +2931,7 @@ function updateGame(dt) {
   fade += (targetFade - fade) * Math.min(1, dt * 3.5);
 
   if (state === 'playing') {
+    scoreTracker.update(dt);
     updatePlayer(dt);
     updateGrenades(dt);
   } else if (state === 'boot') {
@@ -2713,7 +2958,14 @@ function updateGame(dt) {
       updateDuel(dt);
       updateDuelHUD();
     } else {
-      enemies.update(dt, t, camera.position, player.alive, world.colliders);
+      enemies.update(dt, t, camera.position, player.alive, world.colliders, {
+        vel: player.vel,
+        yaw: player.yaw,
+        pitch: player.pitch,
+        firing: !!mouse.down && !player.reloading,
+        hp: player.hp,
+        grenades: grenades.map(g => g.pos)
+      });
       if (matchState && session) {
         syncMatchState(dt);
         session.tick(dt, matchState, lastOutcome).then(applyIntents).catch(() => {});
@@ -2740,6 +2992,12 @@ Object.defineProperty(window, '__section07', {
   configurable: false,
   get: () => ({
     state, quality,
+    difficulty: selectedDifficulty,
+    stage: selectedStageId,
+    wave: enemies ? enemies.currentWaveNumber : 1,
+    combo: scoreTracker.combo,
+    multiplier: scoreTracker.multiplier,
+    bossAlive: !!(enemies && enemies.getActiveBoss()),
     weapon: curWeapon().id,
     spectate: spec.active ? {
       active: true, matchId: spec.matchId,

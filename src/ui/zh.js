@@ -13,6 +13,8 @@ export const ZH = Object.freeze({
 
   // HUD
   objective: '清除敌方哨戒无人机 — {k} / {total}',
+  objectiveWave: '第 {w}/{tw} 波 · 剩余清剿 — {k} / {total}',
+  objectiveEndless: '无尽第 {w} 波 · 已击落 {k} 架',
   score: '得分',
   vitals: '生命体征',
   stable: '状态正常',

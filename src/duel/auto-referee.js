@@ -13,6 +13,7 @@
 import { AgentDriver } from '../drivers/agent-driver.js';
 import { resolveIntent } from '../core/combat-driver.js';
 import { pushEvent, updateEntity, MatchStatus, TERMINAL, segmentBlocked } from '../core/match-state.js';
+import { findBestCoverSpot, resolveCircleColliders } from '../core/tactical-ai.js';
 
 export const REFEREE_STEP_MS = 100;          // 10Hz 执局
 const DT = REFEREE_STEP_MS / 1000;
@@ -29,25 +30,57 @@ class EngineBrain {
   constructor(seed = 0) {
     this.t = .37 + seed;
     this.phase = seed ? Math.PI : 0;   // 圆周对侧站位
+    this.strafeDir = seed ? -1 : 1;
+    this.switchT = 2.0 + (seed % 1.2);
+    this.coverSpot = null;
+    this.coverT = 0;
   }
-  control(dt, self, foe) {
+  control(dt, self, foe, selfHp = 100, colliders = []) {
     this.t += dt;
-    const ORBIT = 4.6, MIN_GAP = 3.6;
-    const a = this.t * .42 + this.phase;
-    let tx = Math.cos(a) * ORBIT;
-    let tz = Math.sin(a) * ORBIT;
+    this.switchT -= dt;
+    this.coverT = Math.max(0, this.coverT - dt);
+    if (this.switchT <= 0) {
+      this.strafeDir = -this.strafeDir;
+      this.switchT = 1.6 + Math.random() * 1.1;
+    }
+
+    const ORBIT = 5.2, MIN_GAP = 3.8;
+    let tx, tz, label = '正在侧翼机动';
+
+    if (selfHp < 42 && this.coverT <= 0 && colliders.length > 0) {
+      this.coverSpot = findBestCoverSpot(self, foe, colliders, BOUND - 0.3);
+      if (this.coverSpot) this.coverT = 1.6;
+    }
+
+    if (this.coverT > 0 && this.coverSpot) {
+      tx = this.coverSpot.hide.x;
+      tz = this.coverSpot.hide.z;
+      label = '掩体战术规避';
+    } else {
+      const a = this.t * .46 * this.strafeDir + this.phase;
+      tx = Math.cos(a) * ORBIT;
+      tz = Math.sin(a) * ORBIT;
+    }
+
     const dx = self.x - foe.x, dz = self.z - foe.z;
     const d = Math.hypot(dx, dz) || 1e-6;
     if (d < MIN_GAP) {                 // 贴身时沿背离方向推开
-      const push = (MIN_GAP - d) * 1.4;
+      const push = (MIN_GAP - d) * 1.5;
       tx += dx / d * push; tz += dz / d * push;
     }
-    const k = Math.min(1, dt * 1.8);
+    const k = Math.min(1, dt * 2.2);
+    const next = resolveCircleColliders(
+      self.x + (tx - self.x) * k,
+      self.z + (tz - self.z) * k,
+      colliders,
+      0.45,
+      BOUND
+    );
     return {
-      desired: { x: self.x + (tx - self.x) * k, z: self.z + (tz - self.z) * k },
-      fireInterval: 1.15 + Math.random() * .9,
-      accuracy: .55,
-      label: '正在侧翼机动'
+      desired: next,
+      fireInterval: 1.05 + Math.random() * .85,
+      accuracy: .52,
+      label
     };
   }
 }
@@ -122,7 +155,7 @@ export class AutoReferee {
           : r.mode === 'vector' ? '正在机动 ' + (r.distance ?? 0) + ' 米'
           : '固守当前位置';
       } else {
-        const ctl = this.brains.get(seat).control(DT, self, foePos);
+        const ctl = this.brains.get(seat).control(DT, self, foePos, e[seat].hp, st.colliders || []);
         desired = ctl.desired; accuracy = ctl.accuracy;
         fireInterval = ctl.fireInterval; label = ctl.label;
       }

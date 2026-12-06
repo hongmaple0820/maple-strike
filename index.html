@@ -183,7 +183,21 @@
     background:rgba(8,18,26,.82);color:#9be2ff;opacity:0;transition:opacity .2s}
   #score{position:absolute;left:34px;top:30px}
   #scoreval{font-size:20px;font-weight:300;margin-top:4px;letter-spacing:.04em}
-  #perf{position:absolute;left:34px;top:78px;font-size:9px;color:rgba(232,233,230,.38);letter-spacing:.06em}
+  #comboWrap{margin-top:6px;display:none;align-items:center;gap:8px}
+  #comboWrap.on{display:flex}
+  #comboVal{font-size:11px;color:var(--accent);font-weight:600;letter-spacing:.06em}
+  .combobar{width:68px;height:3px;background:rgba(255,255,255,.15);overflow:hidden}
+  .combobar>i{display:block;height:100%;width:0%;background:var(--accent);transition:width .08s linear}
+  #scorePop{margin-top:5px;min-height:16px}
+  .spop{font-size:10px;color:var(--ok);letter-spacing:.05em;animation:feIn .18s forwards, feOut .35s 1.6s forwards}
+  #bossHud{display:none;margin:8px auto 0;width:min(340px,78vw);padding:6px 12px;
+    border:1px solid rgba(255,62,102,.55);background:rgba(12,6,10,.82)}
+  #bossHud.on{display:block}
+  #bossHud .bhrow{display:flex;justify-content:space-between;font-size:10px;color:#ff6a88;letter-spacing:.08em}
+  #bossHud .bar{height:4px;margin-top:4px}
+  #bossHud .bshield{height:2px;margin-top:4px;background:rgba(79,210,255,.18);overflow:hidden}
+  #bossHud .bshield>i{display:block;height:100%;width:0%;background:#4fd2ff;transition:width .12s}
+  #perf{position:absolute;left:34px;top:116px;font-size:9px;color:rgba(232,233,230,.38);letter-spacing:.06em}
 
   #oppHud{position:absolute;right:34px;top:120px;width:244px;display:none;
     border-left:2px solid rgba(224,164,88,.55);padding:2px 0 2px 12px;text-align:left}
@@ -251,6 +265,17 @@
     color:var(--dim);border:1px solid var(--hair);cursor:pointer;transition:.15s;pointer-events:auto}
   .wchip:hover{border-color:rgba(255,255,255,.4);color:var(--ink)}
   .wchip.sel{border-color:rgba(224,164,88,.75);color:var(--accent);background:rgba(224,164,88,.12)}
+  .wchip.diff-hard.sel{border-color:rgba(232,120,72,.8);color:#ff9460;background:rgba(232,120,72,.14)}
+  .wchip.diff-nightmare.sel{border-color:rgba(255,62,102,.85);color:#ff5c7c;background:rgba(255,62,102,.15)}
+  #stageNote{font-size:10px;color:var(--accent2);letter-spacing:.05em;margin:4px 0 2px}
+  .end-hero{display:flex;align-items:center;justify-content:space-between;gap:28px;flex-wrap:wrap}
+  #endGradeBadge{display:none;align-items:center;gap:14px;padding:10px 18px;border:1px solid var(--hair);background:rgba(255,255,255,.03)}
+  #endGradeBadge.on{display:flex}
+  #endGradeChar{font-size:44px;font-weight:700;line-height:1}
+  #endGradeNote{font-size:10.5px;color:var(--dim);max-width:210px;line-height:1.5}
+  #scoreBreakdown{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .sbchip{font-size:10px;padding:3px 9px;border:1px solid var(--hair);background:rgba(255,255,255,.025);color:var(--ink)}
+  .sbchip b{color:var(--accent);font-weight:500;margin-left:5px}
 
   .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px 36px}
   .ctl{display:flex;justify-content:space-between;align-items:center;font-size:10.5px;
@@ -304,6 +329,8 @@
 
   #personaPick{display:none;gap:8px;margin:10px 0 4px;flex-wrap:wrap}
   #personaPick.on{display:grid;grid-template-columns:repeat(4,1fr)}
+  #duelDiffPick{display:none;gap:8px;margin:8px 0 2px;flex-wrap:wrap}
+  #duelDiffPick.on{display:grid;grid-template-columns:repeat(4,1fr)}
   .pcard{padding:9px 10px;border:1px solid var(--hair);background:rgba(255,255,255,.025);cursor:pointer;transition:.15s}
   .pcard:hover{border-color:rgba(255,255,255,.4)}
   .pcard.sel{border-color:rgba(127,179,200,.8);background:rgba(127,179,200,.14)}
@@ -418,19 +445,20 @@
     .tagline{margin-top:6px;font-size:10.5px;line-height:1.45}
     .rule{margin:10px 0 8px}
     .grid{display:none}
-    .loadoutbar{margin:6px 0 4px;gap:5px}
-    .wchip{padding:4px 8px;font-size:9.5px}
-    .opp-head{margin:8px 0 6px}
-    #oppgrid{grid-template-columns:1fr 1fr;gap:6px}
-    .opt{padding:7px 8px}
-    .opt .on{font-size:10.5px}
-    .opt .od{font-size:8.5px;min-height:20px;margin-top:3px;line-height:1.35}
-    .opt .ob{font-size:8px;margin-top:4px;padding:1px 5px}
-    #oppnote{font-size:9.5px;margin-top:6px}
-    .deploy{margin-top:10px;gap:8px}
-    .deploy button{padding:10px 20px}
+    .loadoutbar{margin:4px 0 3px;gap:4px}
+    .wchip{padding:3px 7px;font-size:9px}
+    #stageNote{display:none}
+    .opp-head{margin:6px 0 4px}
+    #oppgrid{grid-template-columns:1fr 1fr;gap:5px}
+    .opt{padding:6px 7px}
+    .opt .on{font-size:10px}
+    .opt .od{font-size:8.5px;min-height:18px;margin-top:2px;line-height:1.3}
+    .opt .ob{font-size:7.5px;margin-top:3px;padding:1px 5px}
+    #oppnote{font-size:9px;margin-top:5px}
+    .deploy{margin-top:8px;gap:8px}
+    .deploy button{padding:9px 18px}
     .foot{display:none}
-    #personaPick.on{grid-template-columns:1fr 1fr}
+    #personaPick.on,#duelDiffPick.on{grid-template-columns:1fr 1fr}
     .statgrid{grid-template-columns:1fr 1fr}
     #compass{width:240px}
     #minimap,#wingmanHud,.mobhide{display:none}
@@ -462,11 +490,21 @@
 <div id="hud">
   <div id="compass"><div id="compassTrack"></div><div class="needle"></div></div>
   <div id="objective">
-    <div class="lbl">任务 // 01</div>
+    <div class="lbl" id="objKicker">任务 // 01</div>
     <div class="main mono" id="objtext">清除敌方哨戒无人机 — 0 / 6</div>
     <div class="sub" id="objsub">枫击 · 第七区 · 服务院 · 18:42</div>
+    <div id="bossHud">
+      <div class="bhrow"><span id="bossName">★ 指挥官</span><span class="mono" id="bossHpText">300</span></div>
+      <div class="bshield"><i id="bossShieldBar"></i></div>
+      <div class="bar"><i id="bossHpBar" style="background:#ff3e66"></i></div>
+    </div>
   </div>
-  <div id="score"><div class="lbl">得分</div><div id="scoreval" class="mono">000000</div></div>
+  <div id="score">
+    <div class="lbl">得分</div>
+    <div id="scoreval" class="mono">000000</div>
+    <div id="comboWrap" class="mono"><span id="comboVal">×1.0</span><div class="combobar"><i id="comboBar"></i></div></div>
+    <div id="scorePop"></div>
+  </div>
   <div id="perf" class="mono"></div>
   <div id="feed"></div>
   <canvas id="minimap" width="128" height="128"></canvas>
@@ -637,6 +675,21 @@
         <span class="wchip mobhide" data-wing="1">2v2 AI僚机</span>
       </div>
 
+      <div class="loadoutbar" id="tacticBar">
+        <span class="llbl">AI 强度</span>
+        <span class="wchip" data-diff="easy">新兵</span>
+        <span class="wchip sel" data-diff="normal">标准</span>
+        <span class="wchip diff-hard" data-diff="hard">老兵</span>
+        <span class="wchip diff-nightmare" data-diff="nightmare">噩梦</span>
+        <span class="llbl" style="margin-left:10px">战役关卡</span>
+        <span class="wchip sel" data-stage="stage1">01 哨戒</span>
+        <span class="wchip" data-stage="stage2">02 交叉</span>
+        <span class="wchip" data-stage="stage3">03 铁幕</span>
+        <span class="wchip" data-stage="stage4">04 决战</span>
+        <span class="wchip" data-stage="endless">∞ 无尽</span>
+      </div>
+      <div id="stageNote">第 01 关 · 外围哨戒：下沉庭院基础清剿 · 侦察与突击编队（6 机 · 2 波）</div>
+
       <div class="opp-head">作战准备 // 选择对手</div>
       <div id="oppgrid">
         <div class="opt sel" data-opp="engine">
@@ -683,7 +736,13 @@
         <div class="opl" data-src="engine"><b>内置算法</b><span>4 种战术 AI 人格可选，离线可玩，界面明确标注「非大模型」</span></div>
       </div>
 
-      <!-- 内置算法战术人格选择 -->
+      <!-- 内置算法 AI 强度 & 战术人格选择 -->
+      <div id="duelDiffPick">
+        <div class="pcard" data-ddiff="easy"><b>强度 · 新兵</b><span>较慢反应与较少闪避 · 适合练枪</span></div>
+        <div class="pcard sel" data-ddiff="normal"><b>强度 · 标准</b><span>感知瞄准闪避 · 掩体规避</span></div>
+        <div class="pcard" data-ddiff="hard"><b>强度 · 老兵</b><span>高频闪避 · 掩体探头点射</span></div>
+        <div class="pcard" data-ddiff="nightmare"><b>强度 · 噩梦</b><span>瞬时反制 · 压迫性战术机动</span></div>
+      </div>
       <div id="personaPick">
         <div class="pcard sel" data-persona="sentinel"><b>哨卫 · 均衡</b><span>中距侧翼包抄与稳定压制</span></div>
         <div class="pcard" data-persona="rusher"><b>狂猎 · 突击</b><span>高速贴脸压迫、高射速</span></div>
@@ -760,11 +819,18 @@
       <h1 id="endtitle">阵亡</h1>
       <div class="tagline"><span id="endmsg">生命体征消失，第七区仍在敌方控制下。</span></div>
       <div class="rule"></div>
-      <div style="display:flex;gap:46px;flex-wrap:wrap">
-        <div><div class="lbl">摧毁敌方单位</div><div class="big-num mono" id="endkills">0</div></div>
-        <div><div class="lbl">最终得分</div><div class="big-num mono" id="endscore">000000</div></div>
-        <div><div class="lbl">命中率</div><div class="big-num mono" id="endacc">0%</div></div>
+      <div class="end-hero">
+        <div style="display:flex;gap:46px;flex-wrap:wrap">
+          <div><div class="lbl">摧毁敌方单位</div><div class="big-num mono" id="endkills">0</div></div>
+          <div><div class="lbl">最终得分</div><div class="big-num mono" id="endscore">000000</div></div>
+          <div><div class="lbl">命中率</div><div class="big-num mono" id="endacc">0%</div></div>
+        </div>
+        <div id="endGradeBadge">
+          <div><div class="lbl">战术评级</div><div id="endGradeChar" class="mono">A</div></div>
+          <div id="endGradeNote">精锐表现 · 战术节奏稳健高效</div>
+        </div>
       </div>
+      <div id="scoreBreakdown" class="mono"></div>
       <div id="careerDelta">
         <div>
           <span class="rankbadge" id="endRank">青铜</span>
@@ -776,6 +842,7 @@
         </div>
       </div>
       <div class="deploy">
+        <button id="nextStageBtn" style="display:none">挑战下一关</button>
         <button id="againbtn">重新部署</button>
         <button class="ghost" id="watchReplayBtn" style="display:none">3D 战局回放</button>
         <button class="ghost" id="shareCardBtn">生成战报分享卡</button>

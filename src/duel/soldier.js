@@ -35,6 +35,8 @@ export class Soldier {
     this.speed = 0;
     this.target = new THREE.Vector3(0, 0, 0);
     this.targetYaw = 0;
+    this.crouchVal = 0;
+    this.targetCrouch = 0;
 
     /* ---- 材质：clone 后独立调整，不污染共享材质库 ---- */
     this.armor = (M.gunmetal || new THREE.MeshStandardMaterial({ color: 0x2c3133 })).clone();
@@ -174,10 +176,11 @@ export class Soldier {
   }
 
   /** 网络同步目标位姿；插值在主循环 update 里完成。 */
-  setPose(x, z, yaw) {
+  setPose(x, z, yaw, crouch = 0) {
     if (!Number.isFinite(x) || !Number.isFinite(z)) return;
     this.target.set(x, 0, z);
     if (Number.isFinite(yaw)) this.targetYaw = yaw;
+    this.targetCrouch = Math.max(0, Math.min(1, Number(crouch) || 0));
   }
 
   snap(x, z, yaw = 0) {
@@ -185,6 +188,8 @@ export class Soldier {
     this.group.position.set(x, 0, z);
     this.group.rotation.y = yaw;
     this.targetYaw = yaw;
+    this.crouchVal = 0;
+    this.targetCrouch = 0;
   }
 
   /** 血量只接受服务端权威值。 */
@@ -235,14 +240,15 @@ export class Soldier {
     while (dy < -Math.PI) dy += Math.PI * 2;
     g.rotation.y += dy * Math.min(1, dt * 9);
 
-    // 步态 + 呼吸
+    // 步态 + 呼吸 + 下蹲掩体姿态
+    this.crouchVal += (this.targetCrouch - this.crouchVal) * Math.min(1, dt * 12);
     this.walkPhase += dt * Math.min(12, this.speed * 2.2);
     const swing = Math.min(.42, this.speed * .075) * Math.sin(this.walkPhase);
-    this.legL.rotation.x = swing;
-    this.legR.rotation.x = -swing;
+    this.legL.rotation.x = swing - this.crouchVal * .42;
+    this.legR.rotation.x = -swing - this.crouchVal * .42;
     this.armL.rotation.x = -1.05 - swing * .22;
     this.armR.rotation.x = -.75 + swing * .22;
-    g.position.y = Math.sin(t * 1.7 + this.walkPhase) * .012 + Math.abs(swing) * .035;
+    g.position.y = Math.sin(t * 1.7 + this.walkPhase) * .012 + Math.abs(swing) * .035 - this.crouchVal * .36;
 
     // 受击闪红 + 受击硬直 + 枪口焰
     if (this.flinchT > 0) {

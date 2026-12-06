@@ -19,12 +19,25 @@ export function renderBattleCard(b, profile, snap) {
   x.fillStyle = '#e0a458'; x.font = `600 20px ${FONT}`;
   x.fillText('枫击 MAPLESTRIKE  //  AI-NATIVE 战术竞技场', 60, 70);
   x.fillStyle = '#8b908c'; x.font = `18px ${FONT}`;
-  x.fillText(`${b.modeCn} · 对手：${b.opponent}`, 60, 104);
+  const metaParts = [b.modeCn, b.stageName, b.diffLabel ? `强度：${b.diffLabel}` : '', `对手：${b.opponent}`].filter(Boolean);
+  x.fillText(metaParts.join(' · '), 60, 104);
 
   x.fillStyle = accent; x.font = `200 120px ${FONT}`;
   x.fillText(b.win ? '胜利' : '战败', 52, 250);
   x.fillStyle = '#e8e9e6'; x.font = `22px ${FONT}`;
   x.fillText(b.title || '', 60, 296);
+
+  if (b.grade) {
+    const gc = b.gradeColor || '#e0a458';
+    x.fillStyle = 'rgba(255,255,255,.04)';
+    x.fillRect(1020, 44, 120, 86);
+    x.strokeStyle = gc; x.lineWidth = 2;
+    x.strokeRect(1020, 44, 120, 86);
+    x.fillStyle = '#8b908c'; x.font = `12px ${FONT}`;
+    x.fillText('战术评级', 1054, 66);
+    x.fillStyle = gc; x.font = `700 46px Consolas,monospace`;
+    x.fillText(String(b.grade), b.grade.length > 1 ? 1050 : 1066, 114);
+  }
 
   const stats = [
     ['击杀', b.kills], ['爆头', b.headshots], ['命中率', b.acc + '%'],
