@@ -6,7 +6,7 @@ import { Weapon } from './weapon.js';
 import { Effects } from './effects.js';
 import { AudioEngine } from './audio.js';
 import { EnemyManager } from './enemies.js';
-import { t as tr, qualityName, intentName } from './ui/zh.js';
+import { t as tr, qualityName, intentName, getLang, setLang, applyUiLang } from './ui/zh.js';
 import { AgentSession } from './net/agent-session.js';
 import { AgentDriver } from './drivers/agent-driver.js';
 import { createMatchState, MatchStatus, updateEntity } from './core/match-state.js';
@@ -428,6 +428,14 @@ function bindSettingsAndModals() {
 
   const openSet = () => { audio?.ui?.(); syncSettingsUI(); openModal(dom.settingsModal); };
   dom.openSettings.onclick = openSet;
+const toggleLangBtn = $('toggleLang');
+if (toggleLangBtn) {
+  applyUiLang();
+  toggleLangBtn.onclick = () => {
+    audio?.ui?.();
+    setLang(getLang() === 'en' ? 'zh' : 'en');
+  };
+}
   dom.pauseSettings.onclick = openSet;
 
   dom.setCallsign.onchange = () => { career.setCallsign(dom.setCallsign.value); updateLobbyProfile(); };

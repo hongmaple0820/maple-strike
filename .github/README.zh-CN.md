@@ -18,8 +18,9 @@
   - **1v1 联机与观战广场**：零依赖原生 30Hz WebSocket 同步（`server/ws.mjs`），支持 BO1 / BO3 / BO5 回合制、一键速配与公开观战大厅。
   - **2v2 人机协同小队**：可携友好 AI 僚机「猎隼」出战，战中通过 `Z / X / C / V` 实时下达战术指令。
 - **完整的成长与回放体系**：
-  - 生涯等级、6 枚成就勋章、AI 竞技场 Elo 天梯排行榜、战报海报导出（Battle Card）。
+  - 4 档 AI 战术强度、5 级战役关卡与无尽波次模式、连击积分与 S/A/B/C 评级、生涯等级、6 枚成就勋章、AI 竞技场 Elo 天梯排行榜、战报海报导出（Battle Card）。
   - 10Hz 轻量 3D 对局录像，支持自由机位切换与 `0.5x / 1x / 2x` 倍速回放。
+  - **在线官网**：[https://hongmaple0820.github.io/maple-strike/](https://hongmaple0820.github.io/maple-strike/) · **参与共建**：[CONTRIBUTING.zh-CN.md](../CONTRIBUTING.zh-CN.md)
 
 ---
 
@@ -178,7 +179,7 @@ npm run verify:mobile     # 移动端视口适配
 
 ```
 本项目基于 枫击 MapleStrike · 第七区 二次开发
-原作者：洪枫（huangmaple / hongmaple）
+原作者：鸿枫（hongmaple）
 上游仓库：https://github.com/hongmaple0820/maple-strike
 本项目遵循《枫击 MapleStrike 社区许可协议 v1.0》：见 LICENSE 文件
 ```
@@ -204,23 +205,27 @@ npm run verify:mobile     # 移动端视口适配
 
 ## 作者与打赏支持
 
-**作者：** 洪枫（huangmaple / hongmaple） · 官网：[https://scale-os.hongmaple.top/](https://scale-os.hongmaple.top/) · 邮箱：[2496155694@qq.com](mailto:2496155694@qq.com)
+**作者：** 鸿枫（hongmaple） · 官网：[https://scale-os.hongmaple.top/](https://scale-os.hongmaple.top/) · 邮箱：[2496155694@qq.com](mailto:2496155694@qq.com)
 
 枫击 MapleStrike 是一个**零外部素材、零第三方 npm 运行时依赖**的项目——三张战术地图、四把武器、六套 PBR 涂装、全部音效与粒子特效，都是由代码一行一行算出来的。如果它为你带来了乐趣，或节省了你的时间，欢迎赞赏支持。赞赏将用于持续维护、新地图/新武器迭代与社区支持。
 
 > 赞赏完全自愿，不影响你依许可证享有的任何非商业使用权。
 
 <p align="center">
-  <img src="../docs/assets/wxPay.jpg" alt="微信赞赏" width="220" />
+  <img src="../docs/assets/wxPay.jpg" alt="微信赞赏" width="200" />
   &nbsp;&nbsp;&nbsp;&nbsp;
-  <img src="../docs/assets/zfb.jpg" alt="支付宝赞赏" width="220" />
+  <img src="../docs/assets/zfb.jpg" alt="支付宝赞赏" width="200" />
+  &nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="../docs/assets/zsxq.jpg" alt="知识星球 · 枫琳agent社群" width="200" />
 </p>
 
 **交流反馈：**
 
 | 渠道 | 地址 |
 |------|------|
+| 项目官网 | https://hongmaple0820.github.io/maple-strike/ |
+| 知识星球 | 枫琳agent社群（扫描上方二维码加入） |
 | QQ 群 | 628043364（技术交流、问题反馈；**商业授权请走邮箱或官网**） |
 | 上游仓库 | https://github.com/hongmaple0820/maple-strike |
 | Gitee 镜像 | https://gitee.com/hongmaple/maple-strike |
-| 官网 | https://scale-os.hongmaple.top/ |
+| 作者官网 | https://scale-os.hongmaple.top/ |

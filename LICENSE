@@ -4,7 +4,7 @@
 **Project / 项目:** 枫击 MapleStrike · 第七区（Section 07）
 **Upstream / 上游仓库:** https://github.com/hongmaple0820/maple-strike
 **Mirror / 镜像仓库:** https://gitee.com/hongmaple/maple-strike
-**Author / 作者:** 洪枫 / huangmaple (hongmaple)
+**Author / 作者:** 鸿枫 / hongmaple
 **Website / 官网:** https://scale-os.hongmaple.top/
 **Email / 邮箱:** 2496155694@qq.com
 **Version / 版本:** 1.0
@@ -28,7 +28,7 @@ Where Part I and Part II conflict, Part II governs the conflicting matter. Matte
 
 ## Part I — PolyForm Noncommercial License 1.0.0
 
-Copyright (c) 2026 洪枫 (huangmaple / hongmaple)
+Copyright (c) 2026 鸿枫 (hongmaple)
 
 ### Noncommercial License
 
@@ -48,7 +48,7 @@ The licensor grants you an additional copyright license to distribute copies of 
 
 You must ensure that anyone who gets a copy of any part of the software from you also gets a copy of these terms or the URL for them above, as well as copies of any plain-text lines beginning with `Required Notice:` that the licensor provided with the software. For example:
 
-> Required Notice: Copyright 2026 洪枫 (huangmaple / hongmaple) — 枫击 MapleStrike · 第七区, https://github.com/hongmaple0820/maple-strike
+> Required Notice: Copyright 2026 鸿枫 (hongmaple) — 枫击 MapleStrike · 第七区, https://github.com/hongmaple0820/maple-strike
 
 #### Changes and New Works License
 
@@ -130,7 +130,7 @@ Anyone who copies, modifies, creates derivative works of, or distributes this pr
 
    ```
    This project is a derivative of 枫击 MapleStrike · 第七区
-   Original author: 洪枫 (huangmaple / hongmaple)
+   Original author: 鸿枫 (hongmaple)
    Upstream repository: https://github.com/hongmaple0820/maple-strike
    Licensed under the MapleStrike Community License v1.0 — see the LICENSE file
    ```
@@ -216,7 +216,7 @@ This license grants you no right to use "枫击", "MapleStrike", "第七区", "S
 
 ---
 
-*MapleStrike Community License v1.0 — Part I is the PolyForm Noncommercial License 1.0.0 © PolyForm Project. Part II © 2026 洪枫 (huangmaple / hongmaple).*
+*MapleStrike Community License v1.0 — Part I is the PolyForm Noncommercial License 1.0.0 © PolyForm Project. Part II © 2026 鸿枫 (hongmaple).*
 
 ---
 ---
@@ -247,7 +247,7 @@ This license grants you no right to use "枫击", "MapleStrike", "第七区", "S
    署名格式（必须包含作者名与完整上游仓库 URL）：
    ```
    本项目基于 枫击 MapleStrike · 第七区 二次开发
-   原作者：洪枫（huangmaple / hongmaple）
+   原作者：鸿枫（hongmaple）
    上游仓库：https://github.com/hongmaple0820/maple-strike
    本项目遵循《枫击 MapleStrike 社区许可协议 v1.0》：见 LICENSE 文件
    ```
@@ -333,4 +333,4 @@ This license grants you no right to use "枫击", "MapleStrike", "第七区", "S
 
 ---
 
-*MapleStrike Community License v1.0 — 第一部分 PolyForm Noncommercial License 1.0.0 © PolyForm Project, CC BY-ND 4.0 原文派生的许可文本；第二部分 © 2026 洪枫 (huangmaple / hongmaple)。*
+*MapleStrike Community License v1.0 — 第一部分 PolyForm Noncommercial License 1.0.0 © PolyForm Project, CC BY-ND 4.0 原文派生的许可文本；第二部分 © 2026 鸿枫 (hongmaple)。*

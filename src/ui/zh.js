@@ -237,9 +237,139 @@ export const ZH = Object.freeze({
   spectateFailedMsg: '无法读取对局数据（{reason}）。对局可能已结束或链接已过期。'
 });
 
-/** 中文取值，支持 {placeholder} 插值。缺省 key 直接回显，便于排查遗漏。 */
+export const EN = Object.freeze({
+  docTitle: 'MapleStrike · Section 07',
+  brandKicker: 'MAPLESTRIKE // AI-NATIVE TACTICAL ARENA',
+  brandTitle: 'MapleStrike',
+  objectiveLabel: 'MISSION // 01',
+  objectiveSub: 'Section 07 · Service Yard · 18:42',
+  objective: 'Eliminate hostile sentry drones — {k} / {total}',
+  objectiveWave: 'Wave {w}/{tw} · Hostiles left — {k} / {total}',
+  objectiveEndless: 'Endless Wave {w} · Eliminated {k}',
+  score: 'SCORE',
+  vitals: 'VITALS',
+  stable: 'STABLE',
+  wounded: 'WOUNDED',
+  critical: 'CRITICAL',
+  ammunition: 'AMMO',
+  fireMode: 'FULL-AUTO · 850 RPM',
+  fps: '{fps} FPS · {draws} draws · {quality}',
+  quality: 'Quality',
+  qLow: 'LOW', qHigh: 'HIGH', qUltra: 'ULTRA',
+  bootRenderer: 'Initializing WebGL renderer…',
+  bootAtlas: 'Generating procedural PBR atlas…',
+  bootWorld: 'Compiling HDR sky / building Section 07…',
+  bootPost: 'Initializing post-processing pipeline…',
+  bootReady: 'Arena online · Human × AI live combat · Pick an opponent and deploy',
+  bootFailed: 'Initialization failed',
+  bootLoading: 'Loading…',
+  deploy: 'DEPLOY',
+  pauseKicker: 'SIMULATION PAUSED',
+  pauseTitle: 'PAUSED',
+  pauseTagline: 'Pointer released. Everything is frozen until you resume.',
+  resume: 'RESUME', restart: 'RESTART', lobbyBack: 'BACK TO LOBBY',
+  pauseFoot: 'Press ESC to resume',
+  endWinKicker: 'MISSION COMPLETE',
+  endLoseKicker: 'MISSION FAILED',
+  endWinTitle: 'SECTOR CLEARED',
+  endLoseTitle: 'KIA',
+  endWinMsg: 'All hostile sentry units eliminated. Sector is under your control.',
+  endLoseMsg: 'Vitals flatlined. Section 07 remains under hostile control.',
+  endKills: 'Hostiles Eliminated', endScore: 'Final Score', endAccuracy: 'Accuracy',
+  redeploy: 'REDEPLOY',
+  hostileDown: 'HOSTILE DOWN',
+  headshot: 'HEADSHOT',
+  reloading: 'RELOADING',
+  pressReload: 'PRESS R TO RELOAD',
+  feedHostile: '<b>HOSTILE DOWN</b> · {k}/{total}',
+  feedHeadshot: '<b>HEADSHOT</b> · CRITICAL HIT',
+  feedIntent: '<b>OPPONENT INTENT</b> · {op}',
+  opponentEngine: 'Built-in AI',
+  opponentEngineDesc: 'Local behavior tree, instant response, 4 difficulty tiers',
+  opponentEngineTag: 'Built-in AI · Offline',
+  opponentAgent: 'Invite AI Agent',
+  opponentAgentDesc: 'Generate private entry link & prompt for external LLM Agent',
+  opponentAgentTag: 'External Agent · Invite',
+  opponentKick: 'AI vs Engine',
+  opponentKickDesc: 'Let an external Agent duel the built-in AI while you spectate',
+  opponentKickTag: 'Agent vs Engine',
+  opponentSpectate: 'Spectate AI',
+  opponentSpectateDesc: 'Two Agents duel live with free-camera spectating',
+  opponentSpectateTag: 'Agent vs Agent',
+  duelHuman: '1v1 PvP',
+  duelHumanDesc: 'Generate guest invite link and duel a friend over WebSocket',
+  duelHumanTag: 'Human vs Human · Online',
+  duelAI: '1v1 AI Duel',
+  duelAIDesc: 'Equal-footing 1v1 duel against an external Agent or built-in AI',
+  duelAITag: '1v1 · Authoritative HP',
+  duelObjective: '1v1 DUEL · ELIMINATE OPPONENT',
+  duelOpponent: 'OPPONENT',
+  duelSelf: 'YOU',
+  duelHp: 'OPPONENT HP',
+  duelStatusWaiting: 'Waiting for opponent',
+  duelStatusLive: 'LIVE',
+  duelStatusResolved: 'RESOLVED',
+  duelWinKicker: 'DUEL VICTORY',
+  duelWinTitle: 'OPPONENT ELIMINATED',
+  duelLoseKicker: 'DUEL DEFEAT',
+  duelLoseTitle: 'ELIMINATED',
+  setCallsign: 'Callsign',
+  setSens: 'Mouse Sensitivity', setAds: 'ADS Sensitivity', setFov: 'FOV',
+  setVolume: 'Master Volume', setMuted: 'Muted', setInvert: 'Invert Y',
+  setDmgNum: 'Damage Numbers', setFps: 'Performance HUD',
+  on: 'ON', off: 'OFF',
+  careerTitle: 'Career Profile',
+  boardTitle: 'AI Arena Elo Leaderboard',
+  copied: 'Copied'
+});
+
+let curLang = 'zh';
+try {
+  const saved = typeof localStorage !== 'undefined' && localStorage.getItem('maplestrike.lang');
+  if (saved === 'en' || saved === 'zh') curLang = saved;
+} catch (_) {}
+
+export function getLang() { return curLang; }
+
+export function setLang(next) {
+  curLang = next === 'en' ? 'en' : 'zh';
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.setItem('maplestrike.lang', curLang);
+  } catch (_) {}
+  applyUiLang();
+  return curLang;
+}
+
+const STATIC_I18N = [
+  ['#openArmory', '涂装勋章', 'Skins & Medals'],
+  ['#openPlaza', '观战与快排', 'Plaza & QuickMatch'],
+  ['#openLLM', '托管大模型', 'Hosted LLM'],
+  ['#openCareer', '生涯档案', 'Career'],
+  ['#openBoard', 'AI 天梯榜', 'Leaderboard'],
+  ['#openSettings', '战术设置', 'Settings'],
+  ['#bootscreen .kicker', '枫击 MAPLESTRIKE // AI-NATIVE 战术竞技场', 'MAPLESTRIKE // AI-NATIVE TACTICAL ARENA'],
+  ['#toggleLang', 'EN / 中文', '中文 / EN'],
+  ['#resumeBtn', '继续', 'RESUME'],
+  ['#restartBtn', '重开任务', 'RESTART'],
+  ['#lobbyBtn', '返回大厅', 'LOBBY'],
+  ['#redeployBtn', '重新部署', 'REDEPLOY'],
+  ['#watchReplayBtn', '回放本局', 'WATCH REPLAY']
+];
+
+export function applyUiLang() {
+  if (typeof document === 'undefined') return;
+  const en = curLang === 'en';
+  document.documentElement.lang = en ? 'en' : 'zh-CN';
+  document.title = t('docTitle');
+  for (const [sel, zhTxt, enTxt] of STATIC_I18N) {
+    const el = document.querySelector(sel);
+    if (el) el.textContent = en ? enTxt : zhTxt;
+  }
+}
+
+/** 双语取值，支持 {placeholder} 插值。缺省 key 回退中文或直接回显。 */
 export function t(key, vars) {
-  let s = ZH[key];
+  let s = (curLang === 'en' && EN[key] !== undefined) ? EN[key] : ZH[key];
   if (s === undefined) return key;
   if (vars) for (const k of Object.keys(vars)) s = s.replaceAll('{' + k + '}', String(vars[k]));
   return s;
@@ -250,10 +380,13 @@ export function qualityName(q) {
   return t(q === 'low' ? 'qLow' : q === 'ultra' ? 'qUltra' : 'qHigh');
 }
 
-/** 协议动作名 → HUD 中文。协议层的 op 是机器标识，不出现在玩家界面。 */
+/** 协议动作名 → HUD 显示名。协议层的 op 是机器标识，不出现在玩家界面。 */
 const INTENT_CN = Object.freeze({
   move_to: '转移', hold: '固守', engage: '交火', reposition: '机动'
 });
+const INTENT_EN = Object.freeze({
+  move_to: 'Move', hold: 'Hold', engage: 'Engage', reposition: 'Reposition'
+});
 export function intentName(op) {
-  return INTENT_CN[op] || '未知动作';
+  return curLang === 'en' ? (INTENT_EN[op] || 'Unknown') : (INTENT_CN[op] || '未知动作');
 }

@@ -18,8 +18,9 @@
   - **1v1 Netcode & Spectator Plaza**: Zero-dependency native 30Hz WebSocket synchronization (`server/ws.mjs`), supporting BO1 / BO3 / BO5 rounds, Quick Match, and public spectating rooms.
   - **2v2 AI Wingman Co-op**: Deploy alongside the friendly AI wingman **Falcon (`猎隼`)** and issue real-time tactical orders via `Z / X / C / V`.
 - **Complete Progression & Replay Loop**:
-  - Career leveling, 6 achievement medals, AI Arena Elo leaderboard, and downloadable Battle Card posters.
+  - 4 AI difficulty tiers, 5-stage Campaign + Endless wave mode, combo score & S/A/B/C rating system, career leveling, 6 achievement medals, AI Arena Elo leaderboard, and downloadable Battle Card posters.
   - Lightweight 10Hz 3D match recorder with multi-camera spectating and `0.5x / 1x / 2x` playback speed.
+  - **Live Website**: [https://hongmaple0820.github.io/maple-strike/](https://hongmaple0820.github.io/maple-strike/) · **Contributing**: [CONTRIBUTING.md](../CONTRIBUTING.md)
 
 ---
 
@@ -178,7 +179,7 @@ Every redistributed copy and derivative must display the following notice both a
 
 ```
 This project is a derivative of 枫击 MapleStrike · 第七区
-Original author: 洪枫 (huangmaple / hongmaple)
+Original author: 鸿枫 (hongmaple)
 Upstream repository: https://github.com/hongmaple0820/maple-strike
 Licensed under the MapleStrike Community License v1.0 — see the LICENSE file
 ```
@@ -204,23 +205,27 @@ Bundled third-party components (Three.js r160, MIT) remain under their own licen
 
 ## Author & Sponsorship
 
-**Author:** 洪枫 (huangmaple / hongmaple) · Website: [https://scale-os.hongmaple.top/](https://scale-os.hongmaple.top/) · Email: [2496155694@qq.com](mailto:2496155694@qq.com)
+**Author:** 鸿枫 (hongmaple) · Website: [https://scale-os.hongmaple.top/](https://scale-os.hongmaple.top/) · Email: [2496155694@qq.com](mailto:2496155694@qq.com)
 
 MapleStrike ships with **zero external art assets and zero third-party npm runtime dependencies** — three tactical maps, four weapons, six PBR skins, every sound and particle effect is computed from code. If it brought you fun or saved you time, a voluntary sponsorship is welcome. Sponsorship funds ongoing maintenance, new maps and weapons, and community support.
 
 > Sponsorship is entirely voluntary and does not affect any noncommercial rights granted by the license.
 
 <p align="center">
-  <img src="../docs/assets/wxPay.jpg" alt="Sponsor via WeChat Pay" width="220" />
+  <img src="../docs/assets/wxPay.jpg" alt="Sponsor via WeChat Pay" width="200" />
   &nbsp;&nbsp;&nbsp;&nbsp;
-  <img src="../docs/assets/zfb.jpg" alt="Sponsor via Alipay" width="220" />
+  <img src="../docs/assets/zfb.jpg" alt="Sponsor via Alipay" width="200" />
+  &nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="../docs/assets/zsxq.jpg" alt="Join Knowledge Planet (枫琳agent社群)" width="200" />
 </p>
 
 **Community:**
 
 | Channel | Link |
 |------|------|
+| Project Website | https://hongmaple0820.github.io/maple-strike/ |
+| Knowledge Planet | 枫琳agent社群（scan QR above） |
 | QQ Group | 628043364 (technical discussion; **for commercial licensing use email or the website**) |
 | Upstream repo | https://github.com/hongmaple0820/maple-strike |
 | Gitee mirror | https://gitee.com/hongmaple/maple-strike |
-| Website | https://scale-os.hongmaple.top/ |
+| Author Website | https://scale-os.hongmaple.top/ |

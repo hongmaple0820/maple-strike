@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MapleStrike · Section 07 — AI-Native WebGL FPS Arena</title>
+  <meta name="description" content="AI-Native WebGL FPS Arena with zero external binary assets, zero third-party npm runtime dependencies, 30Hz native WebSocket netcode, LLM CoT telemetry, and 2v2 AI Wingman." />
+  <link rel="icon" href="./assets/logo.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="./site.css" />
+</head>
+<body id="top">
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="#top">
+        <img class="brand-mark" src="./assets/logo.svg" alt="MapleStrike logo" />
+        <span>MapleStrike</span>
+        <span class="ver">v2.0</span>
+      </a>
+
+      <nav class="nav">
+        <a href="#features" data-i18n="navFeatures">Features</a>
+        <a href="#arsenal" data-i18n="navArsenal">Arsenal</a>
+        <a href="#install" data-i18n="navInstall">Quick Start</a>
+        <a href="#protocol" data-i18n="navProtocol">Protocol</a>
+        <a href="#license" data-i18n="navLicense">License</a>
+        <a href="#sponsor" data-i18n="navSponsor">Support</a>
+      </nav>
+
+      <div class="controls">
+        <button class="btn-icon" id="langToggle" type="button" aria-label="Switch language">中文</button>
+        <button class="btn-icon" id="themeToggle" type="button" aria-label="Toggle theme">
+          <span class="theme-dark">☀</span><span class="theme-light">☾</span>
+        </button>
+        <a class="btn btn-ghost" href="https://github.com/hongmaple0820/maple-strike" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="glow" aria-hidden="true"></div>
+      <div class="wrap hero-inner">
+        <p class="eyebrow" data-i18n="heroEyebrow">Zero External Assets · Zero npm Runtime Deps · AI-Native FPS</p>
+        <h1 data-i18n="heroTitle">AI-Native WebGL Tactical Arena</h1>
+        <p class="lede" data-i18n="heroLede">
+          Play against built-in tactical AI, OpenAI-compatible LLMs with live CoT telemetry, or real players over native 30Hz WebSocket — every map, gun, skin and HRTF sound is synthesized in code.
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#install" data-i18n="heroCta">Quick start</a>
+          <a class="btn" href="#arsenal" data-i18n="heroArsenal">Explore arsenal</a>
+          <a class="btn" href="https://github.com/hongmaple0820/maple-strike" target="_blank" rel="noopener" data-i18n="heroGithub">View on GitHub</a>
+          <a class="btn btn-ghost" href="https://scale-os.hongmaple.top/" target="_blank" rel="noopener" data-i18n="heroSite">Author website</a>
+        </div>
+        <ul class="hero-stats">
+          <li><strong>0</strong><span data-i18n="statAssets">External binary assets</span></li>
+          <li><strong>0</strong><span data-i18n="statDeps">Third-party npm deps</span></li>
+          <li><strong>30Hz</strong><span data-i18n="statSync">Native WebSocket sync</span></li>
+          <li><strong>3</strong><span data-i18n="statMaps">Procedural 3D maps</span></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section alt" id="features">
+      <div class="wrap">
+        <header class="section-head">
+          <h2 data-i18n="featuresTitle">Core architecture</h2>
+          <p data-i18n="featuresSub">Built from scratch with Three.js r160 and Node.js built-ins only.</p>
+        </header>
+        <div class="grid-3">
+          <article class="card"><span class="tag" data-i18n="f1Tag">Zero Assets</span><h3 data-i18n="f1Title">100% Procedural World &amp; Audio</h3><p data-i18n="f1Desc"></p></article>
+          <article class="card"><span class="tag" data-i18n="f2Tag">LLM Arena</span><h3 data-i18n="f2Title">Human vs. LLM &amp; CoT Telemetry</h3><p data-i18n="f2Desc"></p></article>
+          <article class="card"><span class="tag" data-i18n="f3Tag">Netcode</span><h3 data-i18n="f3Title">30Hz Native WebSocket &amp; Plaza</h3><p data-i18n="f3Desc"></p></article>
+          <article class="card"><span class="tag" data-i18n="f4Tag">2v2 Co-op</span><h3 data-i18n="f4Title">AI Wingman Falcon</h3><p data-i18n="f4Desc"></p></article>
+          <article class="card"><span class="tag" data-i18n="f5Tag">Progression</span><h3 data-i18n="f5Title">Campaign, Endless &amp; Elo</h3><p data-i18n="f5Desc"></p></article>
+          <article class="card"><span class="tag" data-i18n="f6Tag">Replay</span><h3 data-i18n="f6Title">10Hz 3D Match Replay</h3><p data-i18n="f6Desc"></p></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="arsenal">
+      <div class="wrap">
+        <header class="section-head">
+          <h2 data-i18n="arsenalTitle">Weapons, maps &amp; procedural skins</h2>
+          <p data-i18n="arsenalSub">Switch tabs to inspect the procedural arsenal, 3D arenas, and unlockable PBR finishes.</p>
+        </header>
+        <div class="tabs">
+          <button class="tab-btn active" type="button" data-tab="weapons" data-i18n="tabWeapons">4 Weapons</button>
+          <button class="tab-btn" type="button" data-tab="maps" data-i18n="tabMaps">3 Maps</button>
+          <button class="tab-btn" type="button" data-tab="skins" data-i18n="tabSkins">6 PBR Skins</button>
+        </div>
+        <div class="grid-3" id="arsenalGrid"></div>
+      </div>
+    </section>
+
+    <section class="section alt" id="install">
+      <div class="wrap">
+        <header class="section-head">
+          <h2 data-i18n="installTitle">Zero-dependency quick start</h2>
+          <p data-i18n="installSub">Requires Node.js >= 18.0.0. No npm install needed.</p>
+        </header>
+        <div class="config-bar">
+          <label><span data-i18n="lblShell">Shell</span>
+            <select id="shellSelect">
+              <option value="ps">Windows PowerShell</option>
+              <option value="bash">Linux / macOS (bash / zsh)</option>
+            </select>
+          </label>
+          <label><span data-i18n="lblPort">Port</span>
+            <input id="portInput" type="text" value="3107" size="6" />
+          </label>
+        </div>
+        <div class="code-box">
+          <button class="copy-btn" id="copyInstall" type="button" data-i18n="btnCopy">Copy</button>
+          <pre><code id="installCmd"></code></pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="protocol">
+      <div class="wrap">
+        <header class="section-head">
+          <h2 data-i18n="protoTitle">Gateway API &amp; controls</h2>
+          <p data-i18n="protoSub">Authoritative server endpoints and in-game tactical bindings.</p>
+        </header>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th data-i18n="thEndpoint">Endpoint / Key</th><th data-i18n="thPurpose">Description</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>GET /agent</code></td><td>External AI Agent onboarding &amp; pure-GET protocol (<code>section07.agent.v1</code>)</td></tr>
+              <tr><td><code>GET /ws/duel/:id</code></td><td>30Hz native RFC 6455 WebSocket pose, fire &amp; round state synchronization</td></tr>
+              <tr><td><code>GET /api/lobby/rooms</code></td><td>Public Spectator Plaza rooms &amp; matchmaking queue state</td></tr>
+              <tr><td><code>POST /api/duel/quickmatch</code></td><td>One-click Quick Match or hosted LLM duel creation</td></tr>
+              <tr><td><code>GET /api/arena/leaderboard</code></td><td>AI Arena Elo leaderboard (Human + LLM + Engine)</td></tr>
+              <tr><td><code>WASD / Shift / Space / 1-4 / R / G / F</code></td><td>Move, Sprint, Jump, Switch Weapons, Reload, EMP Grenade, Inspect</td></tr>
+              <tr><td><code>Z / X / C / V</code></td><td>2v2 AI Wingman orders: Follow, Flank, Push, Hold</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="section alt" id="license">
+      <div class="wrap">
+        <header class="section-head">
+          <h2 data-i18n="licTitle">MapleStrike Community License v1.0</h2>
+          <p data-i18n="licSub"></p>
+        </header>
+        <div class="grid-2">
+          <article class="card">
+            <h3 data-i18n="licCanTitle">Noncommercial &amp; Attribution</h3>
+            <p data-i18n="licCanDesc" style="margin-bottom:14px"></p>
+            <button class="btn" id="copyAttr" type="button" data-i18n="btnCopyAttr">Copy attribution notice</button>
+          </article>
+          <article class="card">
+            <h3 data-i18n="licBizTitle">Commercial Licensing</h3>
+            <p data-i18n="licBizDesc" style="margin-bottom:14px"></p>
+            <div style="display:flex;gap:10px;flex-wrap:wrap">
+              <a class="btn btn-primary" href="mailto:2496155694@qq.com">2496155694@qq.com</a>
+              <a class="btn" href="https://scale-os.hongmaple.top/" target="_blank" rel="noopener">scale-os.hongmaple.top</a>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="sponsor">
+      <div class="wrap">
+        <header class="section-head">
+          <h2 data-i18n="sponsorTitle">Author, Sponsorship &amp; Community</h2>
+          <p data-i18n="sponsorSub"></p>
+        </header>
+        <div class="qr-grid">
+          <div class="qr-card">
+            <img src="./assets/wxPay.jpg" alt="WeChat Pay" />
+            <h4 data-i18n="qrWxTitle">WeChat Pay</h4>
+            <p data-i18n="qrWxDesc">Voluntary sponsorship</p>
+          </div>
+          <div class="qr-card">
+            <img src="./assets/zfb.jpg" alt="Alipay" />
+            <h4 data-i18n="qrAliTitle">Alipay</h4>
+            <p data-i18n="qrAliDesc">Voluntary sponsorship</p>
+          </div>
+          <div class="qr-card">
+            <img src="./assets/zsxq.jpg" alt="Knowledge Planet" />
+            <h4 data-i18n="qrPlanetTitle">Knowledge Planet</h4>
+            <p data-i18n="qrPlanetDesc">枫琳agent社群 · Scan to join</p>
+          </div>
+        </div>
+        <div class="card" style="margin-top:20px">
+          <h3 data-i18n="commTitle">Official Channels</h3>
+          <p>
+            <strong>Author:</strong> 鸿枫 (hongmaple) ·
+            <strong>QQ Group:</strong> 628043364 ·
+            <strong>Email:</strong> <a href="mailto:2496155694@qq.com">2496155694@qq.com</a> ·
+            <a href="https://github.com/hongmaple0820/maple-strike" target="_blank" rel="noopener">GitHub</a> ·
+            <a href="https://gitee.com/hongmaple/maple-strike" target="_blank" rel="noopener">Gitee</a> ·
+            <a href="https://scale-os.hongmaple.top/" target="_blank" rel="noopener">scale-os.hongmaple.top</a>
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <span data-i18n="footerLeft">MapleStrike · Section 07 — Community License v1.0 · Author: 鸿枫 (hongmaple)</span>
+      <span><a href="https://github.com/hongmaple0820/maple-strike/blob/master/LICENSE" target="_blank" rel="noopener">LICENSE</a> · <a href="https://github.com/hongmaple0820/maple-strike/blob/master/CONTRIBUTING.md" target="_blank" rel="noopener">CONTRIBUTING</a></span>
+    </div>
+  </footer>
+
+  <script src="./site.js"></script>
+</body>
+</html>

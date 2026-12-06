@@ -1,8 +1,8 @@
 # Third-Party Notices
 # 第三方组件与许可声明
 
-**枫击 MapleStrike · 第七区** — apart from the components listed below, all source code is original work by the author, 洪枫 (huangmaple / hongmaple).
-本项目除下列组件外，全部源码由作者 洪枫（huangmaple / hongmaple）原创。
+**枫击 MapleStrike · 第七区** — apart from the components listed below, all source code is original work by the author, 鸿枫 (hongmaple).
+本项目除下列组件外，全部源码由作者 鸿枫（hongmaple）原创。
 
 This project is licensed under the **[MapleStrike Community License v1.0](LICENSE)** (free for noncommercial use; commercial use requires a paid license).
 The third-party components below remain under their own licenses and are **not subject to the commercial-use restrictions** of the MapleStrike Community License.
