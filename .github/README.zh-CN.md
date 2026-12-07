@@ -191,6 +191,8 @@ npm run verify:mobile     # 移动端视口适配
 授权申请请说明：使用主体 / 使用场景 / 部署形态 / 预期营收规模 / 授权期限。
 
 - 邮箱：**[2496155694@qq.com](mailto:2496155694@qq.com)**（主题请注明「MapleStrike 商业授权」）
+- 微信：**mapleCx330**
+- QQ：**2496155694**
 - 官网：**[https://scale-os.hongmaple.top/](https://scale-os.hongmaple.top/)**
 - 上游仓库 Issues：**[https://github.com/hongmaple0820/maple-strike/issues](https://github.com/hongmaple0820/maple-strike/issues)**
 - Gitee 镜像：**[https://gitee.com/hongmaple/maple-strike](https://gitee.com/hongmaple/maple-strike)**
@@ -205,7 +207,7 @@ npm run verify:mobile     # 移动端视口适配
 
 ## 作者与打赏支持
 
-**作者：** 鸿枫（hongmaple） · 官网：[https://scale-os.hongmaple.top/](https://scale-os.hongmaple.top/) · 邮箱：[2496155694@qq.com](mailto:2496155694@qq.com)
+**作者：** 鸿枫（hongmaple） · 官网：[https://scale-os.hongmaple.top/](https://scale-os.hongmaple.top/) · 邮箱：[2496155694@qq.com](mailto:2496155694@qq.com) · 微信：`mapleCx330` · QQ：`2496155694`
 
 枫击 MapleStrike 是一个**零外部素材、零第三方 npm 运行时依赖**的项目——三张战术地图、四把武器、六套 PBR 涂装、全部音效与粒子特效，都是由代码一行一行算出来的。如果它为你带来了乐趣，或节省了你的时间，欢迎赞赏支持。赞赏将用于持续维护、新地图/新武器迭代与社区支持。
 
@@ -225,6 +227,8 @@ npm run verify:mobile     # 移动端视口适配
 |------|------|
 | 项目官网 | https://hongmaple0820.github.io/maple-strike/ |
 | 知识星球 | 枫琳agent社群（扫描上方二维码加入） |
+| 作者微信 | mapleCx330 |
+| 作者 QQ | 2496155694 |
 | QQ 群 | 628043364（技术交流、问题反馈；**商业授权请走邮箱或官网**） |
 | 上游仓库 | https://github.com/hongmaple0820/maple-strike |
 | Gitee 镜像 | https://gitee.com/hongmaple/maple-strike |

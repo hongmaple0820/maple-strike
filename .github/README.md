@@ -191,6 +191,8 @@ Licensed under the MapleStrike Community License v1.0 — see the LICENSE file
 License applications should state: the using entity, intended use case, deployment model, expected revenue scale, and license term.
 
 - Email: **[2496155694@qq.com](mailto:2496155694@qq.com)** (subject line: "MapleStrike Commercial License")
+- WeChat: **mapleCx330**
+- QQ: **2496155694**
 - Website: **[https://scale-os.hongmaple.top/](https://scale-os.hongmaple.top/)**
 - Upstream issues: **[https://github.com/hongmaple0820/maple-strike/issues](https://github.com/hongmaple0820/maple-strike/issues)**
 - Gitee mirror: **[https://gitee.com/hongmaple/maple-strike](https://gitee.com/hongmaple/maple-strike)**
@@ -205,7 +207,7 @@ Bundled third-party components (Three.js r160, MIT) remain under their own licen
 
 ## Author & Sponsorship
 
-**Author:** 鸿枫 (hongmaple) · Website: [https://scale-os.hongmaple.top/](https://scale-os.hongmaple.top/) · Email: [2496155694@qq.com](mailto:2496155694@qq.com)
+**Author:** 鸿枫 (hongmaple) · Website: [https://scale-os.hongmaple.top/](https://scale-os.hongmaple.top/) · Email: [2496155694@qq.com](mailto:2496155694@qq.com) · WeChat: `mapleCx330` · QQ: `2496155694`
 
 MapleStrike ships with **zero external art assets and zero third-party npm runtime dependencies** — three tactical maps, four weapons, six PBR skins, every sound and particle effect is computed from code. If it brought you fun or saved you time, a voluntary sponsorship is welcome. Sponsorship funds ongoing maintenance, new maps and weapons, and community support.
 
@@ -225,6 +227,8 @@ MapleStrike ships with **zero external art assets and zero third-party npm runti
 |------|------|
 | Project Website | https://hongmaple0820.github.io/maple-strike/ |
 | Knowledge Planet | 枫琳agent社群（scan QR above） |
+| Author WeChat | mapleCx330 |
+| Author QQ | 2496155694 |
 | QQ Group | 628043364 (technical discussion; **for commercial licensing use email or the website**) |
 | Upstream repo | https://github.com/hongmaple0820/maple-strike |
 | Gitee mirror | https://gitee.com/hongmaple/maple-strike |
