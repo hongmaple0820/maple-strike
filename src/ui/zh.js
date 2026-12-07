@@ -347,6 +347,8 @@ const STATIC_I18N = [
   ['#openCareer', '生涯档案', 'Career'],
   ['#openBoard', 'AI 天梯榜', 'Leaderboard'],
   ['#openSettings', '战术设置', 'Settings'],
+  ['#openAbout', '关于', 'About'],
+  ['#aboutTitle', '关于 枫击 MapleStrike · 第七区', 'About MapleStrike · Section 07'],
   ['#bootscreen .kicker', '枫击 MAPLESTRIKE // AI-NATIVE 战术竞技场', 'MAPLESTRIKE // AI-NATIVE TACTICAL ARENA'],
   ['#toggleLang', 'EN / 中文', '中文 / EN'],
   ['#resumeBtn', '继续', 'RESUME'],

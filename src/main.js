@@ -428,6 +428,9 @@ function bindSettingsAndModals() {
 
   const openSet = () => { audio?.ui?.(); syncSettingsUI(); openModal(dom.settingsModal); };
   dom.openSettings.onclick = openSet;
+  const openAboutBtn = $('openAbout');
+  const aboutModal = $('aboutModal');
+  if (openAboutBtn && aboutModal) openAboutBtn.onclick = () => { audio?.ui?.(); openModal(aboutModal); };
 const toggleLangBtn = $('toggleLang');
 if (toggleLangBtn) {
   applyUiLang();

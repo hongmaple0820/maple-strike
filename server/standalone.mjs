@@ -99,9 +99,9 @@ function serveStatic(req, res, pathname) {
   rel = rel.replace(/\\/g, '/').replace(/^\/+/, '');
   if (pathname === '/' || rel === '') rel = 'index.html';
 
-  // 仅 index.html / src/** / vendor/** 可被读取
+  // 仅 index.html / src/** / vendor/** / docs/assets/** 可被读取
   const allowed = rel === 'index.html' ||
-    rel.startsWith('src/') || rel.startsWith('vendor/');
+    rel.startsWith('src/') || rel.startsWith('vendor/') || rel.startsWith('docs/assets/');
   const clean = path.posix.normalize(rel);
   if (!allowed || clean.startsWith('..') || clean.includes('\0')) return notFound(res);
 
