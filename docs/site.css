@@ -212,7 +212,7 @@ th { font-size: 12.5px; text-transform: uppercase; letter-spacing: .04em; color:
 tr:last-child td { border-bottom: 0; }
 
 /* Sponsorship QR Cards */
-.qr-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: 22px; }
+.qr-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-top: 22px; }
 .qr-card {
   background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
   padding: 18px; text-align: center;
@@ -231,8 +231,12 @@ tr:last-child td { border-bottom: 0; }
 .footer-inner { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: center; }
 
 @media (max-width: 900px) {
-  .grid-3, .qr-grid { grid-template-columns: 1fr; }
+  .grid-3 { grid-template-columns: 1fr; }
+  .qr-grid { grid-template-columns: repeat(2, 1fr); }
   .grid-2 { grid-template-columns: 1fr; }
   .hero-stats { grid-template-columns: repeat(2, 1fr); }
   .nav { display: none; }
+}
+@media (max-width: 560px) {
+  .qr-grid { grid-template-columns: 1fr; }
 }

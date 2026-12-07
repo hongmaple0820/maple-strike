@@ -214,11 +214,13 @@ MapleStrike ships with **zero external art assets and zero third-party npm runti
 > Sponsorship is entirely voluntary and does not affect any noncommercial rights granted by the license.
 
 <p align="center">
-  <img src="../docs/assets/wxPay.jpg" alt="Sponsor via WeChat Pay" width="200" />
-  &nbsp;&nbsp;&nbsp;&nbsp;
-  <img src="../docs/assets/zfb.jpg" alt="Sponsor via Alipay" width="200" />
-  &nbsp;&nbsp;&nbsp;&nbsp;
-  <img src="../docs/assets/zsxq.jpg" alt="Join Knowledge Planet (枫琳agent社群)" width="200" />
+  <img src="../docs/assets/wxPay.jpg" alt="Sponsor via WeChat Pay" width="180" />
+  &nbsp;&nbsp;&nbsp;
+  <img src="../docs/assets/zfb.jpg" alt="Sponsor via Alipay" width="180" />
+  &nbsp;&nbsp;&nbsp;
+  <img src="../docs/assets/zsxq.jpg" alt="Join Knowledge Planet (枫琳agent社群)" width="180" />
+  &nbsp;&nbsp;&nbsp;
+  <img src="../docs/assets/wxMp.png" alt="WeChat Official Account (鸿枫技术栈)" width="180" />
 </p>
 
 **Community:**
@@ -226,7 +228,10 @@ MapleStrike ships with **zero external art assets and zero third-party npm runti
 | Channel | Link |
 |------|------|
 | Project Website | https://hongmaple0820.github.io/maple-strike/ |
-| Knowledge Planet | 枫琳agent社群（scan QR above） |
+| WeChat Official Account | 鸿枫技术栈 (scan QR above) |
+| Knowledge Planet | 枫琳agent社群 (scan QR above) |
+| Bilibili | https://space.bilibili.com/435181713 |
+| X (Twitter) | https://x.com/hongmaple0820 |
 | Author WeChat | mapleCx330 |
 | Author QQ | 2496155694 |
 | QQ Group | 628043364 (technical discussion; **for commercial licensing use email or the website**) |

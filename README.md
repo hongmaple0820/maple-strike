@@ -212,11 +212,13 @@ npm run verify:mobile     # 移动端视口适配
 > 赞赏完全自愿，不影响你依许可证享有的任何非商业使用权。
 
 <p align="center">
-  <img src="docs/assets/wxPay.jpg" alt="微信赞赏" width="200" />
-  &nbsp;&nbsp;&nbsp;&nbsp;
-  <img src="docs/assets/zfb.jpg" alt="支付宝赞赏" width="200" />
-  &nbsp;&nbsp;&nbsp;&nbsp;
-  <img src="docs/assets/zsxq.jpg" alt="知识星球 · 枫琳agent社群" width="200" />
+  <img src="docs/assets/wxPay.jpg" alt="微信赞赏" width="180" />
+  &nbsp;&nbsp;&nbsp;
+  <img src="docs/assets/zfb.jpg" alt="支付宝赞赏" width="180" />
+  &nbsp;&nbsp;&nbsp;
+  <img src="docs/assets/zsxq.jpg" alt="知识星球 · 枫琳agent社群" width="180" />
+  &nbsp;&nbsp;&nbsp;
+  <img src="docs/assets/wxMp.png" alt="微信公众号 · 鸿枫技术栈" width="180" />
 </p>
 
 **交流反馈：**
@@ -224,7 +226,10 @@ npm run verify:mobile     # 移动端视口适配
 | 渠道 | 地址 |
 |---|---|
 | 项目官网 | https://hongmaple0820.github.io/maple-strike/ |
+| 微信公众号 | 鸿枫技术栈（扫描上方二维码关注） |
 | 知识星球 | 枫琳agent社群（扫描上方二维码加入） |
+| Bilibili (B站) | https://space.bilibili.com/435181713 |
+| X (Twitter) | https://x.com/hongmaple0820 |
 | 作者微信 | mapleCx330 |
 | 作者 QQ | 2496155694 |
 | QQ 群 | 628043364（技术交流、问题反馈；**商业授权请走邮箱或官网**） |

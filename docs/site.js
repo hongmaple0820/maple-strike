@@ -65,6 +65,7 @@
       qrWxTitle: "WeChat Pay", qrWxDesc: "Voluntary sponsorship",
       qrAliTitle: "Alipay", qrAliDesc: "Voluntary sponsorship",
       qrPlanetTitle: "Knowledge Planet", qrPlanetDesc: "枫琳agent社群 · Scan to join",
+      qrMpTitle: "WeChat Official Account", qrMpDesc: "鸿枫技术栈 · Scan to follow",
       commTitle: "Official Channels",
       footerLeft: "MapleStrike · Section 07 — Community License v1.0 · Author: 鸿枫 (hongmaple)"
     },
@@ -105,6 +106,7 @@
       qrWxTitle: "微信赞赏", qrWxDesc: "自愿赞赏支持",
       qrAliTitle: "支付宝赞赏", qrAliDesc: "自愿赞赏支持",
       qrPlanetTitle: "知识星球 · 枫琳agent社群", qrPlanetDesc: "扫码加入社群交流",
+      qrMpTitle: "微信公众号 · 鸿枫技术栈", qrMpDesc: "扫码关注最新技术分享",
       commTitle: "官方交流与仓库渠道",
       footerLeft: "枫击 MapleStrike · 第七区 — Community License v1.0 · 作者：鸿枫 (hongmaple)"
     }
