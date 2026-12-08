@@ -248,6 +248,10 @@
     color:var(--accent);font-weight:600}
   .rankmeta{color:var(--dim)}
   .navbtns{display:flex;gap:8px;flex-wrap:wrap}
+  /* 更新按钮的红点独立成伪元素，避免语言切换覆盖按钮文字时丢失 */
+  #openUpdates{position:relative}
+  #openUpdates.new::after{content:"";position:absolute;top:3px;right:3px;width:6px;height:6px;
+    border-radius:50%;background:var(--danger);box-shadow:0 0 7px var(--danger)}
   .navbtns button{padding:7px 13px;font-size:10px;letter-spacing:.08em;background:rgba(255,255,255,.04);
     color:var(--ink);border:1px solid var(--hair);font-weight:400}
   .navbtns button:hover{border-color:var(--accent);color:var(--accent);background:rgba(224,164,88,.1);transform:none}
@@ -383,6 +387,59 @@
   .srow input[type=range]{width:180px;accent-color:var(--accent)}
   .srow input[type=text]{background:#070a0d;border:1px solid var(--hair);color:var(--ink);padding:6px 10px;font-size:11px;width:190px;outline:none}
   .srow .sval{font-family:Consolas,monospace;font-size:11px;color:var(--accent);min-width:46px;text-align:right}
+
+  /* 关于页：仅用现有色调变量排版，二维码为上游提供的静态素材 */
+  .aboutbox{width:min(760px,94vw)}
+  .abouth{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+  .aboutver{font-size:11px;color:var(--accent)}
+  .aboutlede{font-size:11px;line-height:1.85;color:var(--dim);margin:12px 0 18px}
+  .aboutgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:10px 0 18px}
+  .aboutcard{border:1px solid var(--hair);background:rgba(255,255,255,.025);padding:10px 12px}
+  .aboutcard b{display:block;font-size:11px;font-weight:500;margin:5px 0 3px}
+  .aboutcard p{font-size:10px;color:var(--dim);line-height:1.6}
+  .aboutattr{border:1px solid var(--hair);background:rgba(0,0,0,.3);padding:12px 14px;
+    font-size:10.5px;line-height:1.9;color:var(--ink);margin:10px 0 18px}
+  .aboutattr i{font-style:normal;color:var(--accent)}
+  .aboutlic{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 18px}
+  .aboutlic>div{border:1px solid var(--hair);padding:10px 12px}
+  .aboutlic h4{font-size:11px;font-weight:500;color:var(--accent);margin-bottom:6px}
+  .aboutlic p{font-size:10px;line-height:1.65;color:var(--dim)}
+  .aboutcontact{display:grid;grid-template-columns:repeat(2,1fr);gap:6px 14px;
+    font-size:10.5px;line-height:1.6;margin:10px 0 14px}
+  .aboutcontact b{color:var(--accent2);font-weight:400;display:inline-block;min-width:68px}
+  .aboutcontact a{color:var(--ink);text-decoration:none;border-bottom:1px solid var(--hair)}
+  .aboutcontact a:hover{color:var(--accent);border-color:var(--accent)}
+  .aboutqr{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;text-align:center;margin:8px 0 14px}
+  .aboutqr>div{background:rgba(255,255,255,.03);border:1px solid var(--hair);border-radius:8px;padding:8px}
+  .aboutqr img{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:6px;background:#fff}
+  .aboutqr span{display:block;font-size:10px;margin-top:6px;color:var(--ink)}
+  .aboutfoot{border-top:1px solid var(--hair);padding-top:12px;font-size:9.5px;
+    line-height:1.7;color:rgba(255,255,255,.42)}
+  @media(max-width:640px){.aboutgrid,.aboutlic,.aboutcontact,.aboutqr{grid-template-columns:1fr}}
+
+  /* 版本更新 / 路线图 */
+  .updbox{width:min(760px,94vw)}
+  .updhead{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+  .updver{font-family:Consolas,monospace;font-size:12px;color:var(--accent)}
+  .updlede{font-size:11px;line-height:1.85;color:var(--dim);margin:12px 0 18px}
+  .updsec{border-left:2px solid var(--accent);padding-left:10px;margin:18px 0 10px;
+    font-size:12px;color:var(--ink);letter-spacing:.04em}
+  .updsec.road{border-color:var(--accent2)}
+  .updsec.notice{border-color:var(--ok)}
+  .updlist{display:flex;flex-direction:column;gap:8px}
+  .updrow{display:flex;gap:12px;border:1px solid var(--hair);background:rgba(255,255,255,.025);padding:10px 12px}
+  .updrow .no{font-family:Consolas,monospace;font-size:11px;color:var(--accent);min-width:22px}
+  .updrow.road .no{color:var(--accent2)}
+  .updrow b{display:block;font-size:11px;font-weight:500;margin-bottom:3px}
+  .updrow p{font-size:10px;color:var(--dim);line-height:1.65}
+  .updtag{display:inline-block;font-family:Consolas,monospace;font-size:9px;padding:1px 6px;
+    border:1px solid var(--hair);color:var(--dim);margin-left:8px;vertical-align:middle}
+  .updtag.done{color:var(--ok);border-color:rgba(111,207,151,.4)}
+  .updnotice{border:1px solid rgba(111,207,151,.3);background:rgba(111,207,151,.06);
+    padding:11px 13px;font-size:10px;line-height:1.75;color:var(--dim)}
+  .updnotice b{display:block;font-size:11px;color:var(--ok);font-weight:500;margin-bottom:4px}
+  .updfoot{border-top:1px solid var(--hair);padding-top:12px;margin-top:18px;
+    font-size:9.5px;color:var(--dim);line-height:1.7}
   .statgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0}
   .statbox{border:1px solid var(--hair);background:rgba(255,255,255,.025);padding:10px 12px}
   .statbox .v{font-size:22px;font-weight:300;margin-top:4px;color:var(--ink)}
@@ -639,6 +696,7 @@
           <button id="openCareer">生涯档案</button>
           <button id="openBoard">AI 天梯榜</button>
           <button id="openSettings">战术设置</button>
+          <button id="openUpdates">版本更新</button>
           <button id="openAbout">关于</button>
           <button id="toggleLang" title="Switch Language">EN / 中文</button>
         </div>
@@ -943,39 +1001,26 @@
     </div>
   </div>
 
-  <!-- 关于作者、开源协议与交流支持弹窗 -->
+  <!-- 关于页面：项目介绍 / 强制署名 / 许可摘要 / 联系方式 / 上游提供的赞赏与交流二维码 -->
   <div class="modal" id="aboutModal">
-    <div class="mbox" style="max-width:720px">
-      <div class="mhead"><h2 id="aboutTitle">关于 枫击 MapleStrike · 第七区</h2><button class="ghost" data-close="aboutModal">关闭</button></div>
-      <div style="font-size:11px;color:var(--dim);line-height:1.7;margin-bottom:12px">
-        <strong style="color:var(--ink)">作者：</strong>鸿枫 (hongmaple) ·
-        <a href="https://scale-os.hongmaple.top/" target="_blank" rel="noopener" style="color:var(--accent)">作者官网</a> ·
-        <a href="https://github.com/hongmaple0820/maple-strike" target="_blank" rel="noopener" style="color:var(--accent)">GitHub</a> ·
-        <a href="https://hongmaple0820.github.io/maple-strike/" target="_blank" rel="noopener" style="color:var(--accent)">项目官网</a> ·
-        <a href="https://x.com/hongmaple0820" target="_blank" rel="noopener" style="color:var(--accent)">X (Twitter)</a> ·
-        <a href="https://space.bilibili.com/435181713" target="_blank" rel="noopener" style="color:var(--accent)">Bilibili</a><br>
-        <strong style="color:var(--ink)">联系方式：</strong>邮箱 <span class="mono">2496155694@qq.com</span> · 微信 <span class="mono">mapleCx330</span> · QQ <span class="mono">2496155694</span> · 技术交流 QQ 群 <span class="mono">628043364</span><br>
-        <strong style="color:var(--ink)">开源协议：</strong>MapleStrike Community License v1.0（非商业免费 · 允许二次开发 · 须保留署名与上游链接 · 商业用途请联系作者邮箱或官网授权）。
+    <div class="mbox aboutbox">
+      <div class="mhead"><h2 id="aboutTitle">关于枫击</h2><button class="ghost" data-close="aboutModal">关闭</button></div>
+      <div id="aboutBody"></div>
+      <div class="lbl" id="aboutQrTitle" style="margin-bottom:8px">自愿赞赏 & 交流社群（完全自愿，不影响非商用权利）</div>
+      <div class="aboutqr">
+        <div><img src="./docs/assets/wxPay.jpg" alt="WeChat Pay"><span id="aboutQrPay">微信赞赏</span></div>
+        <div><img src="./docs/assets/zfb.jpg" alt="Alipay"><span id="aboutQrAli">支付宝赞赏</span></div>
+        <div><img src="./docs/assets/zsxq.jpg" alt="Knowledge Planet"><span id="aboutQrPlanet">知识星球 · 枫琳agent社群</span></div>
+        <div><img src="./docs/assets/wxMp.png" alt="WeChat Official Account"><span id="aboutQrMp">公众号 · 鸿枫技术栈</span></div>
       </div>
-      <div class="lbl" style="margin-bottom:8px">自愿赞赏 & 交流社群（完全自愿，不影响非商用权利）</div>
-      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;text-align:center">
-        <div style="background:rgba(255,255,255,.03);border:1px solid var(--hair);border-radius:8px;padding:8px">
-          <img src="./docs/assets/wxPay.jpg" alt="微信赞赏" style="width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:6px;background:#fff">
-          <div style="font-size:10px;margin-top:6px;color:var(--ink)">微信赞赏</div>
-        </div>
-        <div style="background:rgba(255,255,255,.03);border:1px solid var(--hair);border-radius:8px;padding:8px">
-          <img src="./docs/assets/zfb.jpg" alt="支付宝赞赏" style="width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:6px;background:#fff">
-          <div style="font-size:10px;margin-top:6px;color:var(--ink)">支付宝赞赏</div>
-        </div>
-        <div style="background:rgba(255,255,255,.03);border:1px solid var(--hair);border-radius:8px;padding:8px">
-          <img src="./docs/assets/zsxq.jpg" alt="知识星球 · 枫琳agent社群" style="width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:6px;background:#fff">
-          <div style="font-size:10px;margin-top:6px;color:var(--ink)">知识星球 · 枫琳agent社群</div>
-        </div>
-        <div style="background:rgba(255,255,255,.03);border:1px solid var(--hair);border-radius:8px;padding:8px">
-          <img src="./docs/assets/wxMp.png" alt="微信公众号 · 鸿枫技术栈" style="width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:6px;background:#fff">
-          <div style="font-size:10px;margin-top:6px;color:var(--ink)">公众号 · 鸿枫技术栈</div>
-        </div>
-      </div>
+    </div>
+  </div>
+
+  <!-- 版本更新 / 路线图 / 公告提醒 -->
+  <div class="modal" id="updateModal">
+    <div class="mbox updbox">
+      <div class="mhead"><h2 id="updateTitle">版本更新</h2><button class="ghost" data-close="updateModal">关闭</button></div>
+      <div id="updateBody"></div>
     </div>
   </div>
 </div>

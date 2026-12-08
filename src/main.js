@@ -86,10 +86,13 @@ const dom = {
   lobbyRank: $('lobbyRank'), lobbyCallsign: $('lobbyCallsign'), lobbyStats: $('lobbyStats'),
   openCareer: $('openCareer'), openBoard: $('openBoard'), openSettings: $('openSettings'),
   openPlaza: $('openPlaza'), openLLM: $('openLLM'), openArmory: $('openArmory'),
+  openAbout: $('openAbout'), openUpdates: $('openUpdates'),
   pauseSettings: $('pauseSettings'), loadoutBar: $('loadoutBar'),
   settingsModal: $('settingsModal'), careerModal: $('careerModal'),
   boardModal: $('boardModal'), cardModal: $('cardModal'),
   plazaModal: $('plazaModal'), llmModal: $('llmModal'), armoryModal: $('armoryModal'),
+  aboutModal: $('aboutModal'), aboutBody: $('aboutBody'),
+  updateModal: $('updateModal'), updateBody: $('updateBody'),
   skinGrid: $('skinGrid'), medalGrid: $('medalGrid'),
   plazaRooms: $('plazaRooms'), qmStatus: $('qmStatus'), quickMatchBtn: $('quickMatchBtn'),
   llmEnabled: $('llmEnabled'), llmBase: $('llmBase'), llmModel: $('llmModel'),
@@ -390,13 +393,16 @@ function updateLobbyProfile() {
   dom.lobbyStats.textContent = `Lv.${snap.level} · Elo ${snap.rating} · ${p.matches} 场 (${wr}% 胜)`;
 }
 
-/* ---------------- 生涯 / 天梯 / 设置 / 战报卡 ---------------- */
+/* ---------------- 生涯 / 天梯 / 设置 / 战报卡 / 关于 ---------------- */
+// 所有弹窗的单一数据源：关闭、背景点击、打开判断共用，避免多处数组漂移
+const ALL_MODALS = () => [dom.settingsModal, dom.careerModal, dom.boardModal, dom.cardModal,
+  dom.plazaModal, dom.llmModal, dom.armoryModal, dom.aboutModal, dom.updateModal];
 function openModal(el) { el.classList.add('on'); }
 function closeModals() {
-  [dom.settingsModal, dom.careerModal, dom.boardModal, dom.cardModal, dom.plazaModal, dom.llmModal, dom.armoryModal].forEach(m => m?.classList.remove('on'));
+  ALL_MODALS().forEach(m => m?.classList.remove('on'));
 }
 function hasOpenModal() {
-  return [dom.settingsModal, dom.careerModal, dom.boardModal, dom.cardModal, dom.plazaModal, dom.llmModal, dom.armoryModal].some(m => m?.classList.contains('on'));
+  return ALL_MODALS().some(m => m?.classList.contains('on'));
 }
 
 function announceMedals(list) {
@@ -410,7 +416,7 @@ function bindSettingsAndModals() {
   document.querySelectorAll('[data-close]').forEach(btn => {
     btn.onclick = () => { audio?.ui?.(); $(btn.dataset.close)?.classList.remove('on'); };
   });
-  [dom.settingsModal, dom.careerModal, dom.boardModal, dom.cardModal, dom.plazaModal, dom.llmModal, dom.armoryModal].forEach(m => {
+  ALL_MODALS().forEach(m => {
     m?.addEventListener('click', e => { if (e.target === m) m.classList.remove('on'); });
   });
 
@@ -428,15 +434,15 @@ function bindSettingsAndModals() {
 
   const openSet = () => { audio?.ui?.(); syncSettingsUI(); openModal(dom.settingsModal); };
   dom.openSettings.onclick = openSet;
-  const openAboutBtn = $('openAbout');
-  const aboutModal = $('aboutModal');
-  if (openAboutBtn && aboutModal) openAboutBtn.onclick = () => { audio?.ui?.(); openModal(aboutModal); };
 const toggleLangBtn = $('toggleLang');
 if (toggleLangBtn) {
   applyUiLang();
   toggleLangBtn.onclick = () => {
     audio?.ui?.();
     setLang(getLang() === 'en' ? 'zh' : 'en');
+    // 关于页/更新页内容由 tr() 动态渲染，切换语言后需重绘（仅在打开时）
+    if (dom.aboutModal.classList.contains('on')) renderAboutModal();
+    if (dom.updateModal.classList.contains('on')) renderUpdateModal();
   };
 }
   dom.pauseSettings.onclick = openSet;
@@ -467,6 +473,15 @@ if (toggleLangBtn) {
     dom.perf.style.display = settings.showFps ? '' : 'none'; saveSettings(settings);
   };
 
+  dom.openAbout.onclick = () => { audio?.ui?.(); renderAboutModal(); openModal(dom.aboutModal); };
+  dom.openUpdates.onclick = () => {
+    audio?.ui?.();
+    renderUpdateModal();
+    openModal(dom.updateModal);
+    try { localStorage.setItem(UPDATE_SEEN_KEY, UPDATE_MARK); } catch (_) { /* 隐私模式下忽略 */ }
+    syncUpdateDot();
+  };
+  syncUpdateDot();
   dom.openCareer.onclick = () => { audio?.ui?.(); renderCareerModal(); openModal(dom.careerModal); };
   dom.openArmory.onclick = () => { audio?.ui?.(); renderArmoryModal(); openModal(dom.armoryModal); };
   dom.openBoard.onclick = () => { audio?.ui?.(); openModal(dom.boardModal); loadLeaderboard(); };
@@ -586,6 +601,153 @@ function renderCareerModal() {
     });
     dom.careerBody.appendChild(sec);
   }
+}
+
+/**
+ * 关于页面：按当前语言渲染项目介绍、强制署名、许可摘要与联系方式。
+ * 内容源为 README / LICENSE / THIRD-PARTY-NOTICES.md，文案统一从语言包取。
+ */
+function renderAboutModal() {
+  const highlights = [1, 2, 3, 4, 5, 6].map(n => `
+    <div class="aboutcard"><span class="tag">0${n}</span>
+      <b>${escHtml(tr('aboutF' + n))}</b>
+      <p>${escHtml(tr('aboutF' + n + 'Desc'))}</p>
+    </div>`).join('');
+
+  dom.aboutBody.innerHTML = `
+    <div class="abouth">
+      <div class="kicker" id="aboutKicker"></div>
+      <div class="aboutver mono" id="aboutVersion"></div>
+    </div>
+    <p class="aboutlede" id="aboutLede"></p>
+
+    <div class="lbl" id="aboutHighlightsLbl"></div>
+    <div class="aboutgrid">${highlights}</div>
+
+    <div class="lbl" id="aboutAttrTitle"></div>
+    <div class="aboutattr mono">
+      <div><i>▍</i> <span id="aboutAttr1"></span></div>
+      <div><i>▍</i> <span id="aboutAttr2"></span></div>
+      <div><i>▍</i> <span id="aboutAttr3"></span></div>
+      <div><i>▍</i> <span id="aboutAttr4"></span></div>
+    </div>
+
+    <div class="lbl" id="aboutLicenseTitle"></div>
+    <div class="aboutlic">
+      <div><h4 id="aboutLicCan"></h4><p id="aboutLicCanDesc"></p></div>
+      <div><h4 id="aboutLicMust"></h4><p id="aboutLicMustDesc"></p></div>
+      <div><h4 id="aboutLicCannot"></h4><p id="aboutLicCannotDesc"></p></div>
+    </div>
+    <div class="aboutlic" style="grid-template-columns:1fr"><div><p id="aboutLicenseFull"></p></div></div>
+
+    <div class="lbl" id="aboutContactTitle"></div>
+    <div class="aboutcontact mono" id="aboutContactSub"></div>
+    <div class="aboutcontact mono">
+      <div><b>Email</b><a href="mailto:2496155694@qq.com">2496155694@qq.com</a></div>
+      <div><b>WeChat</b><span>mapleCx330</span></div>
+      <div><b>QQ</b><span>2496155694</span></div>
+      <div><b id="aboutGroupLbl"></b><span>628043364</span></div>
+      <div><b id="aboutSiteLbl"></b><a href="https://scale-os.hongmaple.top/" target="_blank" rel="noopener">scale-os.hongmaple.top</a></div>
+      <div><b id="aboutProjectLbl"></b><a href="https://hongmaple0820.github.io/maple-strike/" target="_blank" rel="noopener">hongmaple0820.github.io/maple-strike</a></div>
+      <div><b>GitHub</b><a href="https://github.com/hongmaple0820/maple-strike" target="_blank" rel="noopener">github.com/hongmaple0820/maple-strike</a></div>
+      <div><b>Gitee</b><a href="https://gitee.com/hongmaple/maple-strike" target="_blank" rel="noopener">gitee.com/hongmaple/maple-strike</a></div>
+      <div><b id="aboutXLbl"></b><a href="https://x.com/hongmaple0820" target="_blank" rel="noopener">x.com/hongmaple0820</a></div>
+      <div><b id="aboutBiliLbl"></b><a href="https://space.bilibili.com/435181713" target="_blank" rel="noopener">space.bilibili.com/435181713</a></div>
+    </div>
+
+    <div class="aboutfoot">
+      <div id="aboutThird"></div>
+      <div id="aboutDisclaimer"></div>
+    </div>`;
+
+  // 语言包字段 → 元素 id，集中赋值，避免逐条 getElementById 重复代码
+  const fields = {
+    aboutKicker: 'aboutKicker', aboutVersion: 'aboutVersion', aboutLede: 'aboutLede',
+    aboutHighlights: 'aboutHighlightsLbl', aboutAttrTitle: 'aboutAttrTitle',
+    aboutAttr1: 'aboutAttr1', aboutAttr2: 'aboutAttr2', aboutAttr3: 'aboutAttr3', aboutAttr4: 'aboutAttr4',
+    aboutLicenseTitle: 'aboutLicenseTitle', aboutLicCan: 'aboutLicCan', aboutLicMust: 'aboutLicMust',
+    aboutLicCannot: 'aboutLicCannot', aboutLicCanDesc: 'aboutLicCanDesc', aboutLicMustDesc: 'aboutLicMustDesc',
+    aboutLicCannotDesc: 'aboutLicCannotDesc', aboutLicenseFull: 'aboutLicenseFull',
+    aboutContactTitle: 'aboutContactTitle', aboutContactSub: 'aboutContactSub',
+    aboutSite: 'aboutSiteLbl', aboutProject: 'aboutProjectLbl', aboutGroup: 'aboutGroupLbl',
+    aboutX: 'aboutXLbl', aboutBilibili: 'aboutBiliLbl',
+    aboutThird: 'aboutThird', aboutDisclaimer: 'aboutDisclaimer'
+  };
+  for (const [key, id] of Object.entries(fields)) {
+    const el = $(id);
+    if (el) el.textContent = tr(key);
+  }
+}
+
+/* ---------------- 版本更新 / 路线图 / 提醒 ---------------- */
+// 内容有更新时改这个标记，红点会重新亮起（静态内置内容的“已读”判定依据）
+const UPDATE_SEEN_KEY = 'maplestrike.updates.seen';
+const UPDATE_MARK = '2.0.0-1';
+
+/**
+ * 同步「版本更新」按钮红点：未读版本时亮起，已读则熄灭。
+ * 用 CSS 伪元素而非子元素，避免语言切换重写按钮文字时丢失红点。
+ */
+function syncUpdateDot() {
+  if (!dom.openUpdates) return;
+  let seen = '';
+  try { seen = localStorage.getItem(UPDATE_SEEN_KEY) || ''; } catch (_) { /* 隐私模式下忽略 */ }
+  dom.openUpdates.classList.toggle('new', seen !== UPDATE_MARK);
+}
+
+/**
+ * 版本更新弹窗：按当前语言渲染已上线更新、规划方向与重要提醒。
+ * 条目文案来自语言包，结构固定；红点在打开时标记已读。
+ */
+function renderUpdateModal() {
+  const latest = [1, 2, 3, 4].map(n => `
+    <div class="updrow"><span class="no">0${n}</span><div>
+      <b id="updL${n}"></b><p id="updL${n}Desc"></p>
+    </div></div>`).join('');
+  const roadmap = [1, 2, 3].map(n => `
+    <div class="updrow road"><span class="no">0${n}</span><div>
+      <b id="updR${n}"></b><p id="updR${n}Desc"></p>
+      <span class="updtag" id="updRTag${n}"></span>
+    </div></div>`).join('');
+
+  dom.updateBody.innerHTML = `
+    <div class="updhead">
+      <div class="kicker" id="updKicker"></div>
+      <div class="updver mono" id="updVersion"></div>
+    </div>
+    <p class="updlede" id="updLede"></p>
+
+    <div class="updsec" id="updSecLatest"></div>
+    <div class="updlist">${latest}</div>
+
+    <div class="updsec road" id="updSecRoad"></div>
+    <div class="updlist">${roadmap}</div>
+
+    <div class="updsec notice" id="updSecNotice"></div>
+    <div class="updnotice"><b id="updNoticeTitle"></b><div id="updNoticeBody"></div></div>
+
+    <div class="updfoot" id="updFoot"></div>`;
+
+  // 语言包字段 → 元素 id，集中赋值
+  const fields = {
+    updKicker: 'updKicker', updVersion: 'updVersion', updLede: 'updLede',
+    updSecLatest: 'updSecLatest', updSecRoad: 'updSecRoad', updSecNotice: 'updSecNotice',
+    updNoticeTitle: 'updNoticeTitle', updNoticeBody: 'updNoticeBody', updFoot: 'updFoot'
+  };
+  for (let n = 1; n <= 4; n++) {
+    fields['updL' + n] = 'updL' + n;
+    fields['updL' + n + 'Desc'] = 'updL' + n + 'Desc';
+  }
+  for (let n = 1; n <= 3; n++) {
+    fields['updR' + n] = 'updR' + n;
+    fields['updR' + n + 'Desc'] = 'updR' + n + 'Desc';
+  }
+  for (const [key, id] of Object.entries(fields)) {
+    const el = $(id);
+    if (el) el.textContent = tr(key);
+  }
+  // 三张路线图卡片共用同一枚举文案，逐个填值（不能塞进上面的映射，key 会互相覆盖）
+  dom.updateBody.querySelectorAll('.updtag').forEach(el => { el.textContent = tr('updTagPlan'); });
 }
 
 function renderArmoryModal() {
