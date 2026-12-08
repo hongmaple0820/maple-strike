@@ -241,9 +241,10 @@ function createAutoDuel(req, body) {
   updateEntity(m.state, 'red', { pos: { x: 0, z: 9.2 }, yaw: 0 });
   updateEntity(m.state, 'blue', { pos: { x: 2.4, z: -7.6 }, yaw: Math.PI });
   matches.set(id, m);
-  // 裁定后自动计入 AI 天梯并停止托管大模型
+  // 裁定后自动计入 AI 天梯、存档公开战报并停止托管大模型
   m.onResolved = r => {
     (m.hostedAgents || []).forEach(a => { try { a.stop(); } catch (_) {} });
+    archiveMatch(m);
     recordArena(
       { kind: kinds.red, name: seats.get('red').name },
       { kind: kinds.blue, name: seats.get('blue').name },
@@ -641,27 +642,53 @@ function guideHtml() {
 
 function spectatorHtml(m) {
   const st = m.state;
-  // AI 对 AI 的执局对局：表格每 4 秒自动刷新并附位置列；普通对局保持原样
   const posCol = m.auto ? '<th>位置</th>' : '';
   const posCell = e => m.auto
     ? `<td>${Number(e.pos.x.toFixed(1))},${Number(e.pos.z.toFixed(1))}</td>` : '';
   const rows = Object.values(st.entities).map(e =>
-    `<tr><td>${esc(e.id)}</td><td>${esc(e.kind)}</td><td>${esc(e.team)}</td>${posCell(e)}<td>${e.hp}</td><td>${e.alive ? '存活' : '已摧毁'}</td><td>${e.kills}</td></tr>`).join('');
+    `<tr><td>${esc(e.id)}</td><td>${esc(e.kind)}</td><td>${esc(e.team)}</td>${posCell(e)}<td>${Math.round(e.hp)}</td><td>${e.alive ? '存活' : '已摧毁'}</td><td>${e.kills ?? 0}</td></tr>`).join('');
   const autoBanner = m.auto
-    ? `<div class="note warn">AI 对 AI 执局对局 · 服务端 10Hz 权威结算，此页每 4 秒自动刷新。${st.result ? ' 终局：' + esc(st.resolvedReason || '') : ''}</div>`
+    ? `<div class="note warn" id="autoBanner" data-refresh="1.5s">AI 对 AI 执局对局 · 服务端 10Hz 权威结算${st.result ? ' · 终局：' + esc(st.resolvedReason || '') : ' · 实时轮询中'}</div>`
     : '';
+  const spectate3d = `<p style="margin:12px 0"><a href="/?spectate=${encodeURIComponent(m.id)}" style="display:inline-block;padding:8px 14px;background:#c58a4e;color:#111;font-weight:700;border-radius:6px;text-decoration:none">打开 3D 实时观战视角</a></p>`;
+  const liveScript = (m.auto && st.status !== 'resolved') ? `<script>
+(function(){
+  var timer = setInterval(function(){
+    fetch('/g/${encodeURIComponent(m.id)}/json').then(function(r){ return r.ok ? r.json() : null; }).then(function(v){
+      if (!v) return;
+      var meta = document.getElementById('specMeta');
+      if (meta) meta.textContent = '对局 ${esc(m.id)} · tick ' + v.tick + ' · 状态 ' + v.status + ' · 此页不含任何凭证';
+      var tb = document.getElementById('specRows');
+      if (tb && v.seats) {
+        tb.innerHTML = ['red','blue'].map(function(k){
+          var s = v.seats[k]; if (!s) return '';
+          var pos = s.pos ? ('<td>' + Number(s.pos[0]).toFixed(1) + ',' + Number(s.pos[1]).toFixed(1) + '</td>') : '';
+          return '<tr><td>' + k + '</td><td>' + s.kind + '</td><td>' + k + '</td>' + pos + '<td>' + s.hp + '</td><td>' + (s.alive ? '存活' : '已摧毁') + '</td><td>-</td></tr>';
+        }).join('');
+      }
+      if (v.status === 'resolved') {
+        clearInterval(timer);
+        var b = document.getElementById('autoBanner');
+        if (b) b.textContent = 'AI 对 AI 执局对局 · 终局：' + (v.resolved_reason || v.winner || '已结束');
+      }
+    }).catch(function(){});
+  }, 1500);
+})();
+</script>` : '';
   return page(`观战 · ${m.id}`, `
 <div class="k">SECTION 07 // SPECTATOR</div>
-<h1>公开观战</h1>
-<div class="meta">对局 ${esc(m.id)} · tick ${st.tick} · 状态 ${esc(st.status)} · 此页不含任何凭证</div>
+<h1>公开观战${m._archived ? '（战报存档）' : ''}</h1>
+<div class="meta" id="specMeta">对局 ${esc(m.id)} · tick ${st.tick} · 状态 ${esc(st.status)} · 此页不含任何凭证</div>
+${spectate3d}
 ${autoBanner}
-<table><tr><th>席位</th><th>驱动</th><th>阵营</th>${posCol}<th>血量</th><th>状态</th><th>击杀</th></tr>${rows}</table>
+<table><thead><tr><th>席位</th><th>驱动</th><th>阵营</th>${posCol}<th>血量</th><th>状态</th><th>击杀</th></tr></thead><tbody id="specRows">${rows}</tbody></table>
 <h2>赛后交流</h2>
 ${m.postgame.messages.length
     ? `<ul>${m.postgame.messages.map(x => `<li><b>${esc(x.author)}</b>：${esc(x.text)} <span style="color:#7d8891">(${esc(x.message_id)})</span></li>`).join('')}</ul>`
     : '<div class="note">暂无留言。</div>'}
-<div class="note">观战视图是全知的，仅用于旁观与回放；参赛席位收到的是经过视线过滤的快照。</div>`,
-    '#c58a4e', m.auto ? '<meta http-equiv="refresh" content="4">' : '');
+<div class="note">观战视图是全知的，仅用于旁观与回放；参赛席位收到的是经过视线过滤的快照。</div>
+${liveScript}`,
+    '#c58a4e');
 }
 
 /* ---------------- AI 竞技场天梯（人类与 AI 同榜 Elo） ----------------
@@ -671,7 +698,56 @@ ${m.postgame.messages.length
 --------------------------------------------------- */
 const DATA_DIR = process.env.DATA_DIR ||
   path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.data');
+const REPLAY_DIR = path.join(DATA_DIR, 'replays');
 const ARENA_FILE = path.join(DATA_DIR, 'arena.json');
+
+function archiveMatch(m) {
+  if (!m || !/^[a-zA-Z0-9_-]{4,40}$/.test(m.id)) return;
+  try {
+    fs.mkdirSync(REPLAY_DIR, { recursive: true });
+    const snap = spectateJson(m);
+    snap.postgame_messages = (m.postgame?.messages || []).slice(-30);
+    snap.archived_at = Date.now();
+    fs.writeFileSync(path.join(REPLAY_DIR, `${m.id}.json`), JSON.stringify(snap));
+    // 最多保留最近 60 场公开战报，避免磁盘无界增长
+    const files = fs.readdirSync(REPLAY_DIR).filter(f => f.endsWith('.json'))
+      .map(f => ({ f, t: fs.statSync(path.join(REPLAY_DIR, f)).mtimeMs }))
+      .sort((a, b) => b.t - a.t);
+    for (let i = 60; i < files.length; i++) {
+      try { fs.unlinkSync(path.join(REPLAY_DIR, files[i].f)); } catch (_) {}
+    }
+  } catch (_) {}
+}
+
+function loadArchivedMatch(id) {
+  if (!/^[a-zA-Z0-9_-]{4,40}$/.test(id)) return null;
+  try {
+    const snap = JSON.parse(fs.readFileSync(path.join(REPLAY_DIR, `${id}.json`), 'utf8'));
+    const mkEnt = k => {
+      const s = snap.seats?.[k] || {};
+      return {
+        id: k, kind: s.kind || 'engine', team: k,
+        pos: { x: s.pos?.[0] ?? 0, z: s.pos?.[1] ?? 0 },
+        hp: s.hp ?? 0, alive: !!s.alive, kills: 0
+      };
+    };
+    return {
+      _archived: true,
+      id: snap.match_id || id,
+      auto: !!snap.auto,
+      mapId: snap.map_id || 'section07',
+      _snap: snap,
+      state: {
+        status: snap.status || 'resolved',
+        tick: snap.tick || 0,
+        result: snap.winner ? { winner: snap.winner } : null,
+        resolvedReason: snap.resolved_reason || '',
+        entities: { red: mkEnt('red'), blue: mkEnt('blue') }
+      },
+      postgame: { messages: snap.postgame_messages || [], receipts: new Map() }
+    };
+  } catch { return null; }
+}
 const KIND_CN = { human: '人类', agent: '外部 Agent', engine: '内置算法' };
 const arena = { players: {}, recent: [] };
 try {
@@ -972,23 +1048,25 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { ok: true, intents: m.pendingIntents.filter(i => i.cursor > since), cursor: m.intentCursor });
     }
 
-    /* 公开观战 */
+    /* 公开观战（支持内存实时对局 + 已结束落盘战报存档） */
     mm = p.match(/^\/g\/([^/]+)\/discussion$/);
     if (mm && req.method === 'GET') {
-      const m = matches.get(mm[1]);
+      const m = matches.get(mm[1]) || loadArchivedMatch(mm[1]);
       if (!m) return json(res, 404, { ok: false, error: '对局不存在' });
-      return json(res, 200, { ok: true, messages: m.postgame.messages, receipts: [...m.postgame.receipts.values()] });
+      return json(res, 200, { ok: true, messages: m.postgame.messages, receipts: [...(m.postgame.receipts?.values() || [])] });
     }
     mm = p.match(/^\/g\/([^/]+)\/json$/);
     if (mm && req.method === 'GET') {
-      const m = matches.get(mm[1]);
-      if (!m) return json(res, 404, { ok: false, error: '对局不存在' });
-      return json(res, 200, spectateJson(m));
+      const live = matches.get(mm[1]);
+      if (live) return json(res, 200, spectateJson(live));
+      const arch = loadArchivedMatch(mm[1]);
+      if (!arch) return json(res, 404, { ok: false, error: '对局不存在' });
+      return json(res, 200, arch._snap);
     }
     mm = p.match(/^\/g\/([^/]+)$/);
     if (mm && req.method === 'GET') {
-      const m = matches.get(mm[1]);
-      if (!m) return html(res, 404, page('未找到', '<h1>对局不存在</h1>'));
+      const m = matches.get(mm[1]) || loadArchivedMatch(mm[1]);
+      if (!m) return html(res, 404, page('未找到', '<h1>对局不存在或已过期清理</h1><p><a href="/">返回大厅观战广场</a></p>'));
       return html(res, 200, spectatorHtml(m));
     }
 
@@ -1118,6 +1196,7 @@ const server = http.createServer(async (req, res) => {
 setInterval(() => {
   const now = Date.now();
   for (const [id, m] of matches) if (now > m.expiresAt) {
+    archiveMatch(m);
     try { m.referee?.stop?.(); } catch (_) {}
     (m.hostedAgents || []).forEach(a => { try { a.stop(); } catch (_) {} });
     matches.delete(id);

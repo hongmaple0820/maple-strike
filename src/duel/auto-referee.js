@@ -47,23 +47,30 @@ class EngineBrain {
     const ORBIT = 5.2, MIN_GAP = 3.8;
     let tx, tz, label = '正在侧翼机动';
 
-    if (selfHp < 42 && this.coverT <= 0 && colliders.length > 0) {
+    const dx = self.x - foe.x, dz = self.z - foe.z;
+    const d = Math.hypot(dx, dz) || 1e-6;
+    const losBlk = segmentBlocked(self, foe, (colliders || []).filter(c => (c.max?.y ?? 3) <= 3.2));
+
+    if (selfHp < 42 && this.coverT <= 0 && colliders.length > 0 && !losBlk) {
       this.coverSpot = findBestCoverSpot(self, foe, colliders, BOUND - 0.3);
-      if (this.coverSpot) this.coverT = 1.6;
+      if (this.coverSpot) this.coverT = 1.3;
     }
 
     if (this.coverT > 0 && this.coverSpot) {
       tx = this.coverSpot.hide.x;
       tz = this.coverSpot.hide.z;
       label = '掩体战术规避';
+    } else if (losBlk) {
+      // 视线被中心柱/掩体遮挡时，沿垂直方向主动拉枪线，避免双方在柱子两侧僵持
+      tx = self.x + (-dz / d) * 5.8 * this.strafeDir;
+      tz = self.z + (dx / d) * 5.8 * this.strafeDir;
+      label = '绕掩体拉枪线';
     } else {
       const a = this.t * .46 * this.strafeDir + this.phase;
       tx = Math.cos(a) * ORBIT;
       tz = Math.sin(a) * ORBIT;
     }
 
-    const dx = self.x - foe.x, dz = self.z - foe.z;
-    const d = Math.hypot(dx, dz) || 1e-6;
     if (d < MIN_GAP) {                 // 贴身时沿背离方向推开
       const push = (MIN_GAP - d) * 1.5;
       tx += dx / d * push; tz += dz / d * push;
@@ -78,8 +85,8 @@ class EngineBrain {
     );
     return {
       desired: next,
-      fireInterval: 1.05 + Math.random() * .85,
-      accuracy: .52,
+      fireInterval: this.coverT > 0 ? 1.15 : 0.92,
+      accuracy: this.coverT > 0 ? .52 : .64,
       label
     };
   }
@@ -159,6 +166,15 @@ export class AutoReferee {
         desired = ctl.desired; accuracy = ctl.accuracy;
         fireInterval = ctl.fireInterval; label = ctl.label;
       }
+      // 防止对局双方长期互卡死角：若连续无视线，引擎侧提前结束躲掩体并加速绕柱拉枪线
+      const preLosBlk = segmentBlocked(self, foePos, (st.colliders || []).filter(c => (c.max?.y ?? 3) <= 3.2));
+      if (s.kind !== 'agent' && preLosBlk) {
+        const eb = this.brains.get(seat);
+        if (eb) {
+          if (eb.coverT > 0) eb.coverT = Math.max(0, eb.coverT - DT * 3.5);
+          eb.t += DT * 1.4;
+        }
+      }
       updateEntity(st, seat, {
         pos: { x: clamp(desired.x, -BOUND, BOUND), z: clamp(desired.z, -BOUND, BOUND) },
         yaw: Math.atan2(foePos.x - desired.x, -(foePos.z - desired.z))
@@ -178,26 +194,39 @@ export class AutoReferee {
       s.lastCtl = { accuracy, fireInterval };
     }
 
-    // 2) 开火与命中：与浏览器执局同参，服务端权威扣血
+    // 2) 开火与命中：Agent 与内置算法采用完全对等的射速、命中与视线掩体判定
     for (const seat of seats) {
       if (!e[seat].alive) continue;
       const foe = seats.find(x => x !== seat);
       if (!e[foe].alive) continue;
       const self = posOf(seat), foePos = posOf(foe);
       const dist = Math.hypot(foePos.x - self.x, foePos.z - self.z);
+      const losBlk = segmentBlocked(self, foePos, (st.colliders || []).filter(c => (c.max?.y ?? 3) <= 3.2));
       let ft = (this.fireT.get(seat) ?? 1.5) - DT;
       if (ft <= 0) {
+        if (losBlk) {
+          // 视线被掩体完全遮挡时不开黑枪，保留短检测间隔以便一探头即开火（tick 持续推进不冻结）
+          this.fireT.set(seat, 0.25);
+          continue;
+        }
         const s = m.seats.get(seat);
-        const iv = s.kind === 'agent'
-          ? Math.max(.7, (s.lastCtl?.fireInterval ?? 1) * (1.15 + Math.random() * .8))
-          : (s.lastCtl?.fireInterval ?? 1.6);
+        // AgentDriver 在 engage 下传 accuracy=0.32(低散布)、fireInterval=0.72；统一映射为公平对等参数
+        let baseIv = s.lastCtl?.fireInterval ?? 0.92;
+        let baseAcc = s.lastCtl?.accuracy ?? 0.64;
+        if (s.kind === 'agent') {
+          const curOp = this.brains.get(seat)?.lease?.current?.()?.op;
+          if (curOp === 'engage') { baseIv = 0.88; baseAcc = 0.66; }
+          else if (curOp === 'hold') { baseIv = 1.04; baseAcc = 0.62; }
+          else { baseIv = 1.02; baseAcc = 0.58; }
+        }
+        const iv = clamp(baseIv * (0.85 + Math.random() * 0.30), 0.70, 1.45);
         ft = iv;
         pushEvent(st, 'fire', { by: seat, at: foe, sound: 'gunfire' });
-        const chance = s.kind === 'agent'
-          ? clamp((1 - (s.lastCtl?.accuracy ?? .55)) * .72 - dist * .012, .12, .68)
-          : clamp(.66 - dist * .022, .16, .66);
+        const foeInCover = m.seats.get(foe)?.kind !== 'agent' && (this.brains.get(foe)?.coverT ?? 0) > 0;
+        const coverPenalty = foeInCover ? 0.08 : 0;
+        const chance = clamp(baseAcc - dist * 0.011 - coverPenalty, 0.25, 0.74);
         if (Math.random() < chance) {
-          const dmg = Math.round(9 + Math.random() * 7);
+          const dmg = Math.round(14 + Math.random() * 8);
           const hp = Math.max(0, Math.round(e[foe].hp - dmg));
           updateEntity(st, foe, { hp, alive: hp > 0 });
           pushEvent(st, 'hit', { by: seat, at: foe, damage: dmg, hp });
