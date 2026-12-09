@@ -292,35 +292,41 @@ export class Weapon {
   endReload() { this.reloading = false; this.reloadT = 0; }
 
   update(dt, t, s) {
+    const step = Math.min(Math.max(dt || 0, 0), 0.05);
+    const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
     this.adsTarget = s.ads ? 1 : 0;
-    this.ads += (this.adsTarget - this.ads) * Math.min(1, dt * 13);
+    this.ads += (this.adsTarget - this.ads) * Math.min(1, step * 13);
 
-    this.recoilVel -= this.recoil * 78 * dt;
-    this.recoilVel *= Math.exp(-11 * dt);
-    this.recoil += this.recoilVel * dt;
-    this.recoil = Math.max(0, this.recoil);
+    this.recoilVel -= this.recoil * 78 * step;
+    this.recoilVel *= Math.exp(-11 * step);
+    this.recoil = clamp(this.recoil + this.recoilVel * step, 0, 0.35);
 
-    this.swayX += ((-s.mouseDX * .00022) - this.swayX) * Math.min(1, dt * 9);
-    this.swayY += ((-s.mouseDY * .00022) - this.swayY) * Math.min(1, dt * 9);
+    const mdx = clamp(s.mouseDX || 0, -45, 45);
+    const mdy = clamp(s.mouseDY || 0, -45, 45);
+    const swayScale = 1 - this.ads * 0.65;
+    const targetSwayX = clamp(-mdx * .00022 * swayScale, -0.042, 0.042);
+    const targetSwayY = clamp(-mdy * .00022 * swayScale, -0.032, 0.032);
+    this.swayX += (targetSwayX - this.swayX) * Math.min(1, step * 10);
+    this.swayY += (targetSwayY - this.swayY) * Math.min(1, step * 10);
 
-    this.bob += dt * s.speed * 8.5;
-    const bobAmt = Math.min(1, s.speed / 4.4) * (1 - this.ads * .78);
+    this.bob += step * Math.min(s.speed || 0, 8) * 8.5;
+    const bobAmt = Math.min(1, (s.speed || 0) / 4.4) * (1 - this.ads * .78);
     const bx = Math.cos(this.bob) * .010 * bobAmt;
     const by = Math.abs(Math.sin(this.bob)) * .011 * bobAmt;
     const br = Math.sin(t * 1.55) * .0026 + Math.sin(t * .73) * .0018;
 
-    if (this.reloading) this.reloadT += dt;
+    if (this.reloading) this.reloadT += step;
     const rp = this.reloading ? Math.sin(Math.min(1, this.reloadT / this.reloadDur) * Math.PI) : 0;
-    if (this.drawT > 0) this.drawT = Math.max(0, this.drawT - dt);
+    if (this.drawT > 0) this.drawT = Math.max(0, this.drawT - step);
     const dp = this.drawT / .34;
     if (this.inspectT > 0) {
-      this.inspectT = (s.ads || this.reloading) ? 0 : Math.max(0, this.inspectT - dt);
+      this.inspectT = (s.ads || this.reloading) ? 0 : Math.max(0, this.inspectT - step);
     }
     const iq = this.inspectT > 0 ? Math.sin(Math.min(1, (2.4 - this.inspectT) / 2.4) * Math.PI) : 0;
     const ip = this.inspectT > 0 ? Math.sin(Math.min(1, (2.4 - this.inspectT) / 2.4) * Math.PI * 2) : 0;
 
     // 泵动 / 拉栓动作
-    if (this.actionT > 0) this.actionT = Math.max(0, this.actionT - dt);
+    if (this.actionT > 0) this.actionT = Math.max(0, this.actionT - step);
     const aq = this.actionT > 0 ? Math.sin(Math.min(1, (0.62 - this.actionT) / .42) * Math.PI) : 0;
     if (this.pump) this.pump.position.z = this.variant === 'm870' ? aq * .085 : 0;
     if (this.boltArm) {
@@ -334,16 +340,16 @@ export class Weapon {
     p.z += this.recoil * .055 - rp * .04 + iq * .04;
     p.x += rp * .075;
 
-    this.root.position.lerp(p, Math.min(1, dt * 22));
+    this.root.position.lerp(p, Math.min(1, step * 22));
     this.rot.x = -this.recoil * .30 + this.swayY * 1.6 + rp * .55 + dp * .9 + aq * .06 + iq * .22;
     this.rot.y = -.14 + this.swayX * 1.9 - rp * .32 + iq * .82 + ip * .26;
     this.rot.z = .045 + this.swayX * .9 - Math.cos(this.bob) * .010 * bobAmt + rp * .42 + aq * .08 - iq * .55;
     this.root.rotation.set(this.rot.x, this.rot.y, this.rot.z);
 
     if (this.flashTime > 0) {
-      this.flashTime -= dt;
+      this.flashTime -= step;
       this.flash.visible = true;
-      this.flashLight.intensity *= Math.exp(-48 * dt);
+      this.flashLight.intensity *= Math.exp(-48 * step);
       const f = Math.max(.01, this.flashTime / .06);
       this.flash.children.forEach(c => { if (c.material.opacity !== undefined) c.material.opacity = f; });
       if (this.flashTime <= 0) { this.flash.visible = false; this.flashLight.intensity = 0; }
@@ -351,10 +357,10 @@ export class Weapon {
 
     for (let i = this.casings.length - 1; i >= 0; i--) {
       const c = this.casings[i];
-      if (c.delay > 0) { c.delay -= dt; if (c.delay <= 0) c.mesh.visible = true; continue; }
-      c.t += dt; c.v.y -= 3.4 * dt;
-      c.mesh.position.addScaledVector(c.v, dt);
-      c.mesh.rotation.x += c.spin.x * dt; c.mesh.rotation.y += c.spin.y * dt; c.mesh.rotation.z += c.spin.z * dt;
+      if (c.delay > 0) { c.delay -= step; if (c.delay <= 0) c.mesh.visible = true; continue; }
+      c.t += step; c.v.y -= 3.4 * step;
+      c.mesh.position.addScaledVector(c.v, step);
+      c.mesh.rotation.x += c.spin.x * step; c.mesh.rotation.y += c.spin.y * step; c.mesh.rotation.z += c.spin.z * step;
       if (c.t > 1.1) { this.gun.remove(c.mesh); this.casings.splice(i, 1); }
     }
 

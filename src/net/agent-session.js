@@ -1,14 +1,15 @@
 /* ------------------------------------------------------------------
    房主侧会话客户端（浏览器）。房主通道允许 POST/PUT —— 纯 GET 约束针对 Agent 通道。
-   · 定期把可序列化 MatchState 上报网关
-   · 定期拉取外部 Agent 提交的意图
+   · 定期把可序列化 MatchState 上报网关（带 inflight 互斥锁，杜绝请求堆积卡顿）
+   · 定期拉取外部 Agent 提交的意图（带 inflight 互斥锁 + RTT 延迟监控）
+   · 透传 llm_config，确保托管大模型可在「人 vs Agent」中一键启动
    所有网络异常都被吞掉并回报状态，绝不让 fetch 失败影响 60Hz 渲染循环。
 ------------------------------------------------------------------ */
 
 import { serialize } from '../core/match-state.js';
 
-const PUSH_INTERVAL = .30;
-const PULL_INTERVAL = .25;
+const PUSH_INTERVAL = .22;
+const PULL_INTERVAL = .18;
 
 export class AgentSession {
   constructor(gatewayUrl, hooks = {}) {
@@ -17,12 +18,16 @@ export class AgentSession {
     this.matchId = null;
     this.cursor = 0;
     this.pushAcc = 0; this.pullAcc = 0;
+    this.pushInflight = false;
+    this.pullInflight = false;
     this.online = false;
     this.lastError = null;
+    this.lastRttMs = 0;
     this.room = null;
   }
 
   async _req(path, opts = {}) {
+    const t0 = performance.now();
     const r = await fetch(this.base + path, {
       ...opts,
       signal: AbortSignal.timeout(4000),
@@ -31,6 +36,7 @@ export class AgentSession {
     const text = await r.text();
     let body;
     try { body = JSON.parse(text); } catch { body = { raw: text }; }
+    this.lastRttMs = Math.round(performance.now() - t0);
     if (!r.ok) throw new Error(body.error || `HTTP ${r.status}`);
     return body;
   }
@@ -46,12 +52,9 @@ export class AgentSession {
   }
 
   /** 创建房间，返回 { match_id, entries, spectator_url, ... }。
-      mode_cn / rules_cn / cover_nodes 仅用于生成提示词文案，默认清剿战不变。 */
+      mode_cn / rules_cn / cover_nodes / llm_config 全部正确透传。 */
   async createRoom({ mode = 'elimination', seats = [], colliders = [], totalToKill = 6,
-                     mode_cn, rules_cn, cover_nodes } = {}) {
-    // 发布平台会把 Host 改写成 sandbox 内部域名，且用 sharecode 校验链接完整性。
-    // 房主浏览器上报自己看到的公网 origin + 分享码，网关据此生成外部 Agent
-    // 能免 Cookie 直连的入口链接；本地开发（无 sharecode）行为不变。
+                     llm_config = null, mode_cn, rules_cn, cover_nodes } = {}) {
     let public_origin, share_query = '';
     if (typeof location !== 'undefined') {
       public_origin = location.origin;
@@ -62,6 +65,7 @@ export class AgentSession {
       method: 'POST',
       body: JSON.stringify({
         mode, seats, colliders, totalToKill, public_origin, share_query,
+        ...(llm_config ? { llm_config } : {}),
         ...(mode_cn ? { mode_cn } : {}),
         ...(rules_cn ? { rules_cn } : {}),
         ...(cover_nodes ? { cover_nodes } : {})
@@ -110,25 +114,32 @@ export class AgentSession {
     return list;
   }
 
-  /** 主循环里按 dt 节流调用；返回本次新收到的意图数组。 */
+  /** 主循环里按 dt 节流调用；带并发锁，绝不堆积请求。返回本次新收到的意图数组。 */
   async tick(dt, state, outcome = null) {
     this.pushAcc += dt; this.pullAcc += dt;
     const intents = [];
-    try {
-      if (this.pushAcc >= PUSH_INTERVAL) {
-        this.pushAcc = 0;
-        await this.push(state, outcome);
-        this.online = true; this.lastError = null;
-      }
-      if (this.pullAcc >= PULL_INTERVAL) {
-        this.pullAcc = 0;
-        intents.push(...await this.pull());
-      }
-    } catch (e) {
-      this.online = false;
-      this.lastError = e.message;
-      this.hooks.onError?.(e.message);
+    const tasks = [];
+    if (this.pushAcc >= PUSH_INTERVAL && !this.pushInflight) {
+      this.pushAcc = 0;
+      this.pushInflight = true;
+      tasks.push(
+        this.push(state, outcome)
+          .then(() => { this.online = true; this.lastError = null; })
+          .catch(e => { this.online = false; this.lastError = e.message; this.hooks.onError?.(e.message); })
+          .finally(() => { this.pushInflight = false; })
+      );
     }
+    if (this.pullAcc >= PULL_INTERVAL && !this.pullInflight) {
+      this.pullAcc = 0;
+      this.pullInflight = true;
+      tasks.push(
+        this.pull()
+          .then(list => { intents.push(...list); this.online = true; this.lastError = null; })
+          .catch(e => { this.online = false; this.lastError = e.message; this.hooks.onError?.(e.message); })
+          .finally(() => { this.pullInflight = false; })
+      );
+    }
+    if (tasks.length) await Promise.all(tasks);
     return intents;
   }
 

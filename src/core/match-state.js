@@ -121,8 +121,11 @@ export function makeSeatView(state, viewerSeat, opts = {}) {
     });
   }
 
+  const enemySeat = Object.keys(state.entities).find(id => id !== viewerSeat && state.entities[id]?.team !== self?.team)
+    || Object.keys(state.entities).find(id => id !== viewerSeat) || 'player';
+
   return {
-    match_id: state.matchId, seat: viewerSeat, tick: state.tick,
+    match_id: state.matchId, seat: viewerSeat, enemy_seat: enemySeat, tick: state.tick,
     status: state.status, clock_sec: Math.round(state.clockSec),
     mode: state.mode,
     self: self ? {
@@ -134,7 +137,11 @@ export function makeSeatView(state, viewerSeat, opts = {}) {
     visible, heard,
     score: state.scores || {},
     // 静态地图公开，避免 Agent 靠猜；掩体节点来自 combat-driver.js 的定义
-    map: { bounds: 12.4, cover_nodes: ['A', 'B', 'C', 'D', 'E'] },
+    map: {
+      bounds: 12.4,
+      cover_nodes: ['A', 'B', 'C', 'D', 'E'],
+      cover_coords: { A: [-7.5, -6.0], B: [7.0, -6.5], C: [-7.0, 5.5], D: [7.5, 5.0], E: [0.0, 0.0] }
+    },
     lease: opts.lease ?? null,
     operation_result: state.lastOutcome,
     links: opts.links || {}
@@ -150,13 +157,14 @@ export function renderTextBoard(view, state) {
 
   const s = view.self;
   const lines = [];
-  lines.push(`【战场简报】第 ${view.tick} tick · 状态：交战中 · 剩余 ${Math.max(0, Math.round((state.durationSec || 300) - view.clock_sec))} 秒`);
+  lines.push(`【战场简报】第 ${view.tick} tick · 状态：交战中 · 敌方席位：${view.enemy_seat || 'player'} · 剩余 ${Math.max(0, Math.round((state.durationSec || 300) - view.clock_sec))} 秒`);
   if (s) lines.push(`你在 (${s.pos[0]}, ${s.pos[1]})，朝向 ${s.yaw}，血量 ${s.hp}，弹药 ${s.ammo}，击杀 ${s.kills}。`);
+  lines.push('掩体坐标：A(-7.5,-6) · B(7,-6.5) · C(-7,5.5) · D(7.5,5) · E(0,0)');
   if (view.visible.length) {
     lines.push('视野内：');
     for (const e of view.visible)
-      lines.push(`  · ${e.id}（${e.team}） · ${bearingText(e.bearing)} · ${e.distance} 米 · 血量 ${e.hp}${e.inCover ? ' · 掩体后' : ''}`);
-  } else lines.push('视野内：无可见目标。');
+      lines.push(`  · ${e.id}（${e.team}） · 坐标 (${e.pos[0]}, ${e.pos[1]}) · ${bearingText(e.bearing)} · ${e.distance} 米 · 血量 ${e.hp}${e.inCover ? ' · 掩体后' : ''}`);
+  } else lines.push('视野内：无可见目标（可移向掩体绕线或依声源搜索）。');
   if (view.heard.length)
     for (const h of view.heard)
       lines.push(`声源：${bearingText(h.bearing)} · ${h.type} · ${(h.ageMs / 1000).toFixed(2)} 秒前（仅有方位，无精确坐标）`);
@@ -177,16 +185,28 @@ export function judge(state) {
   return 'ongoing';
 }
 
-/** 只保留可 JSON 序列化的字段，供快照上报 / SSE 推送。 */
+/** 只保留可 JSON 序列化的字段，零深拷贝开销，供高频快照上报。 */
 export function serialize(state) {
-  return JSON.parse(JSON.stringify({
+  const entities = {};
+  for (const [k, e] of Object.entries(state.entities || {})) {
+    entities[k] = {
+      id: e.id, team: e.team, kind: e.kind, name: e.name,
+      pos: { x: Number((e.pos?.x || 0).toFixed(3)), z: Number((e.pos?.z || 0).toFixed(3)) },
+      yaw: Number((e.yaw || 0).toFixed(3)),
+      hp: Math.round(e.hp ?? 100), ammo: Math.round(e.ammo ?? 30),
+      alive: !!e.alive, kills: e.kills || 0, droneIndex: e.droneIndex ?? -1
+    };
+  }
+  return {
     matchId: state.matchId, mode: state.mode, status: state.status,
-    tick: state.tick, clockSec: state.clockSec, durationSec: state.durationSec,
-    totalToKill: state.totalToKill, entities: state.entities,
-    scores: state.scores, result: state.result, resolvedReason: state.resolvedReason,
+    tick: state.tick, clockSec: Number((state.clockSec || 0).toFixed(2)),
+    durationSec: state.durationSec, totalToKill: state.totalToKill,
+    entities, scores: state.scores ? { ...state.scores } : {},
+    result: state.result ? { ...state.result } : null,
+    resolvedReason: state.resolvedReason,
     lastOutcome: state.lastOutcome,
-    events: state.events.slice(-40)
-  }));
+    events: (state.events || []).slice(-32)
+  };
 }
 
 export function hydrate(target, plain) {

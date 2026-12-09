@@ -403,15 +403,21 @@ export class LocalOpponent {
   dispose() {}
 }
 
-/* ---------------- 外部 Agent（纯 GET 意图 → 对等对手） ---------------- */
+/* ---------------- 外部 Agent（纯 GET / Fast-Path 意图 → 对等完全体对手） ---------------- */
 
 export class AgentOpponent {
-  constructor({ session, room, colliders = [], name = '外部 Agent' } = {}) {
+  constructor({ session, room, colliders = [], name = '外部 Agent', bestOf = 1 } = {}) {
     this.session = session;
     this.room = room;
     this.name = name;
     this.kind = 'agent';
-    this.tag = '外部 Agent · 纯 GET 意图';
+    this.tag = '外部 Agent · 实时战术通道';
+    this.bestOf = [1, 3, 5].includes(bestOf) ? bestOf : 1;
+    this.round = 1;
+    this.scores = { red: 0, blue: 0 };
+    this.pendingEvents = [];
+    this.allColliders = colliders || [];
+    this.colliders = filterInteriorCover(this.allColliders);
     this.driver = new AgentDriver('blue', room.lease_ms);
     this.state = createMatchState({
       matchId: room.match_id, mode: 'duel',
@@ -419,16 +425,21 @@ export class AgentOpponent {
         { seat: 'player', kind: 'human', team: 'red', name: '我' },
         { seat: 'blue', kind: 'agent', team: 'blue', name }
       ],
-      colliders, totalToKill: 1
+      colliders: this.allColliders, totalToKill: 1
     });
     this.state.status = MatchStatus.LIVE;
     this.selfHp = 100; this.oppHp = 100;
     this.status = 'live'; this.winner = null;
-    this.pos = { x: -3.2, z: -8.4 };
+    this.pos = resolveCircleColliders(-3.2, -8.4, this.allColliders, 0.45, BOUND);
+    this.vel = { x: 0, z: 0 };
+    this.crouch = 0;
     this.yaw = 0;
     this.t = 0; this.pullAcc = 0; this.pushAcc = 0;
-    this.fireT = 1.6; this.events = [];
+    this.pullInflight = false; this.pushInflight = false;
+    this.fireT = 1.2; this.stunT = 0;
+    this.events = [];
     this.lastOutcome = '对局已开始，等待你的第一条意图';
+    this.thought = '';
     this.finished = false;
   }
 
@@ -439,81 +450,145 @@ export class AgentOpponent {
     return this.session.push(this.state, this.lastOutcome);
   }
 
+  _roundPoint(winner) {
+    const need = Math.ceil(this.bestOf / 2);
+    this.scores[winner]++;
+    this.state.scores = { ...this.scores };
+    if (this.scores[winner] >= need) {
+      this._resolve(winner);
+    } else {
+      this.round++;
+      this.selfHp = 100; this.oppHp = 100;
+      this.stunT = 0; this.crouch = 0;
+      this.pos = resolveCircleColliders(-3.2, -8.4, this.allColliders, 0.45, BOUND);
+      this.vel = { x: 0, z: 0 };
+      this.lastOutcome = `第 ${this.round - 1} 回合结束（红 ${this.scores.red}:${this.scores.blue} 蓝），进入第 ${this.round} 回合`;
+      this.pendingEvents.push({ type: 'round_end', winner, round: this.round, scores: { ...this.scores } });
+    }
+  }
+
   tick(dt, self) {
     this.t += dt;
     this.pullAcc += dt; this.pushAcc += dt;
-    const ev = [];
+    const ev = this.pendingEvents.splice(0);
 
-    if (this.pullAcc >= 0.25) {
+    // 带并发互斥锁的拉取/上报，绝不堆积请求造成卡顿
+    if (this.pullAcc >= 0.18 && !this.pullInflight) {
       this.pullAcc = 0;
+      this.pullInflight = true;
       this.session.pull().then(list => {
         for (const it of list) {
           if (it.seat !== 'blue') continue;
           const r = this.driver.accept(it.intent, it.seq);
+          if (it.thought || it.intent?.thought) this.thought = it.thought || it.intent.thought;
           this.lastOutcome = r.ok
             ? `意图已执行：${it.intent.op}${it.intent.arg ? '(' + it.intent.arg + ')' : ''}`
             : `意图被拒绝：${r.reason}`;
         }
-      }).catch(() => {});
+      }).catch(() => {}).finally(() => { this.pullInflight = false; });
     }
-    if (this.pushAcc >= 0.30) {
+    if (this.pushAcc >= 0.24 && !this.pushInflight) {
       this.pushAcc = 0;
+      this.pushInflight = true;
       updateEntity(this.state, 'player', {
         pos: { x: self.x, z: self.z }, yaw: self.yaw,
         hp: this.selfHp, alive: this.selfHp > 0
       });
       updateEntity(this.state, 'blue', {
-        pos: { x: this.pos.x, z: this.pos.z },
+        pos: { x: this.pos.x, z: this.pos.z }, yaw: this.yaw,
         hp: this.oppHp, alive: this.oppHp > 0
       });
       this.state.tick++;
-      this.session.push(this.state, this.lastOutcome).catch(() => {});
+      this.state.clockSec = this.t;
+      this.session.push(this.state, this.lastOutcome)
+        .catch(() => {})
+        .finally(() => { this.pushInflight = false; });
     }
 
     if (this.status !== 'resolved') {
-      const ctl = this.driver.control(dt, {
-        pos: { x: this.pos.x, z: this.pos.z, y: 0 },
-        playerPos: { x: self.x, y: 1.7, z: self.z },
-        t: this.t, bound: BOUND, phase: 0, radius: 7
-      });
-      const d = ctl.desired;
-      const k = Math.min(1, dt * 1.9);
-      this.pos.x += (clamp(d.x, -BOUND, BOUND) - this.pos.x) * k;
-      this.pos.z += (clamp(d.z, -BOUND, BOUND) - this.pos.z) * k;
-      this.yaw = Math.atan2(self.x - this.pos.x, -(self.z - this.pos.z));
-      this.label = ctl.label;
-      this.leaseRemain = ctl.remainingMs;
-      this.expired = ctl.expired;
+      if (this.stunT > 0) {
+        this.stunT -= dt;
+        this.crouch += (0.6 - this.crouch) * Math.min(1, dt * 10);
+        this.label = '遭受 EMP 震荡 · 传感器重启中';
+      } else {
+        const ctl = this.driver.control(dt, {
+          pos: { x: this.pos.x, z: this.pos.z, y: 0 },
+          playerPos: { x: self.x, y: 1.7, z: self.z },
+          t: this.t, bound: BOUND, phase: 0, radius: 7.0
+        });
+        const d = ctl.desired;
+        const targetCrouch = ctl.crouch || 0;
+        this.crouch += (targetCrouch - this.crouch) * Math.min(1, dt * 10);
 
-      this.fireT -= dt;
-      if (this.fireT <= 0) {
-        this.fireT = Math.max(0.7, ctl.fireInterval * (1.15 + Math.random() * 0.8));
-        ev.push({ type: 'opponent_fire', from: 'blue' });
-        const dist = Math.hypot(self.x - this.pos.x, self.z - this.pos.z);
-        const chance = clamp((1 - ctl.accuracy) * 0.72 - dist * 0.012, 0.12, 0.68);
-        if (Math.random() < chance) {
-          const dmg = 9 + Math.random() * 7;
-          this.selfHp = Math.max(0, this.selfHp - dmg);
-          ev.push({ type: 'incoming_hit', damage: dmg });
-          if (this.selfHp <= 0) this._resolve('blue');
+        // 平滑速度 + 真实碰撞避障（与内置算法同等级物理手感，杜绝穿墙瞬移）
+        const tx = clamp(d.x, -BOUND, BOUND) - this.pos.x;
+        const tz = clamp(d.z, -BOUND, BOUND) - this.pos.z;
+        const td = Math.hypot(tx, tz);
+        const maxSpeed = (ctl.fireMode === 'aggressive' ? 4.4 : 3.9) * (1 - this.crouch * 0.25);
+        const targetVx = td > 0.14 ? (tx / td) * Math.min(maxSpeed, td * 3.4) : 0;
+        const targetVz = td > 0.14 ? (tz / td) * Math.min(maxSpeed, td * 3.4) : 0;
+        const accel = 1 - Math.exp(-9.5 * dt);
+        this.vel.x += (targetVx - this.vel.x) * accel;
+        this.vel.z += (targetVz - this.vel.z) * accel;
+
+        const moved = resolveCircleColliders(
+          this.pos.x + this.vel.x * dt,
+          this.pos.z + this.vel.z * dt,
+          this.allColliders,
+          0.45,
+          BOUND
+        );
+        this.pos.x = moved.x;
+        this.pos.z = moved.z;
+        this.yaw = Math.atan2(self.x - this.pos.x, -(self.z - this.pos.z));
+        this.label = ctl.label;
+        if (ctl.thought) this.thought = ctl.thought;
+        this.leaseRemain = ctl.remainingMs;
+        this.expired = ctl.expired;
+
+        // 视线遮挡判定：绝不隔墙开黑枪，并附带真实弹道落点
+        const blocked = this.colliders.length > 0 && segmentBlocked(this.pos, self, this.colliders);
+        this.fireT -= dt;
+        if (this.fireT <= 0 && !blocked) {
+          this.fireT = Math.max(0.65, ctl.fireInterval * (0.95 + Math.random() * 0.45));
+          const spread = ctl.accuracy * 0.85;
+          const hitTarget = {
+            x: self.x + (Math.random() - 0.5) * spread,
+            y: (self.y ?? 1.6) - 0.12 + (Math.random() - 0.5) * 0.26,
+            z: self.z + (Math.random() - 0.5) * spread
+          };
+          ev.push({ type: 'opponent_fire', from: 'blue', to: hitTarget });
+          const dist = Math.hypot(self.x - this.pos.x, self.z - this.pos.z);
+          const chance = clamp((1 - ctl.accuracy) * 0.72 - dist * 0.013, 0.14, 0.68);
+          if (Math.random() < chance) {
+            const dmg = 9 + Math.random() * 6.5;
+            this.selfHp = Math.max(0, this.selfHp - dmg);
+            ev.push({ type: 'incoming_hit', damage: dmg });
+            if (this.selfHp <= 0) this._roundPoint('blue');
+          }
         }
       }
     }
 
+    const rttTxt = this.session.lastRttMs ? ` · ${this.session.lastRttMs}ms` : '';
+    const displayLabel = this.status === 'resolved' ? '对局结束'
+      : this.thought ? `${this.label || '战术执行'} · 「${this.thought}」`
+        : this.driver.connected ? (this.label || '正在执行意图')
+          : '等待外部 Agent 提交第一条意图';
+
     return {
       status: this.status, winner: this.winner,
+      round: this.round, bestOf: this.bestOf, scores: { ...this.scores },
       self: { hp: this.selfHp, alive: this.selfHp > 0, joined: true },
       opponent: {
-        pose: { x: this.pos.x, z: this.pos.z, y: 0, yaw: this.yaw, firing: false },
+        pose: { x: this.pos.x, z: this.pos.z, y: 0, yaw: this.yaw, crouch: this.crouch, firing: false },
         hp: this.oppHp, alive: this.oppHp > 0,
         joined: this.driver.connected, name: this.name, kind: 'agent'
       },
       events: ev,
-      label: this.status === 'resolved' ? '对局结束'
-        : this.driver.connected ? (this.label || '正在执行意图')
-          : '等待外部 Agent 提交第一条意图',
-      lease: this.expired ? '动作租约到期 · 自动固守'
-        : this.driver.connected ? `动作租约剩余 ${(this.leaseRemain / 1000).toFixed(1)} 秒` : '尚未接入',
+      label: displayLabel,
+      lease: this.expired ? `动作租约到期 · 自动固守${rttTxt}`
+        : this.driver.connected ? `动作租约剩余 ${(this.leaseRemain / 1000).toFixed(1)} 秒${rttTxt}` : `等待指令${rttTxt}`,
       online: this.session.online
     };
   }
@@ -523,16 +598,19 @@ export class AgentOpponent {
     this.status = 'resolved'; this.winner = winner;
   }
 
-  applyExplosion(center, radius, maxDmg) {
+  applyExplosion(center, radius, maxDmg, stunSec = 0) {
     if (this.status === 'resolved') return;
     const dist = Math.hypot(this.pos.x - center.x, this.pos.z - center.z);
-    if (dist <= radius) this.reportHit(Math.round(maxDmg * (1 - (dist / radius) * 0.7)));
+    if (dist <= radius) {
+      if (stunSec > 0) this.stunT = Math.max(this.stunT, stunSec);
+      this.reportHit(Math.round(maxDmg * (1 - (dist / radius) * 0.7)));
+    }
   }
 
   reportHit(damage) {
     if (this.status === 'resolved') return Promise.resolve({ duplicate: true });
     this.oppHp = Math.max(0, this.oppHp - (Number(damage) || 0));
-    if (this.oppHp <= 0) this._resolve('red');
+    if (this.oppHp <= 0) this._roundPoint('red');
     return Promise.resolve({ hit: true, opponent_hp: this.oppHp, status: this.status });
   }
   reportFire() { return Promise.resolve({}); }

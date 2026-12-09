@@ -259,20 +259,36 @@ export class PostFX {
     this.mComposite = sm(COMPOSITE_FS, {
       tScene: { value: null }, tWeapon: { value: null }, tAO: { value: null },
       tBloom: { value: null }, tGod: { value: null },
-      uExposure: { value: 1.12 }, uBloomStr: { value: .26 }, uGodStr: { value: .14 },
-      uAOStr: { value: 1 }, uSaturation: { value: 1.10 },
+      uExposure: { value: 1.35 }, uBloomStr: { value: .26 }, uGodStr: { value: .14 },
+      uAOStr: { value: 1 }, uSaturation: { value: 1.08 }, uGamma: { value: 1.15 },
       uGodTint: { value: new THREE.Color(1.0, .87, .70) }
     });
     this.mPresent = sm(PRESENT_FS, {
       tSrc: { value: null }, uRes: { value: new THREE.Vector2() },
-      uTime: { value: 0 }, uCA: { value: .0013 }, uVignette: { value: .46 },
-      uGrain: { value: .015 }, uFade: { value: 1 }
+      uTime: { value: 0 }, uCA: { value: .0013 }, uVignette: { value: .22 },
+      uGrain: { value: .012 }, uFade: { value: 1 }
     });
 
     this.sun = new THREE.Vector3(0, 1, 0);
+    this._sunNDC = new THREE.Vector3();
     this.quality = 'high';
+    this.baseExposure = 1.35;
     this.punchCA = 0; this.punchExp = 0;
     this.resize();
+  }
+
+  /** 运行时调整玩家自定义画面参数（曝光亮度 / 暗部提亮 / 暗角） */
+  setVisuals({ brightness, shadowLift, vignette } = {}) {
+    if (Number.isFinite(brightness)) {
+      this.baseExposure = Math.min(2.4, Math.max(0.6, Number(brightness)));
+      this.mComposite.uniforms.uExposure.value = this.baseExposure + this.punchExp;
+    }
+    if (Number.isFinite(shadowLift)) {
+      this.mComposite.uniforms.uGamma.value = Math.min(1.8, Math.max(0.7, Number(shadowLift)));
+    }
+    if (Number.isFinite(vignette)) {
+      this.mPresent.uniforms.uVignette.value = Math.min(0.9, Math.max(0, Number(vignette)));
+    }
   }
 
   /** 爆炸 / EMP / 重创瞬间的电影级色差与曝光冲击反馈 */
@@ -283,13 +299,13 @@ export class PostFX {
 
   setQuality(q) {
     this.quality = q;
-    const defs = { low: 8, high: 16, ultra: 24 }[q] ?? 16;
+    const defs = { low: 6, high: 10, ultra: 16 }[q] ?? 10;
     this.mSSAO.defines.SSAO_SAMPLES = defs;
     this.mSSAO.needsUpdate = true;
-    this.mGod.defines.GOD_SAMPLES = q === 'low' ? 16 : q === 'ultra' ? 48 : 32;
+    this.mGod.defines.GOD_SAMPLES = q === 'low' ? 12 : q === 'ultra' ? 32 : 20;
     this.mGod.needsUpdate = true;
     this.mComposite.uniforms.uAOStr.value = q === 'low' ? 0 : 1;
-    this.mPresent.uniforms.uGrain.value = q === 'low' ? .010 : .015;
+    this.mPresent.uniforms.uGrain.value = q === 'low' ? .010 : .014;
     this.resize();
   }
 
@@ -306,7 +322,8 @@ export class PostFX {
     this.sceneRT.depthTexture.format = THREE.DepthFormat;
     this.sceneRT.depthTexture.type = THREE.UnsignedIntType;
 
-    this.weaponRT = rt(W, H, { type: THREE.HalfFloatType, depthBuffer: true, samples: 4 });
+    // 取消高开销 4x MSAA HalfFloat RT，交由末尾 FXAA 统一抗锯齿，显著提升帧率稳定性
+    this.weaponRT = rt(W, H, { type: THREE.HalfFloatType, depthBuffer: true });
     this.aoRT = rt(halfW, halfH);
     this.aoTmp = rt(halfW, halfH);
     this.brightRT = rt(qW, qH, { type: THREE.HalfFloatType });
@@ -367,10 +384,11 @@ export class PostFX {
     this.mBright.uniforms.tWeapon.value = this.weaponRT.texture;
     this.blit(this.mBright, this.brightRT);
 
-    // ---------- 5. bloom: two separable gaussian rounds ----------
+    // ---------- 5. bloom: separable gaussian rounds ----------
     let src = this.brightRT, dstA = this.blurA, dstB = this.blurB;
-    for (let i = 0; i < 2; i++) {
-      const rad = i === 0 ? .55 : 1.05;
+    const bloomRounds = q === 'ultra' ? 2 : 1;
+    for (let i = 0; i < bloomRounds; i++) {
+      const rad = i === 0 ? .75 : 1.15;
       this.mBlur.uniforms.tSrc.value = src.texture;
       this.mBlur.uniforms.uDir.value.set(1 / dstA.width, 0);
       this.mBlur.uniforms.uRadius.value = rad;
@@ -384,7 +402,7 @@ export class PostFX {
     this.bloomTex = src.texture;
 
     // ---------- 6. volumetric god rays ----------
-    const sunNDC = this.sun.clone().project(this.camera);
+    const sunNDC = this._sunNDC.copy(this.sun).project(this.camera);
     const sx = sunNDC.x * .5 + .5, sy = sunNDC.y * .5 + .5;
     const onScreen = sunNDC.z < 1 && sx > -.35 && sx < 1.35 && sy > -.35 && sy < 1.35;
     this.mGod.uniforms.uSun.value.set(sx, sy);

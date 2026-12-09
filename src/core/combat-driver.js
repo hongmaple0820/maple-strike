@@ -4,8 +4,8 @@
    这是「一次决策管多帧」的支点：外部 Agent 不能逐帧控制，只能续约一个语义意图。
 ------------------------------------------------------------------ */
 
-export const DEFAULT_LEASE_MS = 1500;
-export const INTENT_RATE_LIMIT = 2;              // 每席位每秒最多 2 次
+export const DEFAULT_LEASE_MS = 5000;
+export const INTENT_RATE_LIMIT = 5;              // 每席位每秒最多 5 次
 export const HOLD_INTENT = Object.freeze({ op: 'hold', arg: '', expired: true });
 
 /** 意图白名单。arg 由 validateIntent 逐项校验，服务端绝不执行表外操作。 */
@@ -24,12 +24,18 @@ export const COVER_NODES = Object.freeze({
   D: { x: 7.5, z: 5.0 },   E: { x: 0.0, z: 0.0 }
 });
 
-const SAFE_ARG = /^[\p{L}\p{N}_.,:\-]{0,64}$/u;
+const SAFE_ARG = /^[\p{L}\p{N}_.,:\-\s]{0,64}$/u;
 const SEAT_ARG = /^[a-z0-9_]{1,32}$/;
 
 function num(v, lo, hi) {
   const n = Number(v);
   return Number.isFinite(n) && n >= lo && n <= hi;
+}
+
+/** 清洗可选的战术思考字段（仅供 HUD / 观战展示，不参与执行）。 */
+export function sanitizeThought(v) {
+  if (v === undefined || v === null) return '';
+  return String(v).replace(/[<>&"'`\r\n]/g, '').trim().slice(0, 64);
 }
 
 /**
@@ -38,35 +44,43 @@ function num(v, lo, hi) {
  */
 export function validateIntent(raw) {
   if (!raw || typeof raw !== 'object') return { ok: false, reason: '意图格式无效' };
-  const op = String(raw.op ?? '').trim();
+  const op = String(raw.op ?? '').trim().toLowerCase();
   if (!Object.prototype.hasOwnProperty.call(INTENT_OPS, op))
     return { ok: false, reason: '意图不在白名单内：' + op };
   const arg = String(raw.arg ?? '').trim();
   if (!SAFE_ARG.test(arg)) return { ok: false, reason: '参数含非法字符或超长' };
+  const thought = sanitizeThought(raw.thought);
+  const attach = intent => (thought ? { ...intent, thought } : intent);
 
   if (INTENT_OPS[op].arg === 'empty' && arg !== '')
     return { ok: false, reason: '该意图不接受参数' };
 
-  if (op === 'move_to' && arg !== '') {
+  if (op === 'move_to') {
+    if (arg === '') return { ok: false, reason: 'move_to 需要掩体节点 A—E 或坐标 x,z' };
     if (Object.prototype.hasOwnProperty.call(COVER_NODES, arg.toUpperCase())) {
-      return { ok: true, intent: { op, arg: arg.toUpperCase() } };
+      return { ok: true, intent: attach({ op, arg: arg.toUpperCase() }) };
     }
-    const p = arg.split(',');
+    const p = arg.split(',').map(s => s.trim());
     if (p.length !== 2 || !num(p[0], -12.4, 12.4) || !num(p[1], -12.4, 12.4))
       return { ok: false, reason: 'move_to 参数应为 A—E 或 x,z（±12.4）' };
-    return { ok: true, intent: { op, arg: `${Number(p[0])},${Number(p[1])}` } };
+    return { ok: true, intent: attach({ op, arg: `${Number(p[0])},${Number(p[1])}` }) };
   }
 
-  if (op === 'engage' && !SEAT_ARG.test(arg))
-    return { ok: false, reason: 'engage 需要合法席位标识' };
+  if (op === 'engage') {
+    const target = arg.toLowerCase();
+    if (!SEAT_ARG.test(target))
+      return { ok: false, reason: 'engage 需要合法席位标识' };
+    return { ok: true, intent: attach({ op, arg: target }) };
+  }
 
-  if (op === 'reposition' && arg !== '') {
-    const p = arg.split(',');
+  if (op === 'reposition') {
+    const p = arg.split(',').map(s => s.trim());
     if (p.length !== 2 || !num(p[0], -3.15, 3.15) || !num(p[1], 0, 18))
       return { ok: false, reason: 'reposition 参数应为 弧度,米' };
+    return { ok: true, intent: attach({ op, arg: `${Number(p[0])},${Number(p[1])}` }) };
   }
 
-  return { ok: true, intent: { op, arg } };
+  return { ok: true, intent: attach({ op, arg }) };
 }
 
 /** 把意图解析成执行器可直接用的目标点 / 布尔标志。 */

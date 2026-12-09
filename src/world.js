@@ -125,7 +125,7 @@ export function buildWorld(renderer, scene, quality = 'high', mapId = 'section07
   root.add(sun, sun.target);
 
   root.add(new THREE.HemisphereLight(cfg.hemiSky, cfg.hemiGround, cfg.hemiIntensity));
-  const fill = new THREE.DirectionalLight(cfg.hemiSky, 0.72);
+  const fill = new THREE.DirectionalLight(cfg.hemiSky, 0.96);
   fill.position.set(-18, 12, 16); root.add(fill);
 
   /* ---------------- shared helpers ---------------- */

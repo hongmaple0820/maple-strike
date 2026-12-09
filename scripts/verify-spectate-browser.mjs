@@ -131,7 +131,7 @@ const SNAP = '(function(){ var s = window.__section07; return { st: s.state, sp:
 
 let A;
 try {
-  A = await makeBrowser(9426, 'spec');
+  A = await makeBrowser(Number(process.env.CDP_PORT || 9236), 'spec');
 
   /* ---- 1. 作战准备出现第五张卡 ---- */
   await A.navigate(BASE + '/index.html?q=low');

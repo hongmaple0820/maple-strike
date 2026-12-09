@@ -17,6 +17,7 @@
   "scripts": {
     "start": "node server/standalone.mjs",
     "gateway": "node server/agent-gateway.mjs",
+    "verify:fastpath": "node scripts/verify-fastpath-and-engine.mjs",
     "verify:protocol": "node scripts/verify-agent-loop.mjs",
     "verify:duel": "node scripts/verify-duel.mjs",
     "verify:live": "node scripts/verify-live.mjs",

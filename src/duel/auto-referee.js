@@ -152,7 +152,19 @@ export class AutoReferee {
           playerPos: { x: foePos.x, y: 1.7, z: foePos.z },
           t: this.t, bound: BOUND, phase: seat === 'red' ? 0 : 1.7, radius: 7
         });
-        desired = ctl.desired; accuracy = ctl.accuracy;
+        // 平滑移动 + 真实碰撞避障（修复过去直接瞬移到目标掩体的 bug）
+        const tx = clamp(ctl.desired.x, -BOUND, BOUND) - self.x;
+        const tz = clamp(ctl.desired.z, -BOUND, BOUND) - self.z;
+        const td = Math.hypot(tx, tz);
+        const maxStep = (ctl.fireMode === 'aggressive' ? 4.8 : 4.3) * DT;
+        let nx = self.x, nz = self.z;
+        if (td > 0.08) {
+          const step = Math.min(maxStep, td);
+          nx = self.x + (tx / td) * step;
+          nz = self.z + (tz / td) * step;
+        }
+        desired = resolveCircleColliders(nx, nz, st.colliders || [], 0.45, BOUND);
+        accuracy = ctl.accuracy;
         fireInterval = ctl.fireInterval;
         // control() 只在租约到期时更新 lastLabel；活跃意图按模式现算观战标签
         const r = resolveIntent(brain.lease.current());
@@ -160,6 +172,7 @@ export class AutoReferee {
           : r.mode === 'move' ? '正在向 ' + (r.label || '目标点') + ' 转移'
           : r.mode === 'engage' ? '正在压制 ' + (r.seat || '目标')
           : r.mode === 'vector' ? '正在机动 ' + (r.distance ?? 0) + ' 米'
+          : r.mode === 'reload' ? '正在换弹调整火力'
           : '固守当前位置';
       } else {
         const ctl = this.brains.get(seat).control(DT, self, foePos, e[seat].hp, st.colliders || []);
@@ -238,6 +251,7 @@ export class AutoReferee {
 
     // 3) 时限判和
     if (st.clockSec >= st.durationSec) { this.resolve(null, TERMINAL.TIMEOUT); return; }
+    try { this.m.onTick?.(); } catch (_) {}
   }
 
   resolve(loser, reason = TERMINAL.WIN) {
@@ -254,6 +268,7 @@ export class AutoReferee {
     }
     st.lastOutcome = '对局结束：' + st.resolvedReason;
     pushEvent(st, 'resolved', st.result);
+    try { this.m.onTick?.(); } catch (_) {}
     try { this.m.onResolved?.(st.result); } catch (_) {}
     this.stop();
   }

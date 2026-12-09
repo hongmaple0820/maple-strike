@@ -249,12 +249,13 @@ export class AudioEngine {
     const c = this.ctx;
     const src = c.createBufferSource(); src.buffer = this.noiseBuf; src.loop = true;
     const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 240; f.Q.value = .4;
-    const g = c.createGain(); g.gain.value = .045;
-    src.connect(f); f.connect(g); g.connect(this.bus); src.start();
+    const g = c.createGain(); g.gain.value = .045 * this.ambienceVolume;
+    src.connect(f); f.connect(g); g.connect(this.master); src.start();
     const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = 51;
     const o2 = c.createOscillator(); o2.type = 'sine'; o2.frequency.value = 102.5;
-    const hg = c.createGain(); hg.gain.value = .012;
-    o.connect(hg); o2.connect(hg); hg.connect(this.bus); o.start(); o2.start();
+    const hg = c.createGain(); hg.gain.value = .012 * this.ambienceVolume;
+    o.connect(hg); o2.connect(hg); hg.connect(this.master); o.start(); o2.start();
     this.amb = g;
+    this.humGain = hg;
   }
 }

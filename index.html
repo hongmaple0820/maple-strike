@@ -231,12 +231,13 @@
     color:var(--ink);border:1px solid rgba(255,255,255,.26);font-size:11px;letter-spacing:.04em;touch-action:none}
   .tbtn.fire{grid-column:span 2;width:116px;height:52px;background:rgba(214,75,60,.45);border-color:rgba(214,75,60,.85);color:#fff}
 
-  /* 全屏遮罩与大厅 */
+  /* 全屏遮罩与大厅（适度通透，便于实时预览 3D 场景亮度） */
   .screen{position:absolute;inset:0;display:none;align-items:center;justify-content:center;
-    background:radial-gradient(ellipse at 50% 45%,rgba(6,8,9,.72),rgba(3,4,5,.94));
-    backdrop-filter:blur(7px);pointer-events:auto;z-index:10;overflow-y:auto}
-  #bootscreen{background:linear-gradient(90deg,rgba(4,6,8,.94) 0%,rgba(4,6,8,.84) 42%,rgba(4,6,8,.42) 74%,rgba(4,6,8,.16) 100%);
-    backdrop-filter:blur(2px)}
+    background:radial-gradient(ellipse at 50% 45%,rgba(8,11,14,.56),rgba(5,7,10,.82));
+    backdrop-filter:blur(5px);pointer-events:auto;z-index:10;overflow-y:auto}
+  #bootscreen{background:linear-gradient(90deg,rgba(6,9,12,.88) 0%,rgba(6,9,12,.72) 44%,rgba(6,9,12,.28) 76%,rgba(6,9,12,.08) 100%);
+    backdrop-filter:blur(1.5px)}
+  #pausescreen{background:radial-gradient(ellipse at 50% 45%,rgba(6,9,12,.42),rgba(4,6,9,.72));backdrop-filter:blur(3px)}
   .screen.on{display:flex}
   .frame{width:min(920px,92vw);padding:22px 0}
 
@@ -388,58 +389,7 @@
   .srow input[type=text]{background:#070a0d;border:1px solid var(--hair);color:var(--ink);padding:6px 10px;font-size:11px;width:190px;outline:none}
   .srow .sval{font-family:Consolas,monospace;font-size:11px;color:var(--accent);min-width:46px;text-align:right}
 
-  /* 关于页：仅用现有色调变量排版，二维码为上游提供的静态素材 */
-  .aboutbox{width:min(760px,94vw)}
-  .abouth{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
-  .aboutver{font-size:11px;color:var(--accent)}
-  .aboutlede{font-size:11px;line-height:1.85;color:var(--dim);margin:12px 0 18px}
-  .aboutgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:10px 0 18px}
-  .aboutcard{border:1px solid var(--hair);background:rgba(255,255,255,.025);padding:10px 12px}
-  .aboutcard b{display:block;font-size:11px;font-weight:500;margin:5px 0 3px}
-  .aboutcard p{font-size:10px;color:var(--dim);line-height:1.6}
-  .aboutattr{border:1px solid var(--hair);background:rgba(0,0,0,.3);padding:12px 14px;
-    font-size:10.5px;line-height:1.9;color:var(--ink);margin:10px 0 18px}
-  .aboutattr i{font-style:normal;color:var(--accent)}
-  .aboutlic{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 18px}
-  .aboutlic>div{border:1px solid var(--hair);padding:10px 12px}
-  .aboutlic h4{font-size:11px;font-weight:500;color:var(--accent);margin-bottom:6px}
-  .aboutlic p{font-size:10px;line-height:1.65;color:var(--dim)}
-  .aboutcontact{display:grid;grid-template-columns:repeat(2,1fr);gap:6px 14px;
-    font-size:10.5px;line-height:1.6;margin:10px 0 14px}
-  .aboutcontact b{color:var(--accent2);font-weight:400;display:inline-block;min-width:68px}
-  .aboutcontact a{color:var(--ink);text-decoration:none;border-bottom:1px solid var(--hair)}
-  .aboutcontact a:hover{color:var(--accent);border-color:var(--accent)}
-  .aboutqr{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;text-align:center;margin:8px 0 14px}
-  .aboutqr>div{background:rgba(255,255,255,.03);border:1px solid var(--hair);border-radius:8px;padding:8px}
-  .aboutqr img{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:6px;background:#fff}
-  .aboutqr span{display:block;font-size:10px;margin-top:6px;color:var(--ink)}
-  .aboutfoot{border-top:1px solid var(--hair);padding-top:12px;font-size:9.5px;
-    line-height:1.7;color:rgba(255,255,255,.42)}
-  @media(max-width:640px){.aboutgrid,.aboutlic,.aboutcontact,.aboutqr{grid-template-columns:1fr}}
 
-  /* 版本更新 / 路线图 */
-  .updbox{width:min(760px,94vw)}
-  .updhead{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
-  .updver{font-family:Consolas,monospace;font-size:12px;color:var(--accent)}
-  .updlede{font-size:11px;line-height:1.85;color:var(--dim);margin:12px 0 18px}
-  .updsec{border-left:2px solid var(--accent);padding-left:10px;margin:18px 0 10px;
-    font-size:12px;color:var(--ink);letter-spacing:.04em}
-  .updsec.road{border-color:var(--accent2)}
-  .updsec.notice{border-color:var(--ok)}
-  .updlist{display:flex;flex-direction:column;gap:8px}
-  .updrow{display:flex;gap:12px;border:1px solid var(--hair);background:rgba(255,255,255,.025);padding:10px 12px}
-  .updrow .no{font-family:Consolas,monospace;font-size:11px;color:var(--accent);min-width:22px}
-  .updrow.road .no{color:var(--accent2)}
-  .updrow b{display:block;font-size:11px;font-weight:500;margin-bottom:3px}
-  .updrow p{font-size:10px;color:var(--dim);line-height:1.65}
-  .updtag{display:inline-block;font-family:Consolas,monospace;font-size:9px;padding:1px 6px;
-    border:1px solid var(--hair);color:var(--dim);margin-left:8px;vertical-align:middle}
-  .updtag.done{color:var(--ok);border-color:rgba(111,207,151,.4)}
-  .updnotice{border:1px solid rgba(111,207,151,.3);background:rgba(111,207,151,.06);
-    padding:11px 13px;font-size:10px;line-height:1.75;color:var(--dim)}
-  .updnotice b{display:block;font-size:11px;color:var(--ok);font-weight:500;margin-bottom:4px}
-  .updfoot{border-top:1px solid var(--hair);padding-top:12px;margin-top:18px;
-    font-size:9.5px;color:var(--dim);line-height:1.7}
   .statgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0}
   .statbox{border:1px solid var(--hair);background:rgba(255,255,255,.025);padding:10px 12px}
   .statbox .v{font-size:22px;font-weight:300;margin-top:4px;color:var(--ink)}
@@ -830,15 +780,23 @@
       </div>
 
       <div class="credcard" id="invitePromptCard">
-        <div class="credhead"><span class="ct" id="invitePromptLabel">任务提示词</span><span class="cs" id="inviteExpire">—</span></div>
+        <div class="credhead"><span class="ct" id="invitePromptLabel">任务提示词（含最高权限免询问声明）</span><span class="cs" id="inviteExpire">—</span></div>
         <textarea class="credval" id="invitePrompt" readonly spellcheck="false">正在生成…</textarea>
-        <div class="credrow"><button id="copyPrompt">复制提示词</button></div>
+        <div class="credrow">
+          <button id="copyPrompt">复制提示词</button>
+          <button id="copyFastAct" style="display:none">复制直连 URL（免换签名）</button>
+          <button id="copyCli" style="display:none">复制 Curl 快捷命令</button>
+          <button id="inviteOpenLLM" style="display:none">配置托管大模型</button>
+        </div>
       </div>
 
       <div class="credcard" id="invitePromptCard2" style="display:none">
         <div class="credhead"><span class="ct" id="invitePromptLabel2">任务提示词 · 蓝方</span></div>
         <textarea class="credval" id="invitePrompt2" readonly spellcheck="false">正在生成…</textarea>
-        <div class="credrow"><button id="copyPrompt2">复制提示词</button></div>
+        <div class="credrow">
+          <button id="copyPrompt2">复制提示词</button>
+          <button id="copyFastAct2" style="display:none">复制蓝方直连 URL</button>
+        </div>
       </div>
 
       <div class="credcard" id="inviteWatchCard">
@@ -862,9 +820,13 @@
       <h1>已暂停</h1>
       <div class="tagline">指针已释放，一切静止，等待你的指令。</div>
       <div class="rule"></div>
+      <div class="pausequick">
+        <div class="pqitem"><label>画面亮度</label><input type="range" id="pauseBright" min="0.7" max="2.2" step="0.05"><span class="sval" id="pauseBrightVal">135%</span></div>
+        <div class="pqitem"><label>主音量</label><input type="range" id="pauseVol" min="0" max="1" step="0.05"><span class="sval" id="pauseVolVal">80%</span></div>
+      </div>
       <div class="deploy">
         <button id="resumebtn">继续</button>
-        <button class="ghost" id="pauseSettings">战术设置</button>
+        <button class="ghost" id="pauseSettings">全部设置</button>
         <div class="q"><span>画质</span><button data-q="low">低</button><button data-q="high" class="sel">高</button><button data-q="ultra">极高</button></div>
         <button class="ghost" id="restartbtn">重开任务</button>
         <button class="ghost" id="lobbybtn">返回大厅</button>
@@ -914,13 +876,28 @@
   <!-- 战术设置模态框 -->
   <div class="modal" id="settingsModal">
     <div class="mbox">
-      <div class="mhead"><h2>战术设置</h2><button class="ghost" data-close="settingsModal">关闭</button></div>
+      <div class="mhead"><h2>战术设置 · 画面 / 音频 / 操控</h2><button class="ghost" data-close="settingsModal">关闭</button></div>
+      <div class="spresets">
+        <button class="ghost" id="visPresetBright">明亮竞技预设</button>
+        <button class="ghost" id="visPresetBalanced">通透标准预设</button>
+        <button class="ghost" id="visPresetCinema">电影暗调预设</button>
+        <button class="ghost" id="resetSettingsBtn" style="margin-left:auto">恢复默认设置</button>
+      </div>
+      <div class="ssec">画面与准星</div>
+      <div class="srow"><label>画面亮度（曝光增益）</label><div style="display:flex;align-items:center;gap:10px"><input type="range" id="setBright" min="0.7" max="2.2" step="0.05"><span class="sval" id="setBrightVal">135%</span></div></div>
+      <div class="srow"><label>暗部提亮（阴影通透度）</label><div style="display:flex;align-items:center;gap:10px"><input type="range" id="setShadowLift" min="0.8" max="1.6" step="0.05"><span class="sval" id="setShadowLiftVal">115%</span></div></div>
+      <div class="srow"><label>屏幕边缘暗角</label><div style="display:flex;align-items:center;gap:10px"><input type="range" id="setVignette" min="0" max="0.85" step="0.05"><span class="sval" id="setVignetteVal">22%</span></div></div>
+      <div class="srow"><label>准星配色</label><div class="ccolors" id="setCrossColors"></div></div>
+      <div class="ssec">音频混音</div>
+      <div class="srow"><label>主音量</label><div style="display:flex;align-items:center;gap:10px"><input type="range" id="setVol" min="0" max="1" step="0.05"><span class="sval" id="setVolVal">80%</span></div></div>
+      <div class="srow"><label>战斗音效（枪声/爆炸/命中）</label><div style="display:flex;align-items:center;gap:10px"><input type="range" id="setSfxVol" min="0" max="1" step="0.05"><span class="sval" id="setSfxVolVal">90%</span></div></div>
+      <div class="srow"><label>战场环境声（风声/底噪）</label><div style="display:flex;align-items:center;gap:10px"><input type="range" id="setAmbVol" min="0" max="1" step="0.05"><span class="sval" id="setAmbVolVal">45%</span></div></div>
+      <div class="srow"><label>全局静音</label><button class="ghost" id="setMuted">关</button></div>
+      <div class="ssec">操控与显示</div>
       <div class="srow"><label>生涯代号</label><input type="text" id="setCallsign" maxlength="16" placeholder="特工代号"></div>
       <div class="srow"><label>鼠标灵敏度</label><div style="display:flex;align-items:center;gap:10px"><input type="range" id="setSens" min="0.2" max="2.5" step="0.05"><span class="sval" id="setSensVal">1.00</span></div></div>
       <div class="srow"><label>开镜灵敏度倍率</label><div style="display:flex;align-items:center;gap:10px"><input type="range" id="setAds" min="0.3" max="1.2" step="0.05"><span class="sval" id="setAdsVal">0.85</span></div></div>
       <div class="srow"><label>视野 FOV</label><div style="display:flex;align-items:center;gap:10px"><input type="range" id="setFov" min="60" max="105" step="1"><span class="sval" id="setFovVal">74°</span></div></div>
-      <div class="srow"><label>主音量</label><div style="display:flex;align-items:center;gap:10px"><input type="range" id="setVol" min="0" max="1" step="0.05"><span class="sval" id="setVolVal">80%</span></div></div>
-      <div class="srow"><label>静音</label><button class="ghost" id="setMuted">关</button></div>
       <div class="srow"><label>反转 Y 轴</label><button class="ghost" id="setInvert">关</button></div>
       <div class="srow"><label>伤害数字飘字</label><button class="ghost" id="setDmgNum">开</button></div>
       <div class="srow"><label>性能信息（FPS）</label><button class="ghost" id="setFps">开</button></div>
@@ -985,7 +962,9 @@
       <div class="srow"><label>战术风格偏好</label><input type="text" id="llmStyle" placeholder="激进突击 / 掩体架枪 / 游击包抄"></div>
       <div class="deploy" style="margin-top:14px">
         <button id="saveLLMBtn">保存配置</button>
-        <button class="ghost" id="presetOllama">填入本地 Ollama 预设</button>
+        <button class="ghost" id="presetDeepSeek">DeepSeek 预设</button>
+        <button class="ghost" id="presetQwen">通义千问预设</button>
+        <button class="ghost" id="presetOllama">本地 Ollama 预设</button>
       </div>
     </div>
   </div>

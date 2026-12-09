@@ -14,7 +14,7 @@ import { DuelSession } from './duel/duel-session.js';
 import { NetworkOpponent, LocalOpponent, AgentOpponent, AI_PERSONAS } from './duel/duel-driver.js';
 import { Soldier } from './duel/soldier.js';
 import { ARSENAL, MAX_GRENADES } from './arsenal.js';
-import { loadSettings, saveSettings } from './settings.js';
+import { loadSettings, saveSettings, DEFAULTS as SETTINGS_DEFAULTS, CROSSHAIR_COLORS } from './settings.js';
 import { Career, MEDALS } from './career.js';
 import { renderBattleCard } from './battle-card.js';
 import { getMapConfig } from './maps.js';
@@ -68,6 +68,8 @@ const dom = {
   inviteSpectator: $('inviteSpectator'), inviteSeat: $('inviteSeat'), inviteExpire: $('inviteExpire'),
   inviteStatus: $('invitestatus'), inviteStart: $('inviteStart'), inviteBack: $('inviteBack'),
   copyEntry: $('copyEntry'), copyPrompt: $('copyPrompt'), copySpectator: $('copySpectator'),
+  copyFastAct: $('copyFastAct'), copyCli: $('copyCli'), inviteOpenLLM: $('inviteOpenLLM'),
+  copyFastAct2: $('copyFastAct2'),
   inviteTitle: $('inviteTitle'), inviteDesc: $('inviteDesc'), inviteSteps: $('inviteSteps'),
   inviteEntryLabel: $('inviteEntryLabel'), invitePromptCard: $('invitePromptCard'),
   invitePromptLabel: $('invitePromptLabel'),
@@ -96,12 +98,24 @@ const dom = {
   skinGrid: $('skinGrid'), medalGrid: $('medalGrid'),
   plazaRooms: $('plazaRooms'), qmStatus: $('qmStatus'), quickMatchBtn: $('quickMatchBtn'),
   llmEnabled: $('llmEnabled'), llmBase: $('llmBase'), llmModel: $('llmModel'),
-  llmKey: $('llmKey'), llmStyle: $('llmStyle'), saveLLMBtn: $('saveLLMBtn'), presetOllama: $('presetOllama'),
+  llmKey: $('llmKey'), llmStyle: $('llmStyle'), saveLLMBtn: $('saveLLMBtn'),
+  presetDeepSeek: $('presetDeepSeek'), presetQwen: $('presetQwen'), presetOllama: $('presetOllama'),
   careerBody: $('careerBody'), boardBody: $('boardBody'),
   cardPreview: $('cardPreview'), downloadCard: $('downloadCard'), copyCardBtn: $('copyCardBtn'),
   setCallsign: $('setCallsign'), setSens: $('setSens'), setSensVal: $('setSensVal'),
   setAds: $('setAds'), setAdsVal: $('setAdsVal'), setFov: $('setFov'), setFovVal: $('setFovVal'),
-  setVol: $('setVol'), setVolVal: $('setVolVal'), setMuted: $('setMuted'),
+  setBright: $('setBright'), setBrightVal: $('setBrightVal'),
+  setShadowLift: $('setShadowLift'), setShadowLiftVal: $('setShadowLiftVal'),
+  setVignette: $('setVignette'), setVignetteVal: $('setVignetteVal'),
+  setCrossColors: $('setCrossColors'),
+  visPresetBright: $('visPresetBright'), visPresetBalanced: $('visPresetBalanced'),
+  visPresetCinema: $('visPresetCinema'), resetSettingsBtn: $('resetSettingsBtn'),
+  pauseBright: $('pauseBright'), pauseBrightVal: $('pauseBrightVal'),
+  pauseVol: $('pauseVol'), pauseVolVal: $('pauseVolVal'),
+  setVol: $('setVol'), setVolVal: $('setVolVal'),
+  setSfxVol: $('setSfxVol'), setSfxVolVal: $('setSfxVolVal'),
+  setAmbVol: $('setAmbVol'), setAmbVolVal: $('setAmbVolVal'),
+  setMuted: $('setMuted'),
   setInvert: $('setInvert'), setDmgNum: $('setDmgNum'), setFps: $('setFps'),
   touchHud: $('touchHud'), joyZone: $('joyZone'), joyKnob: $('joyKnob'),
   tFire: $('tFire'), tAds: $('tAds'), tReload: $('tReload'), tSwap: $('tSwap'), tEmp: $('tEmp')
@@ -183,7 +197,7 @@ let quality = (() => {
   return settings.quality || 'high';
 })();
 let t = 0, last = performance.now(), acc = 0, fade = 1, targetFade = 1;
-const FIXED_DT = 1 / 60, MAX_FRAME = .25, MAX_STEPS = 15;
+const FIXED_DT = 1 / 60, MAX_FRAME = .10, MAX_STEPS = 4;
 let hitT = 0, damageT = 0, dmgArcT = 0, dmgArcPos = null, muzzleShake = 0;
 let fpsAcc = 0, fpsFrames = 0, fpsVal = 60, drawCalls = 0;
 let matchStartT = 0;
@@ -281,12 +295,14 @@ async function boot() {
     post = new PostFX(renderer, scene, camera, weaponScene, weaponCamera);
     post.sun.copy(world.sunPos);
     post.setQuality(quality);
+    post.setVisuals({ brightness: settings.brightness, shadowLift: settings.shadowLift, vignette: settings.vignette });
 
     effects = new Effects(scene, assets);
     weapon = new Weapon(assets.M, weaponScene, weaponCamera);
     weapon.setSkin(career.profile.skinId || 'tactical');
     audio = new AudioEngine();
-    audio.setVolume(settings.volume, settings.muted);
+    audio.setMix({ volume: settings.volume, sfxVolume: settings.sfxVolume, ambienceVolume: settings.ambienceVolume, muted: settings.muted });
+    applyCrosshairColor(settings.crosshairColor);
     enemies = new EnemyManager(scene, effects, audio, assets.M, world.spawns, {
       onKill: (k, total, drone, res) => {
         player.kills = k;
@@ -420,45 +436,114 @@ function bindSettingsAndModals() {
     m?.addEventListener('click', e => { if (e.target === m) m.classList.remove('on'); });
   });
 
+  const applyVisualSettings = () => {
+    post?.setVisuals({ brightness: settings.brightness, shadowLift: settings.shadowLift, vignette: settings.vignette });
+  };
+  const applyAudioSettings = () => {
+    audio?.setMix({ volume: settings.volume, sfxVolume: settings.sfxVolume, ambienceVolume: settings.ambienceVolume, muted: settings.muted });
+  };
+
+  if (dom.setCrossColors && !dom.setCrossColors.children.length) {
+    for (const c of CROSSHAIR_COLORS) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'cswatch';
+      b.title = c.name;
+      b.dataset.color = c.id;
+      b.style.background = c.id;
+      b.onclick = () => {
+        audio?.ui?.();
+        settings.crosshairColor = c.id;
+        applyCrosshairColor(c.id);
+        saveSettings(settings);
+        syncSettingsUI();
+      };
+      dom.setCrossColors.appendChild(b);
+    }
+  }
+
   const syncSettingsUI = () => {
     dom.setCallsign.value = career.profile.callsign;
+    if (dom.setBright) { dom.setBright.value = settings.brightness; dom.setBrightVal.textContent = Math.round(settings.brightness * 100) + '%'; }
+    if (dom.setShadowLift) { dom.setShadowLift.value = settings.shadowLift; dom.setShadowLiftVal.textContent = Math.round(settings.shadowLift * 100) + '%'; }
+    if (dom.setVignette) { dom.setVignette.value = settings.vignette; dom.setVignetteVal.textContent = Math.round(settings.vignette * 100) + '%'; }
+    if (dom.pauseBright) { dom.pauseBright.value = settings.brightness; dom.pauseBrightVal.textContent = Math.round(settings.brightness * 100) + '%'; }
+    if (dom.pauseVol) { dom.pauseVol.value = settings.volume; dom.pauseVolVal.textContent = Math.round(settings.volume * 100) + '%'; }
+    dom.setCrossColors?.querySelectorAll('.cswatch').forEach(x => x.classList.toggle('sel', x.dataset.color === settings.crosshairColor));
     dom.setSens.value = settings.sens; dom.setSensVal.textContent = settings.sens.toFixed(2);
     dom.setAds.value = settings.adsMul; dom.setAdsVal.textContent = settings.adsMul.toFixed(2);
     dom.setFov.value = settings.fov; dom.setFovVal.textContent = settings.fov + '°';
     dom.setVol.value = settings.volume; dom.setVolVal.textContent = Math.round(settings.volume * 100) + '%';
+    if (dom.setSfxVol) { dom.setSfxVol.value = settings.sfxVolume; dom.setSfxVolVal.textContent = Math.round(settings.sfxVolume * 100) + '%'; }
+    if (dom.setAmbVol) { dom.setAmbVol.value = settings.ambienceVolume; dom.setAmbVolVal.textContent = Math.round(settings.ambienceVolume * 100) + '%'; }
     dom.setMuted.textContent = settings.muted ? tr('on') : tr('off');
     dom.setInvert.textContent = settings.invertY ? tr('on') : tr('off');
     dom.setDmgNum.textContent = settings.dmgNumbers ? tr('on') : tr('off');
     dom.setFps.textContent = settings.showFps ? tr('on') : tr('off');
   };
+  syncSettingsUI();
 
   const openSet = () => { audio?.ui?.(); syncSettingsUI(); openModal(dom.settingsModal); };
   dom.openSettings.onclick = openSet;
-const toggleLangBtn = $('toggleLang');
-if (toggleLangBtn) {
-  applyUiLang();
-  toggleLangBtn.onclick = () => {
-    audio?.ui?.();
-    setLang(getLang() === 'en' ? 'zh' : 'en');
-    // 关于页/更新页内容由 tr() 动态渲染，切换语言后需重绘（仅在打开时）
-    if (dom.aboutModal.classList.contains('on')) renderAboutModal();
-    if (dom.updateModal.classList.contains('on')) renderUpdateModal();
-  };
-}
+
   dom.pauseSettings.onclick = openSet;
+
+  const setBrightVal = v => {
+    settings.brightness = clamp(Number(v) || 1.35, 0.7, 2.2);
+    applyVisualSettings();
+    saveSettings(settings);
+    syncSettingsUI();
+  };
+  if (dom.setBright) dom.setBright.oninput = () => setBrightVal(dom.setBright.value);
+  if (dom.pauseBright) dom.pauseBright.oninput = () => setBrightVal(dom.pauseBright.value);
+  if (dom.setShadowLift) dom.setShadowLift.oninput = () => {
+    settings.shadowLift = clamp(Number(dom.setShadowLift.value) || 1.15, 0.8, 1.6);
+    applyVisualSettings(); saveSettings(settings); syncSettingsUI();
+  };
+  if (dom.setVignette) dom.setVignette.oninput = () => {
+    settings.vignette = clamp(Number(dom.setVignette.value) ?? 0.22, 0, 0.85);
+    applyVisualSettings(); saveSettings(settings); syncSettingsUI();
+  };
+  const applyVisPreset = (b, s, v) => {
+    audio?.ui?.();
+    settings.brightness = b; settings.shadowLift = s; settings.vignette = v;
+    applyVisualSettings(); saveSettings(settings); syncSettingsUI();
+  };
+  if (dom.visPresetBright) dom.visPresetBright.onclick = () => applyVisPreset(1.65, 1.30, 0.08);
+  if (dom.visPresetBalanced) dom.visPresetBalanced.onclick = () => applyVisPreset(1.35, 1.15, 0.22);
+  if (dom.visPresetCinema) dom.visPresetCinema.onclick = () => applyVisPreset(1.05, 1.00, 0.42);
+  if (dom.resetSettingsBtn) dom.resetSettingsBtn.onclick = () => {
+    audio?.ui?.();
+    Object.assign(settings, SETTINGS_DEFAULTS);
+    applyVisualSettings();
+    applyAudioSettings();
+    applyCrosshairColor(settings.crosshairColor);
+    dom.perf.style.display = settings.showFps ? '' : 'none';
+    saveSettings(settings);
+    syncSettingsUI();
+  };
 
   dom.setCallsign.onchange = () => { career.setCallsign(dom.setCallsign.value); updateLobbyProfile(); };
   dom.setSens.oninput = () => { settings.sens = Number(dom.setSens.value); dom.setSensVal.textContent = settings.sens.toFixed(2); saveSettings(settings); };
   dom.setAds.oninput = () => { settings.adsMul = Number(dom.setAds.value); dom.setAdsVal.textContent = settings.adsMul.toFixed(2); saveSettings(settings); };
   dom.setFov.oninput = () => { settings.fov = Number(dom.setFov.value); dom.setFovVal.textContent = settings.fov + '°'; saveSettings(settings); };
-  dom.setVol.oninput = () => {
-    settings.volume = Number(dom.setVol.value);
-    dom.setVolVal.textContent = Math.round(settings.volume * 100) + '%';
-    audio?.setVolume(settings.volume, settings.muted); saveSettings(settings);
+  const setMainVol = v => {
+    settings.volume = clamp(Number(v) ?? 0.8, 0, 1);
+    applyAudioSettings(); saveSettings(settings); syncSettingsUI();
+  };
+  dom.setVol.oninput = () => setMainVol(dom.setVol.value);
+  if (dom.pauseVol) dom.pauseVol.oninput = () => setMainVol(dom.pauseVol.value);
+  if (dom.setSfxVol) dom.setSfxVol.oninput = () => {
+    settings.sfxVolume = clamp(Number(dom.setSfxVol.value) ?? 0.9, 0, 1);
+    applyAudioSettings(); saveSettings(settings); syncSettingsUI();
+  };
+  if (dom.setAmbVol) dom.setAmbVol.oninput = () => {
+    settings.ambienceVolume = clamp(Number(dom.setAmbVol.value) ?? 0.45, 0, 1);
+    applyAudioSettings(); saveSettings(settings); syncSettingsUI();
   };
   dom.setMuted.onclick = () => {
-    settings.muted = !settings.muted; dom.setMuted.textContent = settings.muted ? tr('on') : tr('off');
-    audio?.setVolume(settings.volume, settings.muted); saveSettings(settings);
+    settings.muted = !settings.muted;
+    applyAudioSettings(); saveSettings(settings); syncSettingsUI();
   };
   dom.setInvert.onclick = () => {
     settings.invertY = !settings.invertY; dom.setInvert.textContent = settings.invertY ? tr('on') : tr('off');
@@ -497,6 +582,16 @@ if (toggleLangBtn) {
     llmConfig.enabled = !llmConfig.enabled;
     dom.llmEnabled.textContent = llmConfig.enabled ? tr('on') : tr('off');
     saveLLMConfig();
+  };
+  if (dom.presetDeepSeek) dom.presetDeepSeek.onclick = () => {
+    dom.llmBase.value = 'https://api.deepseek.com/v1';
+    dom.llmModel.value = 'deepseek-chat';
+    llmConfig.enabled = true; dom.llmEnabled.textContent = tr('on');
+  };
+  if (dom.presetQwen) dom.presetQwen.onclick = () => {
+    dom.llmBase.value = 'https://dashscope.aliyuncs.com/compatible-mode/v1';
+    dom.llmModel.value = 'qwen-plus';
+    llmConfig.enabled = true; dom.llmEnabled.textContent = tr('on');
   };
   dom.presetOllama.onclick = () => {
     dom.llmBase.value = 'http://127.0.0.1:11434/v1';
@@ -827,13 +922,23 @@ const OPP_NOTE = {
   'duel-human': 'noteDuelHuman', 'duel-ai': 'noteDuelAI', 'auto-duel': 'noteSpectate'
 };
 
+let inviteFastAct = '', inviteFastAct2 = '', inviteCliText = '';
+
+function syncModeControls(k) {
+  const isCampaign = k === 'engine' || k === 'agent';
+  if (dom.tacticBar) dom.tacticBar.style.display = isCampaign ? '' : 'none';
+  if (dom.stageNote) dom.stageNote.style.display = isCampaign ? '' : 'none';
+}
+
 function bindOpponentUI() {
+  syncModeControls(opponentKind);
   dom.oppgrid.querySelectorAll('.opt').forEach(card => {
     card.onclick = () => {
       audio.ui();
       const k = card.dataset.opp;
       opponentKind = k;
       dom.oppgrid.querySelectorAll('.opt').forEach(x => x.classList.toggle('sel', x === card));
+      syncModeControls(k);
       dom.oppnote.textContent = tr('pickerSelected', {
         name: tr(OPP_NAME[k] || 'opponentEngine'),
         note: tr(OPP_NOTE[k] || 'noteEngine')
@@ -961,6 +1066,10 @@ function bindOpponentUI() {
   copy(dom.copyPrompt, () => dom.invitePrompt.value);
   copy(dom.copySpectator, () => dom.inviteSpectator.textContent);
   copy(dom.copyPrompt2, () => dom.invitePrompt2.value);
+  if (dom.copyFastAct) copy(dom.copyFastAct, () => inviteFastAct);
+  if (dom.copyFastAct2) copy(dom.copyFastAct2, () => inviteFastAct2);
+  if (dom.copyCli) copy(dom.copyCli, () => inviteCliText);
+  if (dom.inviteOpenLLM) dom.inviteOpenLLM.onclick = () => { audio.ui(); dom.openLLM?.click(); };
 
   dom.autoPick.querySelectorAll('[data-seat]').forEach(el => {
     el.onclick = () => {
@@ -1089,26 +1198,29 @@ async function prepareInvite() {
     return;
   }
   try {
+    const llm = activeLLMPayload();
     const room = await session.createRoom({
       mode: 'elimination',
       seats: [
         { seat: 'player', kind: 'human', team: 'red', name: career.profile.callsign },
-        { seat: agentSeat, kind: 'agent', team: 'blue', name: '来访 Agent', droneIndex: AGENT_DRONE_INDEX }
+        { seat: agentSeat, kind: 'agent', team: 'blue', name: llm?.model || '来访 Agent', droneIndex: AGENT_DRONE_INDEX }
       ],
       colliders: world.colliders,
-      totalToKill: 6
+      totalToKill: 6,
+      llm_config: llm
     });
     roomInfo = room;
     openRoom = { kind: 'match', id: room.match_id, token: room.close_token };
     const e = room.entries[agentSeat];
     configureInvitePage({
       title: tr('inviteTitle'), desc: tr('inviteDesc'),
-      steps: ['1 复制提示词（入口已内嵌）', '2 整段发给对方 Agent', '3 等它入座后开始部署'],
+      steps: ['1 复制免授权提示词或直连 URL', '2 发给任意 Agent（或启用托管大模型）', '3 点「开始部署」立即开战'],
       entryLabel: tr('inviteEntry'), entry: e.entry_url,
       prompt: e.prompt, showPrompt: true,
+      fastAct: e.fast_act_url, cli: e.quick_cli || e.cli_snippet || '', showLLM: true,
       watch: room.spectator_url,
       seat: agentSeat, expire: fmtExpire(room.expires_at),
-      status: tr('inviteWaiting')
+      status: llm ? `已启用托管大模型（${llm.model}）· 可直接点击「开始部署」` : tr('inviteWaiting')
     });
 
     matchState = createMatchState({
@@ -1183,6 +1295,13 @@ function configureInvitePage(cfg) {
   dom.inviteEntry.textContent = cfg.entry;
   dom.invitePrompt.value = cfg.prompt || '';
   dom.invitePromptCard.style.display = cfg.showPrompt ? '' : 'none';
+  inviteFastAct = cfg.fastAct || '';
+  inviteFastAct2 = cfg.fastAct2 || '';
+  inviteCliText = cfg.cli || '';
+  if (dom.copyFastAct) dom.copyFastAct.style.display = inviteFastAct ? '' : 'none';
+  if (dom.copyFastAct2) dom.copyFastAct2.style.display = inviteFastAct2 ? '' : 'none';
+  if (dom.copyCli) dom.copyCli.style.display = inviteCliText ? '' : 'none';
+  if (dom.inviteOpenLLM) dom.inviteOpenLLM.style.display = cfg.showLLM ? '' : 'none';
   dom.inviteEntryCard.style.display = cfg.hideCreds ? 'none' : '';
   dom.inviteWatchCard.style.display = cfg.hideCreds ? 'none' : '';
   dom.inviteWarnBar.style.display = cfg.hideCreds ? 'none' : '';
@@ -1295,33 +1414,36 @@ async function prepareDuelAI(src) {
     return;
   }
   try {
+    const llm = activeLLMPayload();
+    const agentLabel = llm?.model || '外部 Agent';
     const room = await as.createRoom({
       mode: 'duel',
       seats: [
         { seat: 'player', kind: 'human', team: 'red', name: career.profile.callsign },
-        { seat: 'blue', kind: 'agent', team: 'blue', name: 'AI 对手' }
+        { seat: 'blue', kind: 'agent', team: 'blue', name: agentLabel }
       ],
       colliders: world.colliders, totalToKill: 1,
-      llm_config: activeLLMPayload(),
-      mode_cn: '1v1 对决',
-      rules_cn: '这是 1v1 对决：你与红方各有独立血条，先把对方打到 0 血者获胜。你只能提交语义意图，命中与血量由裁定端结算；意图动作租约 1.5 秒，到期自动固守。'
+      llm_config: llm,
+      mode_cn: `1v1 对决（BO${duelBestOf}）`,
+      rules_cn: '这是 1v1 对决：你与红方各有独立血条，先把对方打到 0 血者获胜。你只需提交高层战术意图，底层引擎自动执行碰撞避障与瞄准交火；意图动作租约 5 秒，到期自动固守。'
     });
     openRoom = { kind: 'match', id: room.match_id, token: room.close_token };
     const e = room.entries.blue;
     configureInvitePage({
       title: tr('inviteTitle'), desc: tr('duelSourceAgentDesc'),
-      steps: ['1 复制提示词（入口已内嵌）', '2 整段发给对方 Agent', '3 等它入座后开始部署'],
+      steps: ['1 复制免授权提示词或直连 URL', '2 发给对方 Agent（或启用托管大模型）', '3 入座后点「开始部署」开战'],
       entryLabel: '专属入口 · 仅蓝方可见', entry: e.entry_url,
       prompt: e.prompt, showPrompt: true,
+      fastAct: e.fast_act_url, cli: e.quick_cli || e.cli_snippet || '', showLLM: true,
       watch: room.spectator_url,
       seat: 'blue', expire: fmtExpire(room.expires_at),
-      status: tr('inviteWaiting')
+      status: llm ? `已启用托管大模型（${llm.model}）· 点「开始部署」直接开打` : tr('inviteWaiting')
     });
     dom.sourcePick.classList.add('on');
     dom.sourcePick.querySelectorAll('[data-src]').forEach(x => x.classList.toggle('sel', x.dataset.src === 'agent'));
     dom.copyEntry.textContent = tr('copyEntry');
     duel.pendingStart = () => beginDuelWith(new AgentOpponent({
-      session: as, room, colliders: world.colliders, name: '外部 Agent'
+      session: as, room, colliders: world.colliders, name: agentLabel, bestOf: duelBestOf
     }));
     stopDuelPoll();
     duel.joinPoll = setInterval(async () => {
@@ -1423,6 +1545,13 @@ async function createAutoDuel() {
     dom.inviteEntryLabel.textContent = eR ? tr('autoDuelEntryLabel') : '红方来源';
     dom.inviteEntry.textContent = eR ? eR.entry_url : tr('autoDuelEngineNote');
     dom.invitePromptCard.style.display = eR ? '' : 'none';
+    inviteFastAct = eR?.fast_act_url || '';
+    inviteFastAct2 = eB?.fast_act_url || '';
+    inviteCliText = eR?.quick_cli || eR?.cli_snippet || '';
+    if (dom.copyFastAct) dom.copyFastAct.style.display = inviteFastAct ? '' : 'none';
+    if (dom.copyFastAct2) dom.copyFastAct2.style.display = inviteFastAct2 ? '' : 'none';
+    if (dom.copyCli) dom.copyCli.style.display = inviteCliText ? '' : 'none';
+    if (dom.inviteOpenLLM) dom.inviteOpenLLM.style.display = (eR || eB) ? '' : 'none';
     if (eR) {
       dom.invitePrompt.value = eR.prompt;
       dom.invitePromptLabel.textContent = tr('autoDuelPromptLabel');
@@ -1472,7 +1601,26 @@ function beginSpectate(matchId) {
 function startSpectatePoll() {
   stopSpectatePoll();
   spec.pollFails = 0; spec.lastPollError = null;
-  spec.poll = setInterval(async () => {
+  // 优先走 10Hz 原生 WebSocket 实时推送，断线或受阻时自动降级 HTTP 轮询
+  if (typeof WebSocket !== 'undefined' && spec.matchId) {
+    try {
+      const origin = GATEWAY || location.origin;
+      const wsUrl = `${origin.replace(/^http/, 'ws')}/ws/spectate/${encodeURIComponent(spec.matchId)}`;
+      const ws = new WebSocket(wsUrl);
+      spec.ws = ws;
+      ws.onopen = () => { spec.wsReady = true; spec.pollFails = 0; };
+      ws.onmessage = e => {
+        try {
+          const v = JSON.parse(e.data);
+          if (v && v.ok) { spec.view = v; spec.pollFails = 0; spec.lastPollError = null; }
+        } catch (_) {}
+      };
+      ws.onerror = () => { spec.wsReady = false; };
+      ws.onclose = () => { spec.wsReady = false; if (spec.ws === ws) spec.ws = null; };
+    } catch (_) {}
+  }
+  const fetchOnce = async () => {
+    if (spec.wsReady && spec.ws?.readyState === 1 && spec.view) return;
     try {
       const r = await fetch(`${GATEWAY}/g/${spec.matchId}/json`,
         { signal: AbortSignal.timeout(4000) });
@@ -1488,7 +1636,9 @@ function startSpectatePoll() {
       spec.lastPollError = '网络异常';
     }
     if (spec.pollFails >= 3) spectateFailed();
-  }, 600);
+  };
+  fetchOnce();
+  spec.poll = setInterval(fetchOnce, 500);
 }
 
 function spectateFailed() {
@@ -1504,7 +1654,11 @@ function spectateFailed() {
   dom.specBanner.classList.add('on');
   dom.specExit.textContent = tr('lobbyBack');
 }
-function stopSpectatePoll() { if (spec.poll) { clearInterval(spec.poll); spec.poll = null; } }
+function stopSpectatePoll() {
+  if (spec.poll) { clearInterval(spec.poll); spec.poll = null; }
+  spec.wsReady = false;
+  if (spec.ws) { try { spec.ws.close(); } catch (_) {} spec.ws = null; }
+}
 
 function addSpecFeed(html) {
   const e = document.createElement('div'); e.className = 'fe'; e.innerHTML = html;
@@ -2010,8 +2164,15 @@ function switchWeapon(idx, silent = false) {
   if (!silent) audio?.ui?.();
 }
 
+function applyCrosshairColor(hex) {
+  if (!dom.cross) return;
+  dom.cross.querySelectorAll('.b').forEach(el => { el.style.background = hex || '#f0f4f0'; });
+}
+
 function deploy(restart = false) {
-  audio.init(); audio.resume(); audio.setVolume(settings.volume, settings.muted);
+  audio.init(); audio.resume();
+  audio.setMix({ volume: settings.volume, sfxVolume: settings.sfxVolume, ambienceVolume: settings.ambienceVolume, muted: settings.muted });
+  applyCrosshairColor(settings.crosshairColor);
   closeModals();
   if (restart) {
     clearGrenades();
@@ -2083,6 +2244,8 @@ function pauseGame() {
   state = 'paused';
   mouse.down = false; mouse.right = false;
   dom.scope.classList.remove('on');
+  if (dom.pauseBright) { dom.pauseBright.value = settings.brightness; dom.pauseBrightVal.textContent = Math.round(settings.brightness * 100) + '%'; }
+  if (dom.pauseVol) { dom.pauseVol.value = settings.volume; dom.pauseVolVal.textContent = Math.round(settings.volume * 100) + '%'; }
   dom.pause.classList.add('on');
   dom.cross.style.opacity = '0';
   dom.restart.style.display = duel.active ? 'none' : '';
@@ -2356,11 +2519,16 @@ addEventListener('wheel', e => {
 }, { passive: true });
 addEventListener('mousemove', e => {
   if (state !== 'playing' || document.pointerLockElement !== canvas) return;
+  // 过滤 Chromium 指针锁定偶发单帧千像素异常尖峰，彻底解决视角乱甩与枪模抽搐
+  if (Math.abs(e.movementX) > 260 || Math.abs(e.movementY) > 260) return;
+  const mx = clamp(e.movementX, -95, 95);
+  const my = clamp(e.movementY, -95, 95);
   const s = .00205 * settings.sens * (player.ads > .5 ? settings.adsMul : 1);
-  mouse.dx += e.movementX; mouse.dy += e.movementY;
-  player.yaw -= e.movementX * s;
+  mouse.dx = clamp(mouse.dx + mx, -55, 55);
+  mouse.dy = clamp(mouse.dy + my, -55, 55);
+  player.yaw -= mx * s;
   const inv = settings.invertY ? -1 : 1;
-  player.pitch = clamp(player.pitch - e.movementY * s * inv, -1.48, 1.48);
+  player.pitch = clamp(player.pitch - my * s * inv, -1.48, 1.48);
 });
 document.addEventListener('pointerlockchange', () => {
   const locked = document.pointerLockElement === canvas;
@@ -3095,6 +3263,7 @@ function loop(now) {
     steps++;
   }
   if (acc >= FIXED_DT) acc = 0;
+  if (state === 'playing') updateHUD(Math.min(rawDt, 0.05));
 
   post.mPresent.uniforms.uFade.value = fade;
   post.render(t, 1);
@@ -3155,7 +3324,6 @@ function updateGame(dt) {
     if (allyWing) units.push({ id: '猎隼', team: 'red', x: allyWing.pos.x, y: 0, z: allyWing.pos.z, yaw: allyWing.yaw, hp: allyWing.hp, alive: allyWing.alive });
     if (enemyWing) units.push({ id: '铁鸦', team: 'blue', x: enemyWing.pos.x, y: 0, z: enemyWing.pos.z, yaw: enemyWing.yaw, hp: enemyWing.hp, alive: enemyWing.alive });
     recorder.sample(dt, { t: t - matchStartT, player: { x: player.pos.x, y: player.feetY, z: player.pos.z, yaw: player.yaw, pitch: player.pitch, hp: player.hp }, units });
-    updateHUD(dt);
   }
   effects.update(dt, camera);
 }
