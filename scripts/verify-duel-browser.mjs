@@ -43,6 +43,7 @@ if (!ready) { console.error('服务未启动'); srv.kill(); process.exit(1); }
 async function makeBrowser(cdpPort, tag) {
   const edge = spawn(EDGE, [
     '--headless=new', '--no-first-run', '--no-default-browser-check',
+    '--disable-extensions', '--disable-component-extensions-with-background-pages',
     `--remote-debugging-port=${cdpPort}`, '--remote-allow-origins=*',
     `--user-data-dir=${CACHE}/cdp-duel-${tag}${gpu ? '-gpu' : ''}`,
     '--disable-gpu-sandbox', ...glFlags, '--hide-scrollbars',
@@ -349,7 +350,7 @@ try {
     src: document.getElementById('oppSource').textContent }))()`,
   x => x && x.d.active === true && x.d.status === 'live', 20000);
   check('外部 Agent 作为对等对手进入对局', rr.ok, rr.ok ? rr.value.src : '超时');
-  check('来源标注为纯 GET 意图', rr.ok && /纯 GET/.test(rr.value.src));
+  check('来源标注为外部 Agent 实时战术通道 / 纯 GET', rr.ok && /纯 GET|实时战术通道/.test(rr.value.src), rr.ok ? rr.value.src : '');
 
   // 提示词要求「状态为 live 时才提交意图」，这里按真实时序等网关转 LIVE
   const agMatchId = new URL(agCred.entry).pathname.split('/')[2];

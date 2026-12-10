@@ -12,20 +12,27 @@ const GUNS = {
 const _f = new THREE.Vector3(), _u = new THREE.Vector3();
 
 export class AudioEngine {
-  constructor() { this.ready = false; this.muted = false; this.volume = .8; }
+  constructor() {
+    this.ready = false; this.muted = false;
+    this.volume = .8; this.sfxVolume = .9; this.ambienceVolume = .45;
+  }
 
   init() {
     if (this.ready) return;
     const C = window.AudioContext || window.webkitAudioContext;
     if (!C) return;
     const ctx = this.ctx = new C();
-    this.master = ctx.createGain(); this.master.gain.value = this.muted ? 0 : this.volume * .7;
+    this.master = ctx.createGain(); this.master.gain.value = this.muted ? 0 : this.volume * .78;
     this.master.connect(ctx.destination);
+
+    this.sfxGain = ctx.createGain();
+    this.sfxGain.gain.value = this.sfxVolume;
+    this.sfxGain.connect(this.master);
 
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -14; comp.knee.value = 22; comp.ratio.value = 5;
     comp.attack.value = .003; comp.release.value = .22;
-    comp.connect(this.master);
+    comp.connect(this.sfxGain);
     this.bus = comp;
 
     const len = Math.floor(ctx.sampleRate * 1.15);
@@ -57,7 +64,20 @@ export class AudioEngine {
   setVolume(v, muted) {
     this.volume = Math.max(0, Math.min(1, Number(v) || 0));
     this.muted = !!muted;
-    if (this.master) this.master.gain.setTargetAtTime(this.muted ? 0 : this.volume * .7, this.ctx.currentTime, .04);
+    if (this.master) this.master.gain.setTargetAtTime(this.muted ? 0 : this.volume * .78, this.ctx.currentTime, .04);
+  }
+
+  setMix({ volume, sfxVolume, ambienceVolume, muted } = {}) {
+    if (volume !== undefined) this.volume = Math.max(0, Math.min(1, Number(volume) || 0));
+    if (sfxVolume !== undefined) this.sfxVolume = Math.max(0, Math.min(1, Number(sfxVolume) || 0));
+    if (ambienceVolume !== undefined) this.ambienceVolume = Math.max(0, Math.min(1, Number(ambienceVolume) || 0));
+    if (muted !== undefined) this.muted = !!muted;
+    if (!this.ready) return;
+    const now = this.ctx.currentTime;
+    if (this.master) this.master.gain.setTargetAtTime(this.muted ? 0 : this.volume * .78, now, .04);
+    if (this.sfxGain) this.sfxGain.gain.setTargetAtTime(this.sfxVolume, now, .04);
+    if (this.amb) this.amb.gain.setTargetAtTime(.045 * this.ambienceVolume, now, .05);
+    if (this.humGain) this.humGain.gain.setTargetAtTime(.012 * this.ambienceVolume, now, .05);
   }
 
   /** 每帧同步听者（相机）位姿，HRTF 靠它把声源放到正确方位。 */

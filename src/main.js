@@ -485,7 +485,16 @@ function bindSettingsAndModals() {
 
   const openSet = () => { audio?.ui?.(); syncSettingsUI(); openModal(dom.settingsModal); };
   dom.openSettings.onclick = openSet;
-
+  const toggleLangBtn = $('toggleLang');
+  if (toggleLangBtn) {
+    applyUiLang();
+    toggleLangBtn.onclick = () => {
+      audio?.ui?.();
+      setLang(getLang() === 'en' ? 'zh' : 'en');
+      if (dom.aboutModal?.classList.contains('on')) renderAboutModal();
+      if (dom.updateModal?.classList.contains('on')) renderUpdateModal();
+    };
+  }
   dom.pauseSettings.onclick = openSet;
 
   const setBrightVal = v => {

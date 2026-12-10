@@ -133,7 +133,7 @@ const COMPOSITE_FS = /* glsl */`
   precision highp float;
   varying vec2 vUv;
   uniform sampler2D tScene, tWeapon, tAO, tBloom, tGod;
-  uniform float uExposure, uBloomStr, uGodStr, uAOStr, uSaturation;
+  uniform float uExposure, uBloomStr, uGodStr, uAOStr, uSaturation, uGamma;
   uniform vec3 uGodTint;
 
   vec3 ACES(vec3 x){
@@ -153,10 +153,12 @@ const COMPOSITE_FS = /* glsl */`
     hdr += texture2D(tGod, vUv).rgb * uGodTint * uGodStr;
 
     vec3 col = ACES(hdr * uExposure);
+    // 暗部提亮 / 伽马曲线（让阴影与掩体轮廓清晰通透）
+    col = pow(max(col, vec3(0.0)), vec3(1.0 / max(0.5, uGamma)));
     // restrained split-tone: cool shadows, faintly warm highlights
     float l = dot(col, vec3(0.2126,0.7152,0.0722));
     col = mix(vec3(l), col, uSaturation);
-    col += vec3(-0.010, 0.001, 0.020) * (1.0 - l);
+    col += vec3(-0.006, 0.002, 0.014) * (1.0 - l);
     col += vec3(0.013, 0.004, -0.008) * l;
     col = clamp(col, 0.0, 1.0);
     gl_FragColor = vec4(lin2srgb(col), 1.0);
@@ -413,7 +415,7 @@ export class PostFX {
     // ---------- 7. HDR composite -> LDR sRGB ----------
     this.punchCA *= .88; this.punchExp *= .88;
     const c = this.mComposite.uniforms;
-    c.uExposure.value = 1.12 + this.punchExp;
+    c.uExposure.value = this.baseExposure + this.punchExp;
     c.tScene.value = this.sceneRT.texture;
     c.tWeapon.value = this.weaponRT.texture;
     c.tAO.value = this.aoRT.texture;
