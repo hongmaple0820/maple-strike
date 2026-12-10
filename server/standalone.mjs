@@ -141,6 +141,10 @@ server.on('upgrade', (req, socket, head) => {
   catch { socket.destroy(); return; }
   if (!isGatewayPath(p)) { socket.destroy(); return; }
   const upstream = net.connect(GW_PORT, '127.0.0.1', () => {
+    try {
+      socket.setNoDelay(true); socket.setTimeout(0);
+      upstream.setNoDelay(true); upstream.setTimeout(0);
+    } catch (_) {}
     let raw = `${req.method} ${req.url} HTTP/${req.httpVersion}\r\n`;
     for (let i = 0; i < req.rawHeaders.length; i += 2) {
       raw += `${req.rawHeaders[i]}: ${req.rawHeaders[i + 1]}\r\n`;
@@ -151,7 +155,9 @@ server.on('upgrade', (req, socket, head) => {
     socket.pipe(upstream).pipe(socket);
   });
   upstream.on('error', () => socket.destroy());
+  upstream.on('close', () => { if (!socket.destroyed) socket.destroy(); });
   socket.on('error', () => upstream.destroy());
+  socket.on('close', () => { if (!upstream.destroyed) upstream.destroy(); });
 });
 
 server.listen(PUBLIC_PORT, '0.0.0.0', () => {

@@ -157,6 +157,49 @@ try {
   });
   check('/ws/spectate/:id 实时推送 10Hz 观战快照', wsMsgs.length >= 4, `收到 ${wsMsgs.length} 帧`);
 
+  // 6. auto-duel waiting 阶段提前连入 WS + 首包自动入座直连执行意图（不吞第一条意图）
+  const autoAg = await jpost('/api/auto-duel', {
+    red_kind: 'agent', blue_kind: 'engine',
+    red_name: 'FastFirstAgent', blue_name: '蓝方算法',
+    colliders: wall, duration_sec: 45, max_hp: 160
+  });
+  const agId = autoAg.body.match_id;
+  const agKey = new URL(autoAg.body.entries.red.entry_url).pathname.split('/')[4];
+  const waitLiveFrames = [];
+  let firstActRes = null;
+  await new Promise((resolve, reject) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${PORT}/ws/spectate/${agId}`);
+    const timer = setTimeout(() => { ws.close(); resolve(); }, 4500);
+    let acted = false;
+    ws.onmessage = async e => {
+      try {
+        const d = JSON.parse(e.data);
+        if (!d || !d.ok) return;
+        waitLiveFrames.push(d);
+        if (!acted && d.status === 'waiting') {
+          acted = true;
+          firstActRes = await jpost(`/api/agent/${agId}/red/act`, {
+            seat_key: agKey, op: 'move_to', arg: 'D', thought: '首包直连抢占D掩体'
+          });
+        }
+        const liveCnt = waitLiveFrames.filter(x => x.status === 'live').length;
+        if (liveCnt >= 4) { clearTimeout(timer); ws.close(); resolve(); }
+      } catch (_) {}
+    };
+    ws.onerror = err => { clearTimeout(timer); reject(err); };
+  });
+  check('auto-duel 首包自动入座立即切 live 并执行第一条意图（不吞首包）',
+    firstActRes?.status === 200 && firstActRes.body.status === 'live' &&
+    firstActRes.body.accepted === true && /move_to\(D\)/.test(firstActRes.body.operation_result || ''),
+    firstActRes?.body?.operation_result || JSON.stringify(firstActRes?.body || {}).slice(0, 100));
+  const sawWaiting = waitLiveFrames.some(x => x.status === 'waiting');
+  const liveFrames = waitLiveFrames.filter(x => x.status === 'live');
+  const sawThought = liveFrames.some(x => x.seats?.red?.thought === '首包直连抢占D掩体');
+  const sawMaxHp = waitLiveFrames[0]?.seats?.red?.hp === 160;
+  check('waiting 阶段提前连入 /ws/spectate/:id 持续推送 waiting→live 与 thought',
+    sawWaiting && liveFrames.length >= 4 && sawThought && sawMaxHp,
+    `waiting=${sawWaiting} liveFrames=${liveFrames.length} thought=${sawThought} startHp=${waitLiveFrames[0]?.seats?.red?.hp}`);
+
 } catch (e) {
   check('验收脚本运行无异常', false, e && e.stack || String(e));
 } finally {

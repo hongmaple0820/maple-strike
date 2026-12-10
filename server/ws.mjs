@@ -17,7 +17,7 @@ export function acceptWebSocket(req, socket, head) {
     'Connection: Upgrade\r\n' +
     `Sec-WebSocket-Accept: ${accept}\r\n\r\n`
   );
-  try { socket.setNoDelay(true); } catch (_) {}
+  try { socket.setNoDelay(true); socket.setTimeout(0); socket.setKeepAlive(true, 15000); } catch (_) {}
 
   let buf = head && head.length ? Buffer.from(head) : Buffer.alloc(0);
   let closed = false;

@@ -22,7 +22,7 @@ import {
 } from '../src/core/combat-driver.js';
 import {
   createMatchState, makeSeatView, renderTextBoard,
-  MatchStatus, hydrate, segmentBlocked, updateEntity
+  MatchStatus, hydrate, segmentBlocked, updateEntity, pushEvent
 } from '../src/core/match-state.js';
 import { renderPrompt, renderQuickCli, PROMPT_VERSION } from '../src/prompt/template.js';
 import { AutoReferee } from '../src/duel/auto-referee.js';
@@ -257,24 +257,19 @@ function createAutoDuel(req, body) {
     }),
     postgame: { messages: [], receipts: new Map() }
   };
-  // 时限：默认 120 秒，可传 30–600
+  // 时限：默认 120 秒，可传 30–600；血量：默认 100，可传 100–300（云端长思考 Agent 可调高耐打度）
   m.state.durationSec = clampNum(body.duration_sec, 30, 600, 120);
+  const startHp = Math.round(clampNum(body.max_hp, 100, 300, 100));
   // 出生点与朝向与浏览器部署一致：红 (0,9.2) 朝 -z；蓝 (2.4,-7.6) 朝 +z
-  updateEntity(m.state, 'red', { pos: { x: 0, z: 9.2 }, yaw: 0 });
-  updateEntity(m.state, 'blue', { pos: { x: 2.4, z: -7.6 }, yaw: Math.PI });
+  updateEntity(m.state, 'red', { pos: { x: 0, z: 9.2 }, yaw: 0, hp: startHp, maxHp: startHp });
+  updateEntity(m.state, 'blue', { pos: { x: 2.4, z: -7.6 }, yaw: Math.PI, hp: startHp, maxHp: startHp });
   matches.set(id, m);
   // 裁定后自动计入 AI 天梯、存档公开战报并停止托管大模型
   m.spectateSockets = new Set();
-  m.onTick = () => {
-    if (!m.spectateSockets?.size) return;
-    const payload = JSON.stringify(spectateJson(m));
-    for (const sock of m.spectateSockets) {
-      if (sock.open) sock.send(payload);
-      else m.spectateSockets.delete(sock);
-    }
-  };
+  m.onTick = () => broadcastSpectate(m);
   m.onResolved = r => {
     (m.hostedAgents || []).forEach(a => { try { a.stop(); } catch (_) {} });
+    broadcastSpectate(m);
     archiveMatch(m);
     recordArena(
       { kind: kinds.red, name: seats.get('red').name },
@@ -325,16 +320,17 @@ function createAutoDuel(req, body) {
   };
 }
 
-/** 全知观战 JSON：不含任何席位凭证，3D 观战页与表格页共用。 */
+/** 全知观战 JSON：不含任何席位凭证，3D 观战页与表格页共用（兼容 auto-duel 与普通房间）。 */
 function spectateJson(m) {
   const st = m.state, now = Date.now();
   const seatJson = seat => {
     const e = st.entities[seat], s = m.seats.get(seat);
+    if (!e || !s) return null;
     const lastFire = [...st.events].reverse().find(x => x.type === 'fire' && x.by === seat);
     return {
       seat, name: e.name, kind: s.kind, joined: s.joined,
       hp: Math.round(e.hp), alive: e.alive,
-      pos: [Number(e.pos.x.toFixed(2)), Number(e.pos.z.toFixed(2))],
+      pos: [Number((e.pos?.x || 0).toFixed(2)), Number((e.pos?.z || 0).toFixed(2))],
       yaw: Number((e.yaw || 0).toFixed(2)),
       firing: !!(lastFire && now - (lastFire.ts || 0) < 700),
       label: s.brainLabel || '',
@@ -343,18 +339,48 @@ function spectateJson(m) {
       rtt_ms: s.rttMs || 0
     };
   };
+  const seatsOut = {};
+  for (const seat of m.seats.keys()) {
+    const sj = seatJson(seat);
+    if (sj) seatsOut[seat] = sj;
+  }
   return {
     ok: true, match_id: m.id, mode: st.mode, auto: !!m.auto, map_id: m.mapId || 'section07',
     status: st.status, tick: st.tick,
     clock_sec: Math.round(st.clockSec), duration_sec: st.durationSec,
     winner: st.result ? st.result.winner : null,
     resolved_reason: st.resolvedReason,
-    seats: { red: seatJson('red'), blue: seatJson('blue') },
+    seats: seatsOut,
     events: st.events.slice(-12).map(x => ({
       tick: x.tick, type: x.type, by: x.by, at: x.at, damage: x.damage, hp: x.hp
     })),
     postgame_messages: (m.postgame.messages || []).slice(-10)
   };
+}
+
+/** 向当前房间所有已连接的观战 WebSocket 广播最新快照。 */
+function broadcastSpectate(m) {
+  if (!m?.spectateSockets?.size) return;
+  let payload;
+  try { payload = JSON.stringify(spectateJson(m)); } catch { return; }
+  for (const sock of m.spectateSockets) {
+    if (sock.open) {
+      try { sock.send(payload); } catch (_) { m.spectateSockets.delete(sock); }
+    } else {
+      m.spectateSockets.delete(sock);
+    }
+  }
+}
+
+/** auto-duel 全席就位后立即同步切入 LIVE（不等下一拍定时器，确保首包意图不被吞掉）。 */
+function tryStartAutoMatch(m) {
+  if (!m?.auto || m.state.status !== MatchStatus.WAITING) return false;
+  if (![...m.seats.values()].every(x => x.joined)) return false;
+  m.state.status = MatchStatus.LIVE;
+  m.state.lastOutcome = '双方已就位，对局开始';
+  pushEvent(m.state, 'duel_start', {});
+  broadcastSpectate(m);
+  return true;
 }
 
 /* ---------------- 1v1 对决（duel） ----------------
@@ -913,12 +939,17 @@ function wantHtml(req, u) {
  */
 function handleFastAct(req, res, m, seat, s, params = {}, asHtml = false) {
   s.lastSeenAt = Date.now();
+  let newlyJoined = false;
   if (!s.joined && m.state.status !== MatchStatus.RESOLVED) {
     s.joined = true;
+    newlyJoined = true;
     const nm = String(params.name || s.agentName || '外部 Agent').slice(0, 40);
     s.agentName = nm;
     m.state.lastOutcome = `${seat} 席位已自动入座（${nm}）`;
   }
+  // auto-duel 全席就位后立即切 LIVE，首包携带的 op/arg/thought 当场执行不被吞掉
+  const autoStarted = tryStartAutoMatch(m);
+  if (newlyJoined && !autoStarted) broadcastSpectate(m);
 
   let opRaw = String(params.op ?? '').trim();
   let argRaw = String(params.arg ?? '').trim();
@@ -930,6 +961,7 @@ function handleFastAct(req, res, m, seat, s, params = {}, asHtml = false) {
 
   // 若只查状态（未提供 op），或对局已终局/等待中，直接返回最新战况不报错
   if (!opRaw) {
+    if (cleanThought) broadcastSpectate(m);
     const view = viewFor(req, m, seat);
     return asHtml ? html(res, 200, playerHtml(view, m, seat)) : json(res, 200, { ok: true, fast_path: true, ...view });
   }
@@ -969,6 +1001,7 @@ function handleFastAct(req, res, m, seat, s, params = {}, asHtml = false) {
     s.intentsSent++;
     if (v.intent.thought) s.thought = v.intent.thought;
     m.state.lastOutcome = `意图已接收：${v.intent.op}${v.intent.arg ? '(' + v.intent.arg + ')' : ''} · 租约 ${s.lease.leaseMs} 毫秒`;
+    broadcastSpectate(m);
   }
   const view = viewFor(req, m, seat);
   return asHtml ? html(res, 200, playerHtml(view, m, seat)) : json(res, 200, { ok: true, fast_path: true, accepted: !sub.duplicate, ...view });
@@ -1251,6 +1284,7 @@ const server = http.createServer(async (req, res) => {
         s.joined = true;
         s.agentName = String(q.name || '匿名 Agent').slice(0, 40);
         m.state.lastOutcome = `${seat} 席位已入座（${s.agentName}）`;
+        if (!tryStartAutoMatch(m)) broadcastSpectate(m);
         const view = viewFor(req, m, seat);
         return wantHtml(req, u) ? html(res, 200, playerHtml(view, m, seat)) : json(res, 200, view);
       }
@@ -1303,6 +1337,7 @@ const server = http.createServer(async (req, res) => {
         s.intentsSent++;
         if (v.intent.thought) s.thought = v.intent.thought;
         m.state.lastOutcome = `意图已接收：${v.intent.op}${v.intent.arg ? '(' + v.intent.arg + ')' : ''} · 租约 ${s.lease.leaseMs} 毫秒`;
+        broadcastSpectate(m);
         const view = viewFor(req, m, seat);
         return wantHtml(req, u) ? html(res, 200, playerHtml(view, m, seat)) : json(res, 200, view);
       }
@@ -1375,7 +1410,15 @@ server.on('upgrade', (req, socket, head) => {
       m.spectateSockets = m.spectateSockets || new Set();
       m.spectateSockets.add(ws);
       try { ws.send(JSON.stringify(spectateJson(m))); } catch (_) {}
-      ws.on('close', () => { m.spectateSockets?.delete(ws); });
+      const pingIv = setInterval(() => {
+        if (ws.open) ws.ping();
+        else clearInterval(pingIv);
+      }, 15_000);
+      pingIv.unref?.();
+      ws.on('close', () => {
+        clearInterval(pingIv);
+        m.spectateSockets?.delete(ws);
+      });
       return;
     }
     const dm = u.pathname.match(/^\/ws\/duel\/([^/]+)$/);
