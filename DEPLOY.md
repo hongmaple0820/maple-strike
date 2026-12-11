@@ -29,7 +29,7 @@ https://blacksite-07-fps.app.workbuddy.host/?sharecode=NVELN74NY2
 | --- | --- |
 | 项目根下的 `.<appId>.genie`（隐藏文件） | 写着 `appId` / `name` / `localDir` / `appType` / `entryHtml`。**发布工具靠它认出「这是哪个应用」** |
 | `.workbuddy/applications.yaml` | 本地登记表：应用名 → `appId` |
-| 域名 `blacksite-07-fps.app.workbuddy.host` + `sharecode=NVELN74NY2` | 都挂在这个 `appId` 上，覆盖发布时原样复用，不会重新分配 |
+| 域名 `blacksite-07-fps.app.workbuddy.host` + `sharecode=NVELN74NY2` | 都挂在这个 `appId` 上，覆盖发布时原样复用，不会重新分配。注意 **`sharecode` 只是链接的访问口令，不是应用身份** |
 
 所以规则只有一条：
 
@@ -37,7 +37,9 @@ https://blacksite-07-fps.app.workbuddy.host/?sharecode=NVELN74NY2
 
 反过来说：**丢了这两个文件，就等于丢了这条链接**。工具认不出旧应用，会当成新项目建一个新应用、给一条全新链接，旧链接内容停在旧版本。这不是可以事后补救的事情，只能重新分享新链接。
 
-> ⚠️ **本项目当前的真实状态**：本机 `E:\project\maple\maple-strike` 下**没有** `.<appId>.genie` 和 `.workbuddy/applications.yaml`（当年是从别的目录发布的）。也就是说，**现在直接发版会生成一条新链接**。发版前先按第六节把绑定补回来。
+> ⚠️ **本项目当前的真实状态（2026-12-11 实测后更新）**：这个目录原本**没有** `.<appId>.genie`（当年是从别的目录发布的）。实测直接发版的结果是：平台**新建**了一个应用，新链接为 `blacksite-07-fps-07637.app.workbuddy.host`，并把这个目录认领给了新应用；旧链接 `blacksite-07-fps` 原样保留、内容停在旧版本。
+>
+> 也就是说，**现在发版更新的是新链接，不是旧链接**。要恢复「发版更新旧链接」，必须按第七节把绑定换回旧 `appId`。
 
 ---
 
@@ -188,33 +190,55 @@ npm run verify:fastpath
 
 ---
 
-## 七、绑定丢了怎么补（本项目当前就属于这种情况）
+## 七、绑定丢了怎么补（含 2026-12-11 实测结论）
 
-1. 打开 **设置 → 数据管理 → 发布的应用**，确认「枫击 MapleStrike」这条还在，且链接是 `blacksite-07-fps.app.workbuddy.host`。**如果这条不在，说明账号不对，先换回原账号。**
+### 7.1 实测：绑定丢了之后发版会发生什么
 
-2. 拿到该应用的 `appId`（`wbapp_` 开头），在项目根写回两个文件：
+2026-12-11 在本项目实测（目录里没有绑定文件，直接发版）：
 
-   ```yaml
-   # 文件名：.<appId>.genie
-   appId: wbapp_XXXXXXXX
-   name: 枫击 MapleStrike
-   localDir: E:\project\maple\maple-strike
-   appType: web
-   entryHtml: index.html
+| 结果 | 值 |
+| --- | --- |
+| 平台行为 | **新建了一个应用**，没有按域名/应用名找回旧应用 |
+| 新链接 | `https://blacksite-07-fps-07637.app.workbuddy.host/?sharecode=<新 sharecode>` |
+| 新 appId | `wbapp_ET9KGzPXoaZ1Xp4eoZ2HZh` |
+| 旧链接 | 原样保留，内容停在旧版本（没被破坏，但也不会再更新） |
+| 目录绑定 | 已被写回成新应用：`.wbapp_ET9KGzPXoaZ1Xp4eoZ2HZh.genie` + `.workbuddy/applications.yaml` |
+
+结论：**一个目录只能绑定一个应用；一旦被新应用认领，之后的发版都会发到新链接上。** 所以「绑定丢了别盲发」这条不是谨慎过度——盲发的代价就是多一条必须维护的链接。
+
+### 7.2 想恢复「发版更新旧链接」：换绑三步
+
+1. 打开 **设置 → 数据管理 → 应用**，会看到两条「枫击 MapleStrike」：
+   - 链接是 `blacksite-07-fps.app.workbuddy.host`（**不带** `-07637`）→ 旧应用，要救的就是它；
+   - 链接带 `-07637` → 刚才新建的那个，收尾时要删掉。
+
+2. 抄下**旧应用**的 `appId`（`wbapp_` 开头）。**`sharecode` 不是 `appId`**：sharecode 只是链接的访问口令，`appId` 才是应用身份，两者不能互相替代。面板若看不到 ID，就在面板里对旧应用发起一次「发布」并指向本项目目录，让它自己回写绑定。
+
+3. 在项目根换绑（**一个目录只能有一个 `.genie`**，先删新的再写旧的）：
+
+   ```bash
+   cd E:/project/maple/maple-strike
+   rm -f .wbapp_ET9KGzPXoaZ1Xp4eoZ2HZh.genie
+
+   # 文件名换成 .<旧appId>.genie
+   printf 'appId: wbapp_<旧appId>\nname: 枫击 MapleStrike\nlocalDir: E:\\project\\maple\\maple-strike\nappType: web\n' > .wbapp_<旧appId>.genie
+
+   printf 'applications:\n  - name: 枫击 MapleStrike\n    locator: wbapp_<旧appId>\n' > .workbuddy/applications.yaml
    ```
 
-   ```yaml
-   # 文件名：.workbuddy/applications.yaml
-   applications:
-     - name: 枫击 MapleStrike
-       locator: wbapp_XXXXXXXX
-   ```
+   字段照抄工具自己写回的样子即可（`appId` / `name` / `localDir` / `appType`），**node 服务不要加 `entryHtml`**。
 
-3. 发一次版，工具返回的 `shareLink` 必须仍然是 `https://blacksite-07-fps.app.workbuddy.host/?sharecode=NVELN74NY2`。
+4. 发一次版，返回的 `shareLink` 必须仍是 `https://blacksite-07-fps.app.workbuddy.host/?sharecode=NVELN74NY2`。确认后，去面板把 `-07637` 那个新应用删掉/下线。
 
-   **如果返回的是新域名**：立刻停手，去面板把新建的那个应用删掉/下线，别把新链接发出去，回来一起核对 `appId`（域名冲突会自动加数字后缀，比如 `blacksite-07-fps-2`，靠肉眼是能看出来的）。
+### 7.3 如果拿不到旧 appId
 
-> 拿不到 `appId` 时**不要猜、不要硬发**。一次盲发就会多出一个应用，虽然旧链接不受影响（旧应用内容停在旧版本），但清理起来很麻烦。
+那就只能改用新链接作为正式地址，需要同步改：
+
+- `ai-game-box/data/games.js` 第 276 条（枫击 MapleStrike）的「试玩」链接，改完要 `node tools/build-api.mjs` 重建 `api/`；
+- 本仓库 `README.md` / `DEPLOY.md` 里的线上地址；
+- 通知已经拿到旧链接的人。
+
+拿不到 `appId` 时**不要猜、不要再盲发**——每盲发一次就多一个应用。
 
 ---
 
@@ -249,3 +273,4 @@ npm run verify:fastpath
 | 日期 | 内容 |
 | --- | --- |
 | 2026-12-11 | 建立发版手册：两条通道、appId 绑定机制、固定发布参数、线上核验、换机迁移、绑定补回、故障表 |
+| 2026-12-11 | 实测「绑定丢失后发版」：平台新建应用 `-07637`、旧链接不受影响；补齐第七节的换绑步骤与两条路线 |
