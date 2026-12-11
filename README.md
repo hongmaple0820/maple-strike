@@ -101,6 +101,7 @@ maple-strike/
 ├── index.html                  # 主界面、大厅、军械库、设置、生涯与观战 UI
 ├── docs/                       # 零构建双语静态官网（GitHub Pages）
 ├── package.json                # 启动与自动化验收脚本入口
+├── DEPLOY.md                   # 线上发版手册（固定链接的绑定机制与换机迁移）
 ├── server/
 │   ├── standalone.mjs          # 单端口一体化服务器（静态资源 + 网关代理，默认端口 3107）
 │   ├── agent-gateway.mjs       # 对局管理、纯 GET Agent 网关、速配、Elo 排行榜与 WebSocket 升级
@@ -155,6 +156,8 @@ npm run verify:lobby      # 大厅与房间流转
 npm run verify:spectate   # 观战端渲染
 npm run verify:mobile     # 移动端视口适配
 ```
+
+线上发版流程、发版后核验，以及「换电脑 / 换目录后分享链接不变」的绑定规则，见 **[DEPLOY.md](DEPLOY.md)**。
 
 ---
 
