@@ -14,6 +14,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { resolveCloudflareToken } from './cf-auth.mjs';
+import { syncDocs, assertDocsSynced } from './sync-docs-content.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..');
@@ -245,6 +246,14 @@ export async function runDeploySite(argv = process.argv.slice(2)) {
   }
   const steps = [];
   const tools = [];
+  /* 站内文档随部署自动同步：docs/content/ 始终由仓库根源文件生成，杜绝文档漂移 */
+  if (opts.dryRun) {
+    const n = assertDocsSynced();
+    steps.push(`[docs] dry-run：站内文档与源文件一致（${n} 份）`);
+  } else {
+    const synced = syncDocs();
+    steps.push(`[docs] 已同步站内文档 ${synced.length} 份到 docs/content/`);
+  }
   if (opts.target === 'cloudflare' || opts.target === 'both') tools.push(await executeCloudflare(opts, steps));
   if (opts.target === 'github-pages' || opts.target === 'both') tools.push(await executeGithubPages(opts, steps));
   const out = {

@@ -7,6 +7,27 @@
 
 ---
 
+## [2.0.3] — 2026-12-21
+
+### 新增 / Added
+
+- **站内文档中心 `docs/docs.html`**：零依赖 Markdown 阅读器，支持中英切换、本页目录与代码/表格/引用渲染；教程、FAQ、路线图、更新记录全部在站内直读，无需跳转 GitHub。内容取不到时给出降级说明与 GitHub 原文入口，不留白屏。
+- **双语教程 `TUTORIALS.md`**：6 节（本地启动、自动化验收、接入外部 Agent、部署官网、CI-First 发版、游戏上 Cloudflare），每节严格含「前置条件 / 命令 / 预期结果 / 注意事项」四要素。
+- **双语常见问题 `FAQ.md`**：21 问，覆盖本地运行、联机与协议、发版与部署、授权与合作，每条按「现象 → 原因 → 处理」组织。
+- **社区反馈区块**：官网新增 `#community`，基于 GitHub Issues 公开只读接口展示真实讨论与回复数；接口限流或不可用时自动降级为入口按钮并说明原因，不编造内容。
+- **真实访问统计**：`game-worker` 新增 `GET /stats`，用 Cloudflare KV 记录累计 PV 与当日 PV，未绑定 KV 时返回 `degraded` JSON 而非报错；官网展示累计 PV / 今日 PV / Star / 开放讨论 / 最新版下载，每项标注真实来源。
+- **站内文档自动同步 `scripts/sync-docs-content.mjs`**：仓库根的 `TUTORIALS.md` / `FAQ.md` / `ROADMAP.md` / `CHANGELOG.md` 是唯一内容源，部署与发版前自动同步到 `docs/content/`，`--check` 用于门禁校验漂移。
+- **`npm run docs:sync` / `npm run docs:sync-check`**：手动同步与校验命令。
+
+### 变更 / Changed
+
+- **门禁扩展**：`docs:health` 从 15 组扩到 25 组，新增文档与社区文件清单、站内文档同步（逐字节比对）、教程四要素与双语、FAQ 问答结构、`docs.html` / `docs.js` / `community.js` 契约、首页社区区块、`/stats` 端点与两份 wrangler 配置的 KV 绑定。
+- **单测扩展**：16 → 30 项，新增 `scripts/docs-render.test.mjs`，覆盖 `renderMarkdown` 的代码块转义、行内代码优先、表格与列表，`sliceLang` 的中英切片，以及 `syncDocs` 的漂移检测与缺文件报错。
+- **部署/发版自动同步文档**：`deploy-site.mjs` 与 `release.mjs` 在部署、打包前调用同步，dry-run 只做校验不改文件。
+- 首页新增「社区反馈」导航与「文档中心」入口，页脚补 DOCS 链接；区块底色交替节奏重排，深浅主题均使用现有色板变量。
+
+---
+
 ## [2.0.2] — 2026-12-21
 
 ### 新增 / Added
@@ -81,6 +102,25 @@
 ---
 
 ## English
+
+### [2.0.3] — 2026-12-21
+
+**Added**
+
+- In-site docs centre (`docs/docs.html`): a dependency-free Markdown reader with zh/en switching, an on-page table of contents, and code / table / blockquote rendering. Tutorials, FAQ, roadmap and changelog are readable without leaving the site; if content cannot be fetched it degrades to an explanation plus a link to the GitHub source instead of a blank page.
+- Bilingual tutorial `TUTORIALS.md`: six sections (run locally, automated acceptance, connect an external agent, deploy the site, CI-first release, put the game on Cloudflare), each with prerequisites, commands, expected result and caveats.
+- Bilingual FAQ `FAQ.md`: 21 questions across local runs, multiplayer and protocol, releases and deployment, licensing and collaboration — each in symptom → cause → fix form.
+- Community section on the site (`#community`) driven by the public read-only GitHub Issues API, showing real discussions and reply counts, degrading to entry buttons with an explanation when the API is rate-limited.
+- Real page-view stats: `game-worker` gains `GET /stats` backed by Cloudflare KV (total and daily PV); without a KV binding it returns a `degraded` JSON payload instead of failing. The site shows total PV, today's PV, stars, open discussions and latest-release downloads, each labelled with its real source.
+- `scripts/sync-docs-content.mjs`: the repo-root `TUTORIALS.md` / `FAQ.md` / `ROADMAP.md` / `CHANGELOG.md` remain the single source, synced into `docs/content/` before every deploy and release; `--check` guards against drift.
+- `npm run docs:sync` / `npm run docs:sync-check`.
+
+**Changed**
+
+- `docs:health` grew from 15 to 25 groups: docs/community file manifest, byte-exact in-site doc sync, tutorial four-element and bilingual checks, FAQ structure, `docs.html` / `docs.js` / `community.js` contracts, the homepage community block, the `/stats` endpoint, and the KV binding in both wrangler configs.
+- Tests grew from 16 to 30: new `scripts/docs-render.test.mjs` covers `renderMarkdown` escaping and inline-code precedence, tables and lists, `sliceLang` zh/en slicing, and `syncDocs` drift detection plus missing-source errors.
+- `deploy-site.mjs` and `release.mjs` sync in-site docs before deploying or packaging; dry-run only asserts, never writes.
+- Homepage gains a community nav item and a docs-centre entry, the footer links to DOCS, and the alternating section shading was resequenced using the existing palette in both themes.
 
 ### [2.0.2] — 2026-12-21
 

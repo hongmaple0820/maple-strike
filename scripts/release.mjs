@@ -12,6 +12,7 @@ import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createZip, listFilesRecursive } from './zip.mjs';
+import { syncDocs } from './sync-docs-content.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -240,6 +241,12 @@ function commandExists(cmd) {
 function preflight(tag, steps, dryRun = false) {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   if (!pkg.version) throw new Error('package.json 缺少 version');
+
+  /* 站内文档先同步再检查工作区：docs/content/ 由仓库根源文件生成，
+     若发生漂移会写入文件并让下面的干净检查暴露出来（要求提交后再发版） */
+  const synced = syncDocs();
+  steps.push(`[preflight] 站内文档已同步: ${synced.length} 份 -> docs/content/`);
+
   if (!dryRun) {
     const status = runCapture('git', ['status', '--porcelain']);
     if (status) throw new Error(`工作区不干净，请先提交或暂存：\n${status}`);
@@ -251,6 +258,7 @@ function preflight(tag, steps, dryRun = false) {
     'server/standalone.mjs', 'server/agent-gateway.mjs', 'server/ws.mjs',
     'game-worker/worker.mjs', 'scripts/deploy-site.mjs', 'scripts/deploy-game.mjs',
     'scripts/setup-secrets.mjs', 'scripts/docs-health.mjs', 'scripts/release.mjs',
+    'scripts/sync-docs-content.mjs', 'docs/site.js', 'docs/docs.js', 'docs/community.js',
   ];
   for (const f of jsFiles) run(process.execPath, ['--check', path.join(ROOT, f)]);
   steps.push(`[preflight] 语法自检通过 (${jsFiles.length} files)`);
@@ -258,6 +266,7 @@ function preflight(tag, steps, dryRun = false) {
   run(process.execPath, [path.join(ROOT, 'scripts/docs-health.mjs')]);
   run(process.execPath, ['--test', '--test-reporter=spec', path.join(ROOT, 'scripts/deploy-contract.test.mjs')]);
   run(process.execPath, ['--test', '--test-reporter=spec', path.join(ROOT, 'scripts/release.test.mjs')]);
+  run(process.execPath, ['--test', '--test-reporter=spec', path.join(ROOT, 'scripts/docs-render.test.mjs')]);
   steps.push('[preflight] docs:health 与契约负向测试通过');
   return { version: pkg.version, tag: tag || `v${pkg.version}` };
 }

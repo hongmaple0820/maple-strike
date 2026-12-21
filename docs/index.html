@@ -17,7 +17,7 @@
       <a class="brand" href="#top">
         <img class="brand-mark" src="./assets/logo.svg" alt="MapleStrike logo" />
         <span>MapleStrike</span>
-        <span class="ver" data-version>v2.0.2</span>
+        <span class="ver" data-version>v2.0.3</span>
       </a>
 
       <nav class="nav">
@@ -27,6 +27,7 @@
         <a href="#protocol" data-i18n="navProtocol">Protocol</a>
         <a href="#roadmap" data-i18n="navRoadmap">Roadmap</a>
         <a href="#changelog" data-i18n="navChangelog">Changelog</a>
+        <a href="#community" data-i18n="navCommunity">Community</a>
         <a href="#license" data-i18n="navLicense">License</a>
         <a href="#sponsor" data-i18n="navSponsor">Support</a>
       </nav>
@@ -36,6 +37,7 @@
         <button class="btn-icon" id="themeToggle" type="button" aria-label="Toggle theme">
           <span class="theme-dark">☀</span><span class="theme-light">☾</span>
         </button>
+        <a class="btn btn-ghost" href="./docs.html" data-i18n="navDocs">Docs</a>
         <a class="btn btn-ghost" href="https://github.com/hongmaple0820/maple-strike" target="_blank" rel="noopener">GitHub</a>
       </div>
     </div>
@@ -171,11 +173,41 @@
           <a href="https://github.com/hongmaple0820/maple-strike/blob/master/CHANGELOG.md" target="_blank" rel="noopener" data-i18n="changelogFull">Read the full changelog</a>
           ·
           <a href="https://github.com/hongmaple0820/maple-strike/releases" target="_blank" rel="noopener">GitHub Releases</a>
+          ·
+          <a href="./docs.html" data-i18n="changelogFullDocs">Read in-site docs</a>
         </p>
       </div>
     </section>
 
-    <section class="section alt" id="license">
+    <section class="section alt" id="community">
+      <div class="wrap">
+        <header class="section-head">
+          <h2 data-i18n="communityTitle">Community &amp; live numbers</h2>
+          <p data-i18n="communitySub">Discussions, stars, downloads and page views are all read from real endpoints — nothing here is mocked.</p>
+        </header>
+        <div class="comm-grid">
+          <article class="card">
+            <h3 data-i18n="commIssuesTitle">Public discussions</h3>
+            <p class="stat-note" style="margin:6px 0 12px" data-i18n="commIssuesSub">Pulled live from GitHub Issues with the public read-only API (no token).</p>
+            <ul class="issue-list" id="issueList"></ul>
+            <p class="stat-note" id="issueNote" style="display:none"></p>
+            <div class="comm-actions">
+              <a class="btn btn-primary" href="https://github.com/hongmaple0820/maple-strike/issues/new/choose" target="_blank" rel="noopener" data-i18n="commNewIssue">Start a discussion</a>
+              <a class="btn" href="https://github.com/hongmaple0820/maple-strike/issues" target="_blank" rel="noopener" data-i18n="commAllIssues">All issues</a>
+              <a class="btn btn-ghost" href="./docs.html" data-i18n="commDocsBtn">Docs center &amp; FAQ</a>
+            </div>
+          </article>
+          <article class="card">
+            <h3 data-i18n="commStatsTitle">Live numbers</h3>
+            <p class="stat-note" style="margin:6px 0 12px" data-i18n="commStatsSub">Page views come from a self-hosted Cloudflare Worker + KV counter; the rest from the GitHub public API.</p>
+            <ul class="stat-row" id="statRow"></ul>
+            <p class="stat-note" id="statNote" style="display:none"></p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="license">
       <div class="wrap">
         <header class="section-head">
           <h2 data-i18n="licTitle">MapleStrike Community License v1.0</h2>
@@ -199,7 +231,7 @@
       </div>
     </section>
 
-    <section class="section" id="sponsor">
+    <section class="section alt" id="sponsor">
       <div class="wrap">
         <header class="section-head">
           <h2 data-i18n="sponsorTitle">Author, Sponsorship &amp; Community</h2>
@@ -252,9 +284,10 @@
     <div class="wrap footer-inner">
       <span data-i18n="footerLeft">MapleStrike · Section 07 — Community License v1.0 · Author: 鸿枫 (hongmaple)</span>
       <span>
-        <span data-i18n="footerVersion">Version</span> <strong data-version>v2.0.2</strong>
+        <span data-i18n="footerVersion">Version</span> <strong data-version>v2.0.3</strong>
         · <a href="https://github.com/hongmaple0820/maple-strike/blob/master/LICENSE" target="_blank" rel="noopener">LICENSE</a>
         · <a href="https://github.com/hongmaple0820/maple-strike/blob/master/CONTRIBUTING.md" target="_blank" rel="noopener">CONTRIBUTING</a>
+        · <a href="./docs.html" data-i18n="navDocs">Docs</a>
         · <a href="https://github.com/hongmaple0820/maple-strike/blob/master/CHANGELOG.md" target="_blank" rel="noopener">CHANGELOG</a>
         · <a href="https://github.com/hongmaple0820/maple-strike/blob/master/ROADMAP.md" target="_blank" rel="noopener">ROADMAP</a>
       </span>
@@ -263,5 +296,6 @@
 
   <script src="./releases.js"></script>
   <script src="./site.js"></script>
+  <script src="./community.js"></script>
 </body>
 </html>

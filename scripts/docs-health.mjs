@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { assertDocsSynced, DOC_SOURCES } from './sync-docs-content.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -63,10 +64,10 @@ export function collectChecks() {
   const results = [];
   const pkg = JSON.parse(read('package.json'));
   const scripts = pkg.scripts || {};
-  for (const key of ['deploy:github', 'deploy:cloudflare', 'deploy:both', 'deploy:dry', 'secrets:dry', 'docs:health']) {
+  for (const key of ['deploy:github', 'deploy:cloudflare', 'deploy:both', 'deploy:dry', 'secrets:dry', 'docs:health', 'docs:sync']) {
     if (!scripts[key]) throw new Error(`package.json 缺少 script: ${key}`);
   }
-  results.push({ label: 'package.json scripts', checked: 6 });
+  results.push({ label: 'package.json scripts', checked: 7 });
 
   results.push(checkContract('deploy-site.mjs', read('scripts/deploy-site.mjs'), [
     '--target', '--dry-run', '--domain', '--pages-domain',
@@ -85,20 +86,21 @@ export function collectChecks() {
     'NoWaitCi', 'SkipReleaseVerify',
   ]));
 
-  for (const rel of [
+  const manifest = [
     'scripts/deploy-site.ps1', 'scripts/deploy-site.sh',
     'scripts/deploy-game.ps1', 'scripts/deploy-game.sh',
     'scripts/setup-secrets.cmd', 'scripts/setup-secrets.sh',
-    'scripts/release.test.mjs', 'scripts/deploy-contract.test.mjs',
+    'scripts/release.test.mjs', 'scripts/deploy-contract.test.mjs', 'scripts/docs-render.test.mjs',
     'scripts/cf-auth.mjs',
     'release.ps1', 'release-both.cmd',
     '.github/workflows/ci.yml', '.github/workflows/deploy-cloudflare-pages.yml',
     'game-worker/worker.mjs', 'game-worker/wrangler.proxy.jsonc',
     'game-worker/wrangler.containers.jsonc', 'Dockerfile',
-  ]) {
+  ];
+  for (const rel of manifest) {
     if (!exists(rel)) throw new Error(`缺少发布面文件: ${rel}`);
   }
-  results.push({ label: '发布面文件清单', checked: 16 });
+  results.push({ label: '发布面文件清单', checked: manifest.length });
 
   results.push(checkContract('cf-auth.mjs', read('scripts/cf-auth.mjs'), [
     'CLOUDFLARE_API_TOKEN', 'refresh_token', 'resolveCloudflareToken', 'cf.*auth.*whoami',
@@ -137,6 +139,59 @@ export function collectChecks() {
   ]));
   assertIndexVersionFallback(pkg.version, site);
   results.push({ label: '版本同步', checked: 4 });
+
+  // R8–R10：站内文档中心（Tutorials / FAQ）+ 社区反馈（GitHub Issues）+ 真实访问统计
+  for (const rel of [
+    'TUTORIALS.md', 'FAQ.md',
+    'docs/docs.html', 'docs/docs.js', 'docs/community.js',
+    'scripts/sync-docs-content.mjs',
+    ...DOC_SOURCES.map((d) => `docs/content/${d.target}`),
+  ]) {
+    if (!exists(rel)) throw new Error(`缺少文档/社区文件: ${rel}`);
+  }
+  results.push({ label: '文档与社区文件清单', checked: 6 + DOC_SOURCES.length });
+
+  assertDocsSynced();
+  results.push({ label: '站内文档同步（docs/content 与仓库根一致）', checked: DOC_SOURCES.length });
+
+  // 教程每节必须含「前置条件 / 命令 / 预期结果 / 注意事项」四要素，并提供 English 分节
+  const tutorials = read('TUTORIALS.md');
+  for (const kw of ['前置条件', '命令', '预期结果', '注意事项']) {
+    if (!tutorials.includes(kw)) throw new Error(`TUTORIALS.md 缺少教程要素: ${kw}`);
+  }
+  const zhSections = (tutorials.split(/^##\s+English\s*$/m)[0].match(/^##\s+\d+\./gm) || []).length;
+  if (zhSections < 6) throw new Error(`TUTORIALS.md 教程小节不足: ${zhSections} < 6`);
+  results.push(checkContract('TUTORIALS.md 四要素与双语', tutorials, [
+    '前置条件', '预期结果', '注意事项', '^## English',
+  ]));
+
+  const faq = read('FAQ.md');
+  const qCount = (faq.split(/^##\s+English\s*$/m)[0].match(/^###\s+/gm) || []).length;
+  if (qCount < 10) throw new Error(`FAQ.md 中文问答条数不足: ${qCount} < 10`);
+  results.push(checkContract('FAQ.md 双语与问答结构', faq, ['^## English', '^### ']));
+
+  results.push(checkContract('docs/docs.html 站内阅读器', read('docs/docs.html'), [
+    'id="docTabs"', 'id="docBody"', 'id="docToc"', 'docs\\.js', 'releases\\.js', 'data-version',
+  ]));
+  results.push(checkContract('docs/docs.js 渲染契约', read('docs/docs.js'), [
+    'renderMarkdown', 'sliceLang', 'MapleDocs', 'content/', 'English',
+  ]));
+  results.push(checkContract('docs/community.js 社区与统计', read('docs/community.js'), [
+    'api\\.github\\.com', '/issues', 'blacksite\\.hongmaple\\.top/stats',
+    'MapleCommunity', 'degrade', 'setLang',
+  ]));
+  results.push(checkContract('docs/index.html 社区区块', site, [
+    'id="community"', 'id="issueList"', 'id="statRow"', 'id="statNote"', 'community\\.js', 'docs\\.html',
+  ]));
+
+  // 访问统计：自建 Worker 计数器 + KV 绑定必须在两份 wrangler 配置里都声明
+  results.push(checkContract('game-worker/worker.mjs 统计端点', read('game-worker/worker.mjs'), [
+    '/stats', 'MAPLESTRIKE_STATS', 'Access-Control-Allow-Origin',
+  ]));
+  for (const rel of ['game-worker/wrangler.proxy.jsonc', 'game-worker/wrangler.containers.jsonc']) {
+    checkContract(rel, read(rel), ['kv_namespaces', 'MAPLESTRIKE_STATS']);
+  }
+  results.push({ label: 'KV 计数器绑定', checked: 2 });
 
   const deployMd = read('DEPLOY.md');
   for (const domain of ['strike.hongmaple.top', 'blacksite.hongmaple.top']) {

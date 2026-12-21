@@ -269,3 +269,103 @@ tr:last-child td { border-bottom: 0; }
 .release-list { margin: 0; padding-left: 20px; color: var(--text-soft); font-size: 14.5px; }
 .release-list li { margin-bottom: 6px; }
 .release-list li:last-child { margin-bottom: 0; }
+
+/* ==========================================================================
+   Docs center (站内文档阅读器)
+   ========================================================================== */
+.doc-hero { padding-bottom: 8px; }
+.doc-hero h1 { margin: 6px 0 12px; font-size: clamp(26px, 3.4vw, 38px); }
+.doc-lede { max-width: 780px; }
+.doc-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+.doc-tab {
+  font-size: 13.5px; padding: 6px 14px; border-radius: 999px; color: var(--text-soft);
+  border: 1px solid var(--border-strong); background: var(--panel); text-decoration: none;
+}
+.doc-tab:hover { border-color: var(--accent); color: var(--text); text-decoration: none; }
+.doc-tab.active { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
+
+.doc-layout { display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: 32px; align-items: start; }
+.doc-toc {
+  display: none; position: sticky; top: 92px; font-size: 13px; line-height: 1.9;
+  border-left: 2px solid var(--border); padding-left: 14px; max-height: 72vh; overflow: auto;
+}
+.doc-toc strong { display: block; margin-bottom: 8px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.doc-toc a { display: block; color: var(--text-soft); text-decoration: none; }
+.doc-toc a:hover { color: var(--accent-2); }
+.doc-toc a.toc-h3 { padding-left: 12px; font-size: 12.5px; color: var(--muted); }
+
+.doc-status {
+  margin-bottom: 18px; padding: 12px 14px; border-radius: var(--radius-sm); font-size: 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--text-soft);
+}
+.doc-loading { color: var(--muted); }
+
+.md { color: var(--text-soft); font-size: 15.5px; line-height: 1.85; }
+.md h1, .md h2, .md h3, .md h4 { color: var(--text); line-height: 1.35; scroll-margin-top: 92px; }
+.md h1 { font-size: 28px; margin: 0 0 18px; }
+.md h2 { font-size: 22px; margin: 38px 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+.md h3 { font-size: 17.5px; margin: 26px 0 10px; }
+.md h4 { font-size: 15.5px; margin: 20px 0 8px; }
+.md p { margin: 0 0 14px; }
+.md ul, .md ol { margin: 0 0 16px; padding-left: 22px; }
+.md li { margin-bottom: 6px; }
+.md code {
+  font-family: var(--mono); font-size: 13px; padding: 1px 6px; border-radius: 5px;
+  background: color-mix(in srgb, var(--accent-2) 12%, transparent);
+  color: var(--text); border: 1px solid color-mix(in srgb, var(--accent-2) 20%, transparent);
+}
+.md pre {
+  background: var(--code-bg); border: 1px solid var(--border); border-radius: var(--radius-sm);
+  padding: 16px 18px; overflow: auto; margin: 0 0 18px;
+}
+.md pre code { background: none; border: none; padding: 0; font-size: 13px; color: var(--text-soft); }
+.md blockquote {
+  margin: 0 0 18px; padding: 12px 16px; border-left: 3px solid var(--accent);
+  background: var(--panel-2); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; color: var(--text-soft);
+}
+.md hr { border: none; border-top: 1px solid var(--border); margin: 30px 0; }
+.md a { color: var(--accent-2); }
+.md-table-wrap { overflow-x: auto; margin: 0 0 18px; }
+.md table { border-collapse: collapse; width: 100%; font-size: 14px; }
+.md th, .md td { border: 1px solid var(--border); padding: 9px 12px; text-align: left; vertical-align: top; }
+.md th { background: var(--panel-2); color: var(--text); font-weight: 600; }
+
+@media (max-width: 900px) {
+  .doc-layout { grid-template-columns: 1fr; }
+  .doc-toc { display: none !important; }
+}
+
+/* ==========================================================================
+   Community (GitHub Issues 留言 + 站点统计)
+   ========================================================================== */
+.comm-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.issue-list { list-style: none; margin: 0; padding: 0; }
+.issue-item { padding: 12px 0; border-bottom: 1px solid var(--border); }
+.issue-item:last-child { border-bottom: none; }
+.issue-item a { font-size: 15px; }
+.issue-meta { display: block; margin-top: 4px; font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.issue-label {
+  display: inline-block; margin-right: 6px; padding: 0 7px; border-radius: 999px; font-size: 11px;
+  border: 1px solid var(--border-strong); color: var(--muted);
+}
+.issue-label:not(.is-closed) {
+  border-color: color-mix(in srgb, var(--ok, #2ecc71) 45%, transparent);
+  color: color-mix(in srgb, var(--ok, #2ecc71) 82%, var(--fg));
+}
+.issue-label.is-closed { opacity: .72; }
+.issue-item:empty { display: none; }
+.comm-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.stat-row { display: flex; flex-wrap: wrap; gap: 22px; margin: 0 0 10px; padding: 0; list-style: none; }
+.stat-row li strong { display: block; font-family: var(--mono); font-size: 22px; color: var(--accent); }
+.stat-row li span { font-size: 12.5px; color: var(--muted); }
+.stat-note { font-size: 12.5px; color: var(--muted); margin: 8px 0 0; }
+.stat-note.degraded {
+  padding: 8px 10px; border-radius: var(--radius-sm);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+}
+@media (max-width: 900px) {
+  .comm-grid { grid-template-columns: 1fr; }
+}

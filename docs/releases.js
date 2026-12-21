@@ -10,12 +10,34 @@
   "use strict";
 
   window.MAPLESTRIKE_RELEASES = {
-    version: "2.0.2",
+    version: "2.0.3",
     updated: "2026-12-21",
     changelogUrl: "https://github.com/hongmaple0820/maple-strike/blob/master/CHANGELOG.md",
     roadmapUrl: "https://github.com/hongmaple0820/maple-strike/blob/master/ROADMAP.md",
 
     changelog: [
+      {
+        version: "2.0.3",
+        date: "2026-12-21",
+        titleZh: "站内文档、社区反馈与真实访问统计",
+        titleEn: "In-site docs, community feedback & real page views",
+        itemsZh: [
+          "新增站内文档中心：零依赖 Markdown 阅读器，中英切换与目录锚点，教程 / FAQ / 路线图 / 更新记录不再需要跳转 GitHub。",
+          "新增双语教程 TUTORIALS.md（6 节，每节含前置条件、命令、预期结果、注意事项）与 FAQ.md（21 问，按现象 → 原因 → 处理组织）。",
+          "新增社区反馈区块：读取真实 GitHub Issues，接口限流时降级为入口按钮并说明原因，不编造讨论。",
+          "新增真实访问统计：game-worker 的 GET /stats 用 Cloudflare KV 记录累计与当日 PV，官网展示 PV / Star / 讨论 / 下载。",
+          "新增站内文档自动同步脚本，部署与发版前自动对齐 docs/content，避免文档与仓库根漂移。",
+          "门禁 docs:health 扩到 25 组，单测扩到 30 项（新增 Markdown 渲染与文档同步测试）。"
+        ],
+        itemsEn: [
+          "New in-site docs centre: a dependency-free Markdown reader with zh/en switching and a table of contents, so tutorials, FAQ, roadmap and changelog no longer require a jump to GitHub.",
+          "New bilingual TUTORIALS.md (six sections, each with prerequisites, commands, expected result and caveats) and FAQ.md (21 questions in symptom → cause → fix form).",
+          "New community section reading real GitHub Issues, degrading to entry buttons with an explanation under rate limits instead of inventing discussions.",
+          "New real page-view stats: GET /stats on the game worker records total and daily PV in Cloudflare KV; the site shows PV, stars, discussions and downloads.",
+          "New docs sync script that realigns docs/content before every deploy and release, preventing drift from the repo root.",
+          "docs:health grew to 25 groups and tests to 30 (new Markdown rendering and docs-sync coverage)."
+        ]
+      },
       {
         version: "2.0.2",
         date: "2026-12-21",
@@ -110,10 +132,16 @@
         descEn: "Code and image are ready; waiting for a Workers Paid plan to move the primary domain onto the container."
       },
       {
-        status: "doing", statusZh: "进行中", statusEn: "In progress",
-        titleZh: "站内文档与社区反馈", titleEn: "In-site docs & feedback",
-        descZh: "双语教程与 FAQ 接入站内阅读器，留言入口基于真实 GitHub Issues。",
-        descEn: "Bilingual tutorials and FAQ inside the site, with comments backed by real GitHub Issues."
+        status: "done", statusZh: "已完成", statusEn: "Shipped",
+        titleZh: "站内文档与社区反馈", titleEn: "In-site docs & community",
+        descZh: "双语教程与 FAQ 接入站内阅读器，讨论列表基于真实 GitHub Issues。",
+        descEn: "Bilingual tutorials and FAQ inside the site, with discussions backed by real GitHub Issues."
+      },
+      {
+        status: "done", statusZh: "已完成", statusEn: "Shipped",
+        titleZh: "真实访问统计", titleEn: "Real page-view stats",
+        descZh: "game-worker 的 GET /stats + Cloudflare KV 计数，展示累计 PV / 今日 PV / Star / 讨论 / 下载。",
+        descEn: "GET /stats on Cloudflare KV records total and daily PV alongside stars, discussions and downloads."
       },
       {
         status: "planned", statusZh: "计划中", statusEn: "Planned",

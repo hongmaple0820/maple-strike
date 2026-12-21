@@ -31,6 +31,7 @@
     en: {
       navFeatures: "Features", navArsenal: "Arsenal", navInstall: "Quick Start",
       navProtocol: "Protocol", navRoadmap: "Roadmap", navChangelog: "Changelog",
+      navCommunity: "Community", navDocs: "Docs",
       navLicense: "License", navSponsor: "Support",
       roadmapTitle: "Roadmap",
       roadmapSub: "Where the project is heading — shipped, in progress, planned and under evaluation.",
@@ -38,6 +39,16 @@
       changelogTitle: "Changelog",
       changelogSub: "Version-by-version notes; the version badge is bound to package.json.",
       changelogFull: "Read the full changelog",
+      changelogFullDocs: "Read in-site docs",
+      communityTitle: "Community & live numbers",
+      communitySub: "Discussions, stars, downloads and page views are all read from real endpoints — nothing here is mocked.",
+      commIssuesTitle: "Public discussions",
+      commIssuesSub: "Pulled live from GitHub Issues with the public read-only API (no token).",
+      commNewIssue: "Start a discussion",
+      commAllIssues: "All issues",
+      commDocsBtn: "Docs center & FAQ",
+      commStatsTitle: "Live numbers",
+      commStatsSub: "Page views come from a self-hosted Cloudflare Worker + KV counter; the rest from the GitHub public API.",
       footerVersion: "Version",
       heroEyebrow: "Zero External Assets · Zero npm Runtime Deps · AI-Native FPS",
       heroTitle: "AI-Native WebGL Tactical Arena",
@@ -80,6 +91,7 @@
     zh: {
       navFeatures: "核心特性", navArsenal: "军械地图", navInstall: "快速启动",
       navProtocol: "协议按键", navRoadmap: "路线图", navChangelog: "更新记录",
+      navCommunity: "社区反馈", navDocs: "文档中心",
       navLicense: "开源协议", navSponsor: "支持交流",
       roadmapTitle: "更新路线图",
       roadmapSub: "项目推进方向——已完成、进行中、计划中与评估中。",
@@ -87,6 +99,16 @@
       changelogTitle: "版本更新记录",
       changelogSub: "逐版本变更说明，站内版本号由 package.json 绑定。",
       changelogFull: "查看完整更新记录",
+      changelogFullDocs: "在站内阅读全文",
+      communityTitle: "社区反馈与真实数据",
+      communitySub: "讨论、Star、下载量与访问量全部读取真实接口，页面上没有任何造假数字。",
+      commIssuesTitle: "公开讨论",
+      commIssuesSub: "通过 GitHub Issues 公开只读接口实时拉取（无需 Token）。",
+      commNewIssue: "发起讨论",
+      commAllIssues: "查看全部议题",
+      commDocsBtn: "文档中心与常见问题",
+      commStatsTitle: "实时数据",
+      commStatsSub: "访问量来自自建 Cloudflare Worker + KV 计数器，其余指标来自 GitHub 公开接口。",
       footerVersion: "版本",
       heroEyebrow: "零外部素材 · 零第三方 npm 依赖 · AI-Native 战术竞技场",
       heroTitle: "AI-Native WebGL 第一人称战术竞技场",
@@ -158,6 +180,10 @@
     renderChangelog();
     renderVersion();
     updateCommand();
+    /* 社区区块由 community.js 渲染，切换语言时同步重绘其中的动态标签 */
+    if (window.MapleCommunity && typeof window.MapleCommunity.setLang === "function") {
+      window.MapleCommunity.setLang(lang);
+    }
   }
 
   /* 版本号统一由 data-version 占位渲染，禁止在 HTML 里硬编码 */

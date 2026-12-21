@@ -17,15 +17,16 @@
 | 成长与回放 | 战役 5 关、无尽波次、S/A/B/C 评级、6 枚勋章、Elo 天梯、10Hz 3D 录像 | ✅ 已完成 |
 | 双托管官网 | Cloudflare Pages 主站 + GitHub Pages 镜像，自定义域名 `strike.hongmaple.top` | ✅ 已完成 |
 | 一键发版部署 | CI-First 发版 + Release 资产核验 + 官网/游戏双端部署脚本 | ✅ 已完成 |
-| 健康探针与门禁 | `/health` readiness 探针、`docs:health` 十组契约门禁 | ✅ 已完成 |
+| 健康探针与门禁 | `/health` readiness 探针、`docs:health` 二十五组契约门禁 | ✅ 已完成 |
+| 站内文档中心 | 双语教程 `TUTORIALS.md` 与常见问题 `FAQ.md` 接入站内 Markdown 阅读器，支持中英切换与目录锚点 | ✅ 已完成 |
+| 社区反馈闭环 | 基于真实 GitHub Issues 的站内讨论列表，接口不可用时降级为入口按钮 | ✅ 已完成 |
+| 真实访问统计 | `game-worker` 的 `GET /stats` + Cloudflare KV 计数，展示累计 PV / 今日 PV / Star / 讨论 / 下载 | ✅ 已完成 |
 
 ## 进行中 / In progress
 
 | 目标 | 说明 | 状态 |
 | --- | --- | --- |
 | Containers 真部署 | 代码与镜像已就绪，等待账号开通 Cloudflare Workers Paid 后切主域到容器 | 🚧 进行中 |
-| 站内文档 | 双语教程（`TUTORIALS.md`）与常见问题（`FAQ.md`）接入官网站内阅读器 | 🚧 进行中 |
-| 社区反馈闭环 | 基于真实 GitHub Issues 的站内留言与讨论入口 | 🚧 进行中 |
 
 ## 计划中 / Planned
 
@@ -56,9 +57,9 @@
 
 Status legend: `Shipped` / `In progress` / `Planned` / `Under evaluation`.
 
-**Shipped** — procedural battlefields (3 maps, 4 weapons, 6 Canvas2D PBR skins); native 30Hz WebSocket multiplayer with BO1/3/5, quick match and spectator plaza; AI opponents (four difficulty tiers, hosted OpenAI-compatible models, external agents over the pure-GET `section07.agent.v1`); progression and replay (5-stage campaign, endless waves, S/A/B/C rating, 6 medals, Elo ladder, 10Hz 3D replays); dual-hosted website on Cloudflare Pages and GitHub Pages; one-command CI-first release and deploy scripts; `/health` readiness probe and the 10-group `docs:health` contract gate.
+**Shipped** — procedural battlefields (3 maps, 4 weapons, 6 Canvas2D PBR skins); native 30Hz WebSocket multiplayer with BO1/3/5, quick match and spectator plaza; AI opponents (four difficulty tiers, hosted OpenAI-compatible models, external agents over the pure-GET `section07.agent.v1`); progression and replay (5-stage campaign, endless waves, S/A/B/C rating, 6 medals, Elo ladder, 10Hz 3D replays); dual-hosted website on Cloudflare Pages and GitHub Pages; one-command CI-first release and deploy scripts; `/health` readiness probe and the 25-group `docs:health` contract gate; an in-site docs centre with a dependency-free Markdown reader for the bilingual tutorials and FAQ; a community loop backed by real GitHub Issues; and real page-view stats through `GET /stats` on Cloudflare KV.
 
-**In progress** — real Cloudflare Containers deployment (code and image are ready, waiting for a Workers Paid plan to move the primary domain onto the container); in-site bilingual tutorials and FAQ; community feedback loop backed by real GitHub Issues.
+**In progress** — real Cloudflare Containers deployment (code and image are ready, waiting for a Workers Paid plan to move the primary domain onto the container).
 
 **Planned** — more weapons and a fourth vertical map under the zero-asset constraint; richer spectating (timeline scrubbing, keyframe bookmarks, synced co-watching); mobile support with virtual sticks and degraded rendering; edge caching for static assets.
 

@@ -128,11 +128,61 @@ export class GameContainer {
   }
 }
 
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type',
+  'Access-Control-Max-Age': '86400',
+};
+
+/** 站点访问计数：KV 里存总 PV 与当天 PV，按日切 key 便于做趋势 */
+async function handleStats(request, env) {
+  if (request.method === 'OPTIONS') {
+    return new Response(null, { status: 204, headers: CORS_HEADERS });
+  }
+  const store = env.MAPLESTRIKE_STATS;
+  if (!store) {
+    // 降级态：未绑定 KV 时如实告知，前端显示「统计未就绪」而不是伪造数字
+    return new Response(JSON.stringify({
+      ok: false, degraded: true, reason: 'KV binding MAPLESTRIKE_STATS missing',
+      pv: null, today: null, day: null,
+    }, null, 2), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...CORS_HEADERS },
+    });
+  }
+
+  const now = new Date();
+  const day = now.toISOString().slice(0, 10);
+  const dayKey = `pv:${day}`;
+  const bump = async (key) => {
+    const cur = Number(await store.get(key)) || 0;
+    const next = cur + 1;
+    await store.put(key, String(next));
+    return next;
+  };
+
+  const pv = await bump('pv:total');
+  const today = await bump(dayKey);
+
+  return new Response(JSON.stringify({
+    ok: true, degraded: false, pv, today, day,
+    updated: now.toISOString(),
+    app: 'maple-strike',
+  }, null, 2), {
+    status: 200,
+    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...CORS_HEADERS },
+  });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname === ORIGIN_HEALTH_PATH) {
       return json({ ok: true, app: 'maple-strike', mode: env.MODE || 'proxy', time: new Date().toISOString() });
+    }
+    if (url.pathname === '/stats') {
+      return handleStats(request, env);
     }
 
     if (env.MODE === 'container') {

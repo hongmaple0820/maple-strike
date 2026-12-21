@@ -180,10 +180,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "<project-root>\release.ps1"
 
 ## 更新路线图与版本记录
 
-当前版本 **v2.0.0**（由 `package.json#version` 绑定，官网用 `[data-version]` 渲染）。
+当前版本 **v2.0.3**（由 `package.json#version` 绑定，官网用 `[data-version]` 渲染）。
 
 - **[ROADMAP.md](ROADMAP.md)** — 更新路线图：已完成 / 进行中 / 计划中 / 评估中四档，含 Containers 真部署、站内文档、武器地图扩展等方向。
 - **[CHANGELOG.md](CHANGELOG.md)** — 版本更新记录：双语逐版本说明，遵循 SemVer 与 Keep a Changelog 格式。
+- **[TUTORIALS.md](TUTORIALS.md) / [FAQ.md](FAQ.md)** — 双语使用教程（6 节，含前置条件 / 命令 / 预期结果 / 注意事项）与 21 条常见问题，官网[文档中心](https://strike.hongmaple.top/docs.html) 内可直接阅读。
 - **在线查看** — 官网 [路线图](https://strike.hongmaple.top/#roadmap) · [更新记录](https://strike.hongmaple.top/#changelog) · [GitHub Releases](https://github.com/hongmaple0820/maple-strike/releases)
 
 > 发版时 `CHANGELOG.md`、`ROADMAP.md` 与 `docs/releases.js` 必须同步；`npm run docs:health` 会校验三者与 `package.json` 版本号一致。

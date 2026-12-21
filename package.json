@@ -1,6 +1,6 @@
 {
   "name": "maple-strike",
-  "version": "2.0.2",
+  "version": "2.0.3",
   "private": true,
   "license": "SEE LICENSE IN LICENSE",
   "author": "鸿枫 (hongmaple) <2496155694@qq.com> (https://scale-os.hongmaple.top/)",
@@ -27,6 +27,8 @@
     "verify:clearwin": "node scripts/verify-clear-win-browser.mjs",
     "verify:mobile": "node scripts/verify-mobile-browser.mjs",
     "docs:health": "node scripts/docs-health.mjs",
+    "docs:sync": "node scripts/sync-docs-content.mjs",
+    "docs:sync-check": "node scripts/sync-docs-content.mjs --check",
     "deploy:github": "node scripts/deploy-site.mjs --target github-pages",
     "deploy:cloudflare": "node scripts/deploy-site.mjs --target cloudflare",
     "deploy:both": "node scripts/deploy-site.mjs --target both",
@@ -35,7 +37,7 @@
     "secrets:dry": "node scripts/setup-secrets.mjs --dry-run",
     "release": "node scripts/release.mjs",
     "release:dry": "node scripts/release.mjs --dry-run",
-    "release:test": "node --test --test-reporter=spec scripts/release.test.mjs scripts/deploy-contract.test.mjs",
+    "release:test": "node --test --test-reporter=spec scripts/release.test.mjs scripts/deploy-contract.test.mjs scripts/docs-render.test.mjs",
     "auth:check": "node scripts/cf-auth.mjs"
   }
 }

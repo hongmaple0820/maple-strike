@@ -8,5 +8,8 @@
     "GAME_ORIGIN": "https://blacksite-07-fps.app.workbuddy.host",
     "SHARECODE": "NVELN74NY2"
   },
+  "kv_namespaces": [
+    { "binding": "MAPLESTRIKE_STATS", "id": "783c751b52534850a1a4f4c2428496d3" }
+  ],
   "routes": []
 }
