@@ -257,7 +257,8 @@ export function buildArchives(tag, steps = []) {
   const siteName = `maple-strike-${tag}-site.zip`;
   const sourceFiles = [
     'README.md', 'DEPLOY.md', 'LICENSE', 'CONTRIBUTING.md', 'CONTRIBUTING.zh-CN.md',
-    'THIRD-PARTY-NOTICES.md', 'package.json', 'index.html', 'verify.mjs',
+    'ROADMAP.md', 'CHANGELOG.md', 'THIRD-PARTY-NOTICES.md',
+    'package.json', 'index.html', 'verify.mjs',
     'src', 'server', 'vendor', 'docs', 'scripts', 'game-worker',
     '.github', '.gitignore', '.dockerignore', 'Dockerfile', 'release.ps1', 'release-both.cmd',
   ].filter((f) => fs.existsSync(path.join(ROOT, f)));

@@ -160,6 +160,18 @@ npm run verify:mobile     # Mobile viewport adaptation
 
 ---
 
+## Roadmap & Changelog
+
+Current version **v2.0.0** (bound to `package.json#version`; the website renders it through `[data-version]`).
+
+- **[ROADMAP.md](../ROADMAP.md)** — where the project is heading: shipped / in progress / planned / under evaluation, including real Containers deployment, in-site docs and weapon & map expansion.
+- **[CHANGELOG.md](../CHANGELOG.md)** — bilingual version-by-version release notes following SemVer and Keep a Changelog.
+- **Online** — website [roadmap](https://strike.hongmaple.top/#roadmap) · [changelog](https://strike.hongmaple.top/#changelog) · [GitHub Releases](https://github.com/hongmaple0820/maple-strike/releases)
+
+> `CHANGELOG.md`, `ROADMAP.md` and `docs/releases.js` must stay in sync on every release; `npm run docs:health` verifies all three against the `package.json` version.
+
+---
+
 ## License
 
 > **Free for noncommercial use · Derivative works allowed · Attribution & upstream notice required · Commercial use requires a paid license from the author**

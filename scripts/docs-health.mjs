@@ -21,6 +21,44 @@ export function checkContract(label, text, patterns) {
   return { label, checked: patterns.length };
 }
 
+/** 从 docs/releases.js 抽取版本号，供版本同步门禁与负向测试复用 */
+export function extractSiteVersion(releasesText) {
+  const m = String(releasesText || '').match(/version\s*:\s*["']([0-9]+\.[0-9]+\.[0-9]+)["']/);
+  if (!m) {
+    const err = new Error('docs/releases.js 缺少可解析的 version 字段');
+    err.code = 'SITE_VERSION_MISSING';
+    throw err;
+  }
+  return m[1];
+}
+
+export function assertVersionSync(pkgVersion, releasesText) {
+  const site = extractSiteVersion(releasesText);
+  if (site !== pkgVersion) {
+    const err = new Error(`版本不同步: package.json=${pkgVersion} 但 docs/releases.js=${site}`);
+    err.code = 'VERSION_MISMATCH';
+    throw err;
+  }
+  return site;
+}
+
+/** 校验 index.html 里 data-version 的静态回退值（无 JS 时可见）与 package.json 一致 */
+export function assertIndexVersionFallback(pkgVersion, htmlText) {
+  const found = [...String(htmlText || '').matchAll(/data-version[^>]*>\s*v?([0-9]+\.[0-9]+\.[0-9]+)/g)].map((m) => m[1]);
+  if (!found.length) {
+    const err = new Error('docs/index.html 缺少带版本号的 data-version 占位');
+    err.code = 'SITE_VERSION_MISSING';
+    throw err;
+  }
+  const bad = found.filter((v) => v !== pkgVersion);
+  if (bad.length) {
+    const err = new Error(`docs/index.html 版本回退值不同步: 期望 ${pkgVersion}，实际 ${[...new Set(bad)].join(', ')}`);
+    err.code = 'VERSION_MISMATCH';
+    throw err;
+  }
+  return found.length;
+}
+
 export function collectChecks() {
   const results = [];
   const pkg = JSON.parse(read('package.json'));
@@ -71,6 +109,25 @@ export function collectChecks() {
   if (!site.includes('maple-strike')) throw new Error('docs/index.html 缺少项目标识');
   if (exists('docs/CNAME')) throw new Error('docs/CNAME 不应存在：Cloudflare 主站域名不能同时绑到 GitHub Pages');
   results.push({ label: 'docs 静态官网', checked: 2 });
+
+  // 更新记录 / 路线图：仓库根维护，官网读 docs/releases.js，版本号必须与 package.json 一致
+  for (const rel of ['ROADMAP.md', 'CHANGELOG.md', 'docs/releases.js']) {
+    if (!exists(rel)) throw new Error(`缺少更新记录/路线图文件: ${rel}`);
+  }
+  const releasesText = read('docs/releases.js');
+  assertVersionSync(pkg.version, releasesText);
+  const changelogMd = read('CHANGELOG.md');
+  if (!changelogMd.includes(`[${pkg.version}]`)) {
+    throw new Error(`CHANGELOG.md 缺少当前版本小节: [${pkg.version}]`);
+  }
+  results.push(checkContract('docs/index.html 更新记录与路线图', site, [
+    'data-version', 'releases\\.js', 'id="roadmapGrid"', 'id="changelogList"',
+  ]));
+  results.push(checkContract('docs/site.js 渲染', read('docs/site.js'), [
+    'MAPLESTRIKE_RELEASES', 'renderRoadmap', 'renderChangelog', 'renderVersion',
+  ]));
+  assertIndexVersionFallback(pkg.version, site);
+  results.push({ label: '版本同步', checked: 4 });
 
   const deployMd = read('DEPLOY.md');
   for (const domain of ['strike.hongmaple.top', 'blacksite.hongmaple.top']) {

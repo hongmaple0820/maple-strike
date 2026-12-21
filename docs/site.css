@@ -240,3 +240,32 @@ tr:last-child td { border-bottom: 0; }
 @media (max-width: 560px) {
   .qr-grid { grid-template-columns: 1fr; }
 }
+
+/* ==========================================================================
+   Roadmap & Changelog
+   ========================================================================== */
+.doc-links { margin: 20px 0 0; font-size: 13.5px; color: var(--muted); }
+.doc-links a { color: var(--accent-2); }
+
+.road-card { display: flex; flex-direction: column; }
+.road-card .tag.state { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); border-color: color-mix(in srgb, var(--accent) 30%, transparent); }
+.road-card .tag.st-done { color: var(--accent-2); background: color-mix(in srgb, var(--accent-2) 14%, transparent); border-color: color-mix(in srgb, var(--accent-2) 32%, transparent); }
+.road-card .tag.st-doing { color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); border-color: color-mix(in srgb, var(--accent) 34%, transparent); }
+.road-card .tag.st-planned { color: var(--text-soft); background: color-mix(in srgb, var(--text-soft) 12%, transparent); border-color: var(--border-strong); }
+.road-card .tag.st-eval { color: var(--muted); background: color-mix(in srgb, var(--muted) 14%, transparent); border-color: var(--border-strong); }
+
+.release-card { margin-bottom: 16px; }
+.release-card:last-child { margin-bottom: 0; }
+.release-head {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px;
+  padding-bottom: 12px; border-bottom: 1px solid var(--border);
+}
+.release-head strong { font-size: 16px; }
+.release-head time { margin-left: auto; font-family: var(--mono); font-size: 12.5px; color: var(--muted); }
+.ver-badge {
+  font-family: var(--mono); font-size: 12px; padding: 2px 9px; border-radius: 999px;
+  color: var(--accent-ink); background: var(--accent); border: 1px solid var(--accent);
+}
+.release-list { margin: 0; padding-left: 20px; color: var(--text-soft); font-size: 14.5px; }
+.release-list li { margin-bottom: 6px; }
+.release-list li:last-child { margin-bottom: 0; }

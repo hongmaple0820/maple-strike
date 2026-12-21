@@ -30,7 +30,15 @@
   var I18N = {
     en: {
       navFeatures: "Features", navArsenal: "Arsenal", navInstall: "Quick Start",
-      navProtocol: "Protocol", navLicense: "License", navSponsor: "Support",
+      navProtocol: "Protocol", navRoadmap: "Roadmap", navChangelog: "Changelog",
+      navLicense: "License", navSponsor: "Support",
+      roadmapTitle: "Roadmap",
+      roadmapSub: "Where the project is heading — shipped, in progress, planned and under evaluation.",
+      roadmapFull: "Read the full roadmap",
+      changelogTitle: "Changelog",
+      changelogSub: "Version-by-version notes; the version badge is bound to package.json.",
+      changelogFull: "Read the full changelog",
+      footerVersion: "Version",
       heroEyebrow: "Zero External Assets · Zero npm Runtime Deps · AI-Native FPS",
       heroTitle: "AI-Native WebGL Tactical Arena",
       heroLede: "Play against built-in tactical AI, OpenAI-compatible LLMs with live CoT telemetry, or real players over native 30Hz WebSocket — every map, gun, skin and HRTF sound is synthesized in code.",
@@ -71,7 +79,15 @@
     },
     zh: {
       navFeatures: "核心特性", navArsenal: "军械地图", navInstall: "快速启动",
-      navProtocol: "协议按键", navLicense: "开源协议", navSponsor: "支持交流",
+      navProtocol: "协议按键", navRoadmap: "路线图", navChangelog: "更新记录",
+      navLicense: "开源协议", navSponsor: "支持交流",
+      roadmapTitle: "更新路线图",
+      roadmapSub: "项目推进方向——已完成、进行中、计划中与评估中。",
+      roadmapFull: "查看完整路线图",
+      changelogTitle: "版本更新记录",
+      changelogSub: "逐版本变更说明，站内版本号由 package.json 绑定。",
+      changelogFull: "查看完整更新记录",
+      footerVersion: "版本",
       heroEyebrow: "零外部素材 · 零第三方 npm 依赖 · AI-Native 战术竞技场",
       heroTitle: "AI-Native WebGL 第一人称战术竞技场",
       heroLede: "支持与内置战术 AI、托管 OpenAI 兼容大模型（实时 CoT 思考遥测）或真人玩家通过 30Hz 原生 WebSocket 同场对抗——全部地图、武器、涂装与 HRTF 音效均由代码实时合成。",
@@ -115,6 +131,11 @@
   var lang = "en";
   var activeTab = "weapons";
 
+  /* 数据源：docs/releases.js 暴露 window.MAPLESTRIKE_RELEASES
+     缺失时降级为空数据，页面不报错、不留空白区块 */
+  var SITE_DATA = window.MAPLESTRIKE_RELEASES || { version: "", changelog: [], roadmap: [] };
+  var STATUS_CLASS = { done: "st-done", doing: "st-doing", planned: "st-planned", eval: "st-eval" };
+
   try {
     var savedLang = localStorage.getItem("maplestrike.site.lang");
     if (savedLang === "zh" || savedLang === "en") lang = savedLang;
@@ -133,7 +154,61 @@
       if (dict[k] !== undefined) el.textContent = dict[k];
     });
     renderArsenal();
+    renderRoadmap();
+    renderChangelog();
+    renderVersion();
     updateCommand();
+  }
+
+  /* 版本号统一由 data-version 占位渲染，禁止在 HTML 里硬编码 */
+  function renderVersion() {
+    var v = SITE_DATA.version ? "v" + SITE_DATA.version : "";
+    if (!v) return;
+    document.querySelectorAll("[data-version]").forEach(function (el) {
+      el.textContent = v;
+    });
+  }
+
+  function renderRoadmap() {
+    var grid = document.getElementById("roadmapGrid");
+    if (!grid) return;
+    var list = SITE_DATA.roadmap || [];
+    if (!list.length) {
+      grid.innerHTML = '<article class="card"><p>—</p></article>';
+      return;
+    }
+    grid.innerHTML = list.map(function (item) {
+      var title = lang === "zh" ? item.titleZh : item.titleEn;
+      var desc = lang === "zh" ? item.descZh : item.descEn;
+      var st = lang === "zh" ? item.statusZh : item.statusEn;
+      var cls = STATUS_CLASS[item.status] || "";
+      return '<article class="card road-card">' +
+        '<span class="tag state ' + cls + '">' + st + '</span>' +
+        '<h3>' + title + '</h3>' +
+        '<p>' + desc + '</p></article>';
+    }).join("");
+  }
+
+  function renderChangelog() {
+    var box = document.getElementById("changelogList");
+    if (!box) return;
+    var list = SITE_DATA.changelog || [];
+    if (!list.length) {
+      box.innerHTML = '<article class="card"><p>—</p></article>';
+      return;
+    }
+    box.innerHTML = list.map(function (rel) {
+      var title = lang === "zh" ? rel.titleZh : rel.titleEn;
+      var items = (lang === "zh" ? rel.itemsZh : rel.itemsEn) || [];
+      var li = items.map(function (i) { return "<li>" + i + "</li>"; }).join("");
+      return '<article class="card release-card">' +
+        '<header class="release-head">' +
+          '<span class="ver-badge">v' + rel.version + '</span>' +
+          '<strong>' + title + '</strong>' +
+          '<time datetime="' + rel.date + '">' + rel.date + '</time>' +
+        '</header>' +
+        '<ul class="release-list">' + li + '</ul></article>';
+    }).join("");
   }
 
   function renderArsenal() {
