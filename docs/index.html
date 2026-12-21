@@ -12,12 +12,22 @@
   <script>LA.init({id:"LPRaWvgkgVDYVccb",ck:"LPRaWvgkgVDYVccb",autoTrack:true,hashMode:true})</script>
 </head>
 <body id="top">
+  <div class="topbar" id="topbar" hidden>
+    <div class="wrap topbar-inner">
+      <span class="tb-chip" id="tbChip"></span>
+      <p class="tb-text" id="tbText"></p>
+      <a class="tb-cta" id="tbCta" href="./sponsor.html"></a>
+      <div class="tb-dots" id="tbDots" role="tablist"></div>
+      <button class="tb-close" id="tbClose" type="button" aria-label="Close banner">×</button>
+    </div>
+  </div>
+
   <header class="site-header">
     <div class="header-inner">
       <a class="brand" href="#top">
         <img class="brand-mark" src="./assets/logo.svg" alt="MapleStrike logo" />
         <span>MapleStrike</span>
-        <span class="ver" data-version>v2.0.3</span>
+        <span class="ver" data-version>v2.0.4</span>
       </a>
 
       <nav class="nav">
@@ -28,6 +38,7 @@
         <a href="#roadmap" data-i18n="navRoadmap">Roadmap</a>
         <a href="#changelog" data-i18n="navChangelog">Changelog</a>
         <a href="#community" data-i18n="navCommunity">Community</a>
+        <a href="./sponsor.html" data-i18n="navPartners">Partners</a>
         <a href="#license" data-i18n="navLicense">License</a>
         <a href="#sponsor" data-i18n="navSponsor">Support</a>
       </nav>
@@ -259,6 +270,18 @@
             <p data-i18n="qrMpDesc">鸿枫技术栈 · Scan to follow</p>
           </div>
         </div>
+        <article class="card partner-card" style="margin-top:20px">
+          <h3>
+            OpenDesign Go
+            <span class="partner-badge" data-i18n="partnerBadge">Ecosystem partner</span>
+          </h3>
+          <p data-i18n="partnerDesc">One key, many models — a routing gateway we use ourselves when wiring the LLM opponent.</p>
+          <div class="partner-cta-row">
+            <a class="btn btn-primary" href="./sponsor.html" data-i18n="partnerMore">Why we recommend it</a>
+            <a class="btn btn-ghost" href="https://go.open-design.ai/?utm_source=affiliate&amp;utm_medium=creator&amp;utm_campaign=affiliate_evergreen&amp;utm_content=aff_097&amp;ref=899f3749b63f4190961a5d37396e860a" target="_blank" rel="noopener sponsored" data-i18n="partnerVisit">Visit official site</a>
+          </div>
+          <p class="stat-note" data-i18n="partnerDisclose">Affiliate link — signing up earns the author a small commission at no extra cost to you.</p>
+        </article>
         <div class="card" style="margin-top:20px">
           <h3 data-i18n="commTitle">Official Channels</h3>
           <p>
@@ -284,7 +307,7 @@
     <div class="wrap footer-inner">
       <span data-i18n="footerLeft">MapleStrike · Section 07 — Community License v1.0 · Author: 鸿枫 (hongmaple)</span>
       <span>
-        <span data-i18n="footerVersion">Version</span> <strong data-version>v2.0.3</strong>
+        <span data-i18n="footerVersion">Version</span> <strong data-version>v2.0.4</strong>
         · <a href="https://github.com/hongmaple0820/maple-strike/blob/master/LICENSE" target="_blank" rel="noopener">LICENSE</a>
         · <a href="https://github.com/hongmaple0820/maple-strike/blob/master/CONTRIBUTING.md" target="_blank" rel="noopener">CONTRIBUTING</a>
         · <a href="./docs.html" data-i18n="navDocs">Docs</a>
@@ -297,5 +320,6 @@
   <script src="./releases.js"></script>
   <script src="./site.js"></script>
   <script src="./community.js"></script>
+  <script src="./banner.js"></script>
 </body>
 </html>

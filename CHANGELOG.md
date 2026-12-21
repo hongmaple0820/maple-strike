@@ -7,6 +7,27 @@
 
 ---
 
+---
+
+## [2.0.4] — 2026-12-21
+
+### 新增 / Added
+
+- **开机加载屏 `src/boot-screen.js`**：进入大厅前的最短 5 秒开场。进度取「真实阶段进度」与「时间轴进度」的较小值，因此既不会资源秒就绪就瞬间拉满，也不会在 99% 卡死；七个装配阶段（渲染器 / 材质 / 世界 / 后处理 / 单位 / 网络 / 就绪）按权重合计 100 逐段点亮。
+- **可跳过（诚实语义）**：跳过按钮、`ESC`、`Space`、`Enter`、点空白处均可触发；资源已就绪则立即淡出进场，未就绪只提示「装配完成后立即进入」，不假装跳进一个没准备好的画面。
+- **骨架屏与交叉过渡**：骨架复刻大厅布局（顶栏 / 标题 / 按键网格 / 军械条 / 部署键），淡出时与真实大厅 `bo-reveal` 同时显影，视觉上像「骨架长出内容」；收尾前先执行一帧 `warmup()` 热身渲染，避免淡出瞬间露出黑屏。失败时停在加载屏给出原因与重试，不静默进入半成品。
+- **生态伙伴页 `docs/sponsor.html`**：推荐理由锚定项目真实需求——大模型对手不内置 Key，需要自备 OpenAI 兼容端点。页面含三步接入、公开口径一览（模型规模 / 端点类型 / 路由 / 计费 / 隐私 / 起价，口径不一致处如实标注）、**边界说明**（无免费层、最低档不含图像视频、聚合层不提升模型）与推广披露。
+- **页顶轮播横幅 `docs/banner.js`**：三条内容（伙伴 / 文档 / 版本）自动轮播，参与布局而非浮层，不遮挡 hero 主 CTA；可关闭并在 7 天内不再出现，hover / focus 暂停，`prefers-reduced-motion` 下不自动轮播，圆点可手动切换。文案集中在该文件，页面只放骨架。
+- **三份 README 与游戏内关于页**：新增「生态伙伴」章节与区块，全部标注推广链接与「不感兴趣也完全没问题」的说明；游戏侧只占一行，不抢二维码与主视觉。
+
+### 变更 / Changed
+
+- **`docs:health` 25 → 33 组**：新增伙伴页契约（披露 / `rel="noopener sponsored"` / 接入步骤 / 边界说明）、`sponsor.js` 双语与披露、`banner.js` 轮播与关闭记忆、三页横幅骨架、`site.js` 与首页伙伴区块、三份 README 章节、游戏关于页区块。
+- **单测 30 → 35 项**：新增伙伴页 `data-i18n` 键与词典双向对齐、推广链接必带 sponsored 标注、横幅渲染三条与首条指向伙伴页、关闭写入记忆并保持不渲染、无 `topbar` 时安全退出。
+- **`release.mjs` 语法自检**：13 → 15 文件，纳入 `docs/sponsor.js`、`docs/banner.js`。
+
+---
+
 ## [2.0.3] — 2026-12-21
 
 ### 新增 / Added
@@ -102,6 +123,23 @@
 ---
 
 ## English
+
+### [2.0.4] — 2026-12-21
+
+**Added**
+
+- Boot screen (`src/boot-screen.js`): a five-second minimum opening before the lobby. Progress is the smaller of real stage progress and timeline progress, so it neither fills instantly when assets are ready nor stalls at 99%; seven assembly stages (renderer, materials, world, post, actors, net, ready) light up by weight, summing to 100.
+- Honest skipping: the skip button, `ESC`, `Space`, `Enter` and clicking the backdrop all work. If assets are ready it fades out immediately; if not, it states that entry follows assembly rather than faking a jump into a half-built scene.
+- Skeleton screen and cross-fade: the skeleton mirrors the lobby layout (top bar, title, key grid, armory strip, deploy key) and reveals together with the real lobby via `bo-reveal`, so the skeleton appears to grow into content. A single `warmup()` frame is rendered before the fade to avoid a black flash. Failures stay on the screen with a reason and a retry instead of entering a partial scene.
+- Ecosystem partner page (`docs/sponsor.html`): the recommendation is anchored on a real need — the LLM opponent ships without a key and expects an OpenAI-compatible endpoint. The page includes three setup steps, a table of public claims (model count, endpoints, routing, billing, privacy, entry price, with disagreements stated plainly), an explicit limits section (no free tier, entry tier excludes image and video, a router does not upgrade a model) and an affiliate disclosure.
+- Top rotating banner (`docs/banner.js`): three items (partner, docs, release) auto-advance in flow rather than as an overlay, so the hero CTA stays visible. It is dismissible with a seven-day memory, pauses on hover or focus, stays static under `prefers-reduced-motion`, and exposes dots for manual control. All copy lives in that file; pages ship only the skeleton.
+- All three READMEs and the in-game about dialog gain an ecosystem-partner block, each labelled as an affiliate link with a "perfectly fine to ignore" note; the in-game block stays a single row that does not compete with the QR codes.
+
+**Changed**
+
+- `docs:health` grew from 25 to 33 groups: partner-page contract (disclosure, `rel="noopener sponsored"`, setup steps, limits), `sponsor.js` bilingual coverage and disclosure, `banner.js` rotation and dismissal memory, the banner skeleton on all three pages, `site.js` and homepage partner blocks, the three README sections, and the in-game about block.
+- Tests grew from 30 to 35: bilingual `data-i18n` key alignment against the dictionary in both directions, every affiliate link carrying a sponsored label, the banner rendering three items with the first pointing at the partner page, dismissal persisting and suppressing render, and a safe no-op when `topbar` is absent.
+- `release.mjs` syntax self-check: 13 → 15 files, now including `docs/sponsor.js` and `docs/banner.js`.
 
 ### [2.0.3] — 2026-12-21
 

@@ -162,7 +162,7 @@ npm run verify:mobile     # 移动端视口适配
 
 ## 更新路线图与版本记录
 
-当前版本 **v2.0.3**（由 `package.json#version` 绑定，官网用 `[data-version]` 渲染）。
+当前版本 **v2.0.4**（由 `package.json#version` 绑定，官网用 `[data-version]` 渲染）。
 
 - **[ROADMAP.md](../ROADMAP.md)** — 更新路线图：已完成 / 进行中 / 计划中 / 评估中四档，含 Containers 真部署、站内文档、武器地图扩展等方向。
 - **[CHANGELOG.md](../CHANGELOG.md)** — 版本更新记录：双语逐版本说明，遵循 SemVer 与 Keep a Changelog 格式。
@@ -170,6 +170,22 @@ npm run verify:mobile     # 移动端视口适配
 - **在线查看** — 官网 [路线图](https://strike.hongmaple.top/#roadmap) · [更新记录](https://strike.hongmaple.top/#changelog) · [GitHub Releases](https://github.com/hongmaple0820/maple-strike/releases)
 
 > 发版时 `CHANGELOG.md`、`ROADMAP.md` 与 `docs/releases.js` 必须同步；`npm run docs:health` 会校验三者与 `package.json` 版本号一致。
+
+---
+
+## 生态伙伴
+
+> 本节含**推广链接**：通过下方链接注册，作者会获得少量返利，你的价格与直接访问完全一致。推荐理由来自项目自身的真实需求，不影响任何功能、许可证条款或数据流向。
+
+本项目的「大模型对手」不内置任何 Key，需要你自备一个 **OpenAI 兼容**的 `API Base`——`server/llm-agent.mjs` 直接向 `{api_base}/chat/completions` 发请求。手边没有现成额度，或想在 DeepSeek / Kimi / GLM / Qwen 之间换着打时，可以用我们自己在用的聚合路由：
+
+**[OpenDesign Go](https://go.open-design.ai/?utm_source=affiliate&utm_medium=creator&utm_campaign=affiliate_evergreen&utm_content=aff_097&ref=899f3749b63f4190961a5d37396e860a)** — 一个订阅接通语言 / 图像 / 视频 / 音频模型，对外提供 Chat Completions · Responses · Messages 三类端点；官方称 99.99% SLA，上游限额或故障时自动切换备用路由；席位不限，Go 档年付折后 $7/月起（首月 $8，官方称最高可得 $220 等值用量）。
+
+- **它的好处**：一份 Key 通吃多家模型，换模型只改一个表单字段；先预留额度、按完整响应结算，上游报错释放预留（失败不计费）。
+- **它的边界**：没有免费层；最低档不含图像与视频，GPT / Claude 在最低档不可用；聚合层不会让便宜模型变聪明——对手的战术质量取决于你选的模型。
+- **怎么接进游戏**：见官网 [生态伙伴页](https://strike.hongmaple.top/sponsor.html)，或 [TUTORIALS.md](../TUTORIALS.md) 第 3 节（接入外部 AI Agent）。
+
+> 不感兴趣完全没问题：不填 Key 也能用内置战术 AI 玩全部模式，本项目与上述服务没有任何技术依赖。给项目点个 Star、或提一个带复现步骤的 Issue，对我们同样有用。
 
 ---
 

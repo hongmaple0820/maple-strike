@@ -10,12 +10,36 @@
   "use strict";
 
   window.MAPLESTRIKE_RELEASES = {
-    version: "2.0.3",
+    version: "2.0.4",
     updated: "2026-12-21",
     changelogUrl: "https://github.com/hongmaple0820/maple-strike/blob/master/CHANGELOG.md",
     roadmapUrl: "https://github.com/hongmaple0820/maple-strike/blob/master/ROADMAP.md",
 
     changelog: [
+      {
+        version: "2.0.4",
+        date: "2026-12-21",
+        titleZh: "开机加载屏、生态伙伴与页顶轮播横幅",
+        titleEn: "Boot screen, ecosystem partner & top banner",
+        itemsZh: [
+          "新增开机加载屏：最短停留 5 秒，进度取「真实阶段进度」与「时间轴进度」的较小值，不会秒满也不会 99% 卡死。",
+          "加载屏可随时跳过（按钮 / ESC / 空格 / 点空白处）：资源已就绪立即进场，未就绪只提示「装配完成后立即进入」，不假装跳进半成品画面。",
+          "加载屏带骨架屏与交叉过渡：骨架复刻大厅布局（顶栏 / 标题 / 按键网格 / 军械条 / 部署键），淡出时与真实大厅同时显影，收尾前先出一帧热身渲染防黑屏。",
+          "新增生态伙伴页：推荐理由锚定项目真实需求（大模型对手需自备 OpenAI 兼容端点），含三步接入、公开口径一览、边界说明与推广披露，不做硬广。",
+          "新增页顶轮播横幅：三条内容（伙伴 / 文档 / 版本）自动轮播，可关闭并记忆 7 天，hover 暂停，prefers-reduced-motion 下不自动轮播。",
+          "三份 README 与游戏内关于页同步加入生态伙伴推荐，全部标注推广链接，游戏侧只占一行不抢主视觉。",
+          "门禁 docs:health 扩到 33 组，单测扩到 35 项（新增伙伴页 i18n 双向对齐、推广链接标注、横幅关闭记忆等契约）。"
+        ],
+        itemsEn: [
+          "New boot screen with a five-second minimum: progress takes the smaller of real stage progress and the timeline, so it neither fills instantly nor stalls at 99%.",
+          "Skippable at any time (button / ESC / space / click the backdrop): enters immediately when assets are ready, otherwise states that entry follows assembly — no faking a jump into a half-built scene.",
+          "Skeleton screen with a cross-fade: the skeleton mirrors the lobby layout (top bar, title, key grid, armory strip, deploy key) and reveals together with the real lobby; a warm-up frame is rendered before the fade to avoid a black flash.",
+          "New ecosystem partner page anchored on a real need (the LLM opponent requires an OpenAI-compatible endpoint), with setup steps, public claims, honest limits and an affiliate disclosure.",
+          "New top rotating banner with three items (partner / docs / release), auto-advancing, dismissible with a seven-day memory, paused on hover and static under prefers-reduced-motion.",
+          "All three READMEs and the in-game about dialog now carry the partner recommendation, each labelled as an affiliate link; the in-game block stays a single row.",
+          "docs:health grew to 33 groups and tests to 35 (bilingual key alignment, sponsored-link labelling, banner dismissal memory)."
+        ]
+      },
       {
         version: "2.0.3",
         date: "2026-12-21",
@@ -101,6 +125,18 @@
     ],
 
     roadmap: [
+      {
+        status: "done", statusZh: "已完成", statusEn: "Shipped",
+        titleZh: "开机加载屏与骨架屏过渡", titleEn: "Boot screen & skeleton cross-fade",
+        descZh: "最短 5 秒可跳过的开场，进度受时间轴压制，骨架复刻大厅并与真实画面交叉淡入。",
+        descEn: "A skippable five-second opening with timeline-capped progress and a skeleton that cross-fades into the real lobby."
+      },
+      {
+        status: "done", statusZh: "已完成", statusEn: "Shipped",
+        titleZh: "生态伙伴与页顶轮播横幅", titleEn: "Ecosystem partner & top banner",
+        descZh: "伙伴页含接入步骤、公开口径、边界说明与推广披露；页顶三条轮播横幅可关闭并记忆 7 天。",
+        descEn: "A partner page with setup steps, public claims, honest limits and disclosure, plus a dismissible three-item top banner."
+      },
       {
         status: "done", statusZh: "已完成", statusEn: "Shipped",
         titleZh: "程序化战场", titleEn: "Procedural battlefields",

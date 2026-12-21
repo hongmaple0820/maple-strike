@@ -151,6 +151,27 @@ curl.exe https://blacksite.hongmaple.top/stats
 
 - **站点域名差异**：Cloudflare Pages 默认把 `/docs.html` 308 重定向到 `/docs`（两者都可用）；GitHub Pages 镜像直接返回 `/docs.html`。站内链接统一写 `./docs.html`，两种托管都能走通。
 
+### 6.2 生态伙伴页与页顶横幅
+
+```powershell
+# 伙伴页与它的脚本/样式
+curl.exe -I https://strike.hongmaple.top/sponsor.html
+curl.exe -I https://strike.hongmaple.top/sponsor.js
+curl.exe -I https://strike.hongmaple.top/banner.js
+curl.exe -I https://strike.hongmaple.top/site.css
+
+# 三页都应有页顶横幅骨架与推广披露
+curl.exe -s https://strike.hongmaple.top/ | Select-String 'id="topbar"'
+curl.exe -s https://strike.hongmaple.top/docs.html | Select-String 'id="topbar"'
+curl.exe -s https://strike.hongmaple.top/sponsor.html | Select-String 'pDisclose'
+```
+
+要求：三条路径均 200；首页与 `/docs.html` 都能匹配到 `id="topbar"`；伙伴页能匹配到 `pDisclose`（推广披露）。`docs:health` 已把「披露声明、`rel="noopener sponsored"`、接入步骤、边界说明」写进门禁，改文案时删掉任一项会直接失败。
+
+- **横幅行为**：关闭后写入 `localStorage["maplestrike.banner.dismissed"]`，7 天内不再渲染；`prefers-reduced-motion` 生效时不自动轮播，只保留圆点手动切换。
+
+- **改文案只改一处**：页面骨架只放 `#topbar` 等空壳，文案与链接集中在 `docs/banner.js`，改文案不需要动三个 HTML。
+
 ## 七、故障排查
 
 | 现象 | 原因 | 处理 |
@@ -170,6 +191,10 @@ curl.exe https://blacksite.hongmaple.top/stats
 | Docker 构建报 `"/vendor": not found` | 构建上下文不是仓库根 | Dockerfile 必须放仓库根；wrangler 以 Dockerfile 目录为构建上下文 |
 | WebSocket 连不上 | 代理未转发 upgrade | 确认走本仓库 Worker 而非纯静态 Pages |
 | 旧的 WorkBuddy 链接没更新 | 绑定文件丢失 | 见下方「旧通道绑定」章节，不要盲发 |
+| 页顶横幅完全不出现 | 浏览器里这条横幅被关闭过（记忆 7 天），或 `banner.js` 未加载 | 控制台执行 `localStorage.removeItem('maplestrike.banner.dismissed')` 后刷新；确认页面引了 `./banner.js` |
+| 横幅文案不随语言切换 | `site.js` / `docs.js` / `sponsor.js` 没调用 `MapleBanner.setLang` | 三个 `applyLang` 里都要带 `window.MapleBanner.setLang(lang)`，门禁 `docs/site.js 伙伴区块` 会拦截缺失 |
+| `/sponsor.html` 404 | 新文件未提交（本仓库 `.git/info/exclude` 含 `/*`，需 `git add -f`） | `git add -f docs/sponsor.html docs/sponsor.js docs/banner.js` 后重新部署 |
+| 伙伴页外链被判违规 | 推广链接漏写 `rel="noopener sponsored"`，或删掉了 `pDisclose` 披露 | 单测 `sponsor.html 的推广链接都带 sponsored 标注` 会失败；补齐标注与披露再发 |
 | `/stats` 返回 `degraded:true` | Worker 未绑定 KV 命名空间 | 确认 `game-worker/wrangler.proxy.jsonc` 与 `wrangler.containers.jsonc` 都含 `kv_namespaces` 且 id 正确，重跑 `deploy-game` |
 | `/stats` 的 `pv` 不涨 | 请求走了 CDN 缓存 | 前端已加 `cache: "no-store"`；直接 `curl` 核验时加 `-H "Cache-Control: no-cache"` |
 | 站内文档页空白 | `docs/content/*.md` 未同步或路径错 | `npm run docs:sync-check` 查漂移；页面会给出降级说明与 GitHub 原文入口 |

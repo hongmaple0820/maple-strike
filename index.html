@@ -425,6 +425,18 @@
   .aboutqr span{display:block;font-size:10px;margin-top:6px;color:var(--ink)}
   .aboutfoot{border-top:1px solid var(--hair);padding-top:12px;font-size:9.5px;
     line-height:1.7;color:rgba(255,255,255,.42)}
+  /* 生态伙伴：一行推荐，不抢主视觉；含推广链接的披露写在同一条注脚里 */
+  .aboutpartner{display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+    border:1px solid var(--hair);background:rgba(255,255,255,.025);
+    padding:10px 12px;margin:10px 0 14px}
+  .aboutpartner .apmain{flex:1 1 260px;min-width:0}
+  .aboutpartner .apmain b{display:block;font-size:11px;font-weight:500;margin-bottom:3px}
+  .aboutpartner .apmain p{font-size:10px;line-height:1.6;color:var(--dim)}
+  .aboutpartner .apbtn{flex:none;display:inline-block;padding:6px 11px;border:1px solid var(--hair);
+    border-radius:4px;font-size:10.5px;color:var(--ink);text-decoration:none;
+    transition:border-color .15s,color .15s}
+  .aboutpartner .apbtn:hover{border-color:var(--accent);color:var(--accent)}
+  .aboutpartner .apnote{flex:1 1 100%;font-size:9.5px;color:rgba(255,255,255,.4);line-height:1.6}
   @media(max-width:640px){.aboutgrid,.aboutlic,.aboutcontact,.aboutqr{grid-template-columns:1fr}}
 
   /* 版本更新 / 路线图 */
@@ -539,6 +551,117 @@
     #specCamBar{bottom:54px;gap:4px}
     #specCamBar button{padding:5px 7px;font-size:8.5px}
   }
+  /* ==================== 开机加载屏 ==================== */
+  #bootOverlay{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;
+    padding:24px;background:radial-gradient(ellipse at 50% 34%,#0c1217 0%,#06090c 58%,#040507 100%);
+    color:var(--ink);overflow:hidden;transition:opacity .46s ease,visibility .46s ease}
+  #bootOverlay.is-out{opacity:0;visibility:hidden;pointer-events:none}
+  #bootOverlay.is-out .bo-wrap{transform:translateY(-12px) scale(1.012)}
+
+  /* 透视网格 + 扫描线：给静止的等待一点"机器在跑"的暗示 */
+  .bo-grid{position:absolute;left:-25%;right:-25%;bottom:-8%;height:58%;
+    background-image:linear-gradient(rgba(224,164,88,.07) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(224,164,88,.07) 1px,transparent 1px);
+    background-size:56px 56px;transform:perspective(420px) rotateX(64deg);transform-origin:50% 100%;
+    animation:boGrid 14s linear infinite;opacity:.85;pointer-events:none}
+  @keyframes boGrid{to{background-position:0 56px,56px 0}}
+  .bo-scan{position:absolute;left:0;right:0;top:6%;height:1px;pointer-events:none;
+    background:linear-gradient(90deg,transparent,rgba(224,164,88,.5),transparent);
+    box-shadow:0 0 22px rgba(224,164,88,.35);animation:boScan 3.2s cubic-bezier(.45,0,.55,1) infinite}
+  @keyframes boScan{0%{top:6%;opacity:0}12%{opacity:.85}88%{opacity:.85}100%{top:94%;opacity:0}}
+
+  .bo-wrap{position:relative;width:min(560px,100%);transition:transform .46s ease}
+
+  .bo-brand{display:flex;align-items:center;gap:22px}
+  .bo-emblem{position:relative;width:96px;height:96px;flex:0 0 auto}
+  .bo-emblem svg{width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
+  .bo-emblem .r1{fill:none;stroke:rgba(224,164,88,.22);stroke-width:1}
+  .bo-emblem .r2{fill:none;stroke:var(--accent);stroke-width:2;stroke-linecap:round;
+    stroke-dasharray:251.3;stroke-dashoffset:251.3;
+    filter:drop-shadow(0 0 6px rgba(224,164,88,.55));transition:stroke-dashoffset .12s linear}
+  .bo-emblem .hex{fill:none;stroke:rgba(232,233,230,.16);stroke-width:1;
+    transform-origin:60px 60px;animation:boHex 9s linear infinite}
+  @keyframes boHex{to{transform:rotate(360deg)}}
+  .bo-pct{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    font-size:21px;letter-spacing:.02em;color:var(--ink)}
+  .bo-pct small{font-size:9px;color:var(--dim);margin:-7px 0 0 1px}
+
+  .bo-kicker{font-size:9px;letter-spacing:.28em;color:var(--accent)}
+  .bo-title{font-size:30px;font-weight:200;letter-spacing:.14em;margin-top:7px}
+  .bo-title span{font-size:.46em;color:var(--dim);margin-left:8px;letter-spacing:.2em}
+  .bo-stage{font-size:11.5px;letter-spacing:.1em;color:var(--dim);margin-top:9px;min-height:1.25em}
+
+  .bo-bar{position:relative;height:3px;margin:24px 0 9px;background:rgba(255,255,255,.08);overflow:hidden}
+  .bo-bar i{display:block;height:100%;width:0;
+    background:linear-gradient(90deg,var(--accent2),var(--accent));
+    box-shadow:0 0 14px rgba(224,164,88,.65);transition:width .1s linear}
+  .bo-meta{display:flex;justify-content:space-between;font-size:10px;color:var(--dim);letter-spacing:.1em}
+
+  .bo-steps{list-style:none;margin:18px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:5px 20px}
+  .bo-steps li{display:flex;align-items:center;gap:8px;font-size:10.5px;letter-spacing:.04em;
+    color:var(--dim);opacity:.42;transition:opacity .25s,color .25s}
+  .bo-steps li::before{content:"";width:4px;height:4px;flex:0 0 auto;border-radius:50%;
+    background:currentColor;transition:background .25s,box-shadow .25s}
+  .bo-steps li.on{opacity:1;color:var(--ink)}
+  .bo-steps li.on::before{background:var(--accent);box-shadow:0 0 8px rgba(224,164,88,.85);
+    animation:boDot 1.1s ease-in-out infinite}
+  .bo-steps li.done{opacity:.6;color:var(--ok)}
+  .bo-steps li.done::before{background:var(--ok);box-shadow:0 0 7px rgba(111,207,151,.7)}
+  @keyframes boDot{0%,100%{opacity:.35}50%{opacity:1}}
+
+  /* 骨架屏：复刻大厅结构（顶栏 / 标题 / 按键网格 / 军械条 / 部署键） */
+  .bo-skel{margin-top:20px;padding:14px 16px;border:1px solid rgba(255,255,255,.06);
+    background:rgba(255,255,255,.014);transition:opacity .3s}
+  .bo-skel i{display:block;border-radius:2px;
+    background:linear-gradient(90deg,rgba(255,255,255,.04) 0%,rgba(255,255,255,.11) 50%,rgba(255,255,255,.04) 100%);
+    background-size:220% 100%;animation:boShimmer 1.5s linear infinite}
+  @keyframes boShimmer{0%{background-position:130% 0}100%{background-position:-130% 0}}
+  .bo-skel .sk-top{display:flex;gap:8px}
+  .bo-skel .sk-top i{width:46px;height:12px}
+  .bo-skel .sk-title{width:62%;height:26px;margin-top:14px;border-radius:2px;
+    background:linear-gradient(90deg,rgba(255,255,255,.04) 0%,rgba(255,255,255,.11) 50%,rgba(255,255,255,.04) 100%);
+    background-size:220% 100%;animation:boShimmer 1.5s linear infinite}
+  .bo-skel .sk-rule{height:1px;margin:12px 0;background:rgba(255,255,255,.07)}
+  .bo-skel .sk-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .bo-skel .sk-grid i{height:9px}
+  .bo-skel .sk-chips{display:flex;gap:7px;margin-top:12px}
+  .bo-skel .sk-chips i{width:52px;height:16px}
+  .bo-skel .sk-btn{width:112px;height:26px;margin-top:14px}
+
+  .bo-foot{display:flex;justify-content:flex-end;margin-top:14px}
+  .bo-skip{padding:8px 15px;font-size:10px;letter-spacing:.14em;font-family:inherit;
+    background:rgba(255,255,255,.03);color:var(--dim);border:1px solid var(--hair);
+    cursor:pointer;transition:.18s}
+  .bo-skip:hover,.bo-skip:focus-visible{color:var(--accent);border-color:var(--accent);
+    background:rgba(224,164,88,.12);outline:none}
+  .bo-skip kbd{font-family:Consolas,monospace;font-size:8.5px;padding:1px 4px;margin-left:7px;
+    border:1px solid currentColor;opacity:.6}
+
+  .bo-fail{margin-top:18px;padding:12px 14px;border:1px solid rgba(214,75,60,.5);
+    background:rgba(214,75,60,.1);font-size:11px;line-height:1.7}
+  .bo-fail p{color:#f0b4ac;word-break:break-word}
+  .bo-fail button{margin-top:10px;padding:7px 14px;font-size:10px;letter-spacing:.12em;
+    font-family:inherit;background:rgba(214,75,60,.2);color:var(--ink);
+    border:1px solid rgba(214,75,60,.7);cursor:pointer}
+
+  /* 大厅与骨架屏交棒：遮罩淡出的同时大厅淡入 */
+  #bootscreen.bo-reveal{animation:boReveal .52s ease both}
+  @keyframes boReveal{from{opacity:0}to{opacity:1}}
+
+  @media (prefers-reduced-motion:reduce){
+    .bo-grid,.bo-scan,.bo-emblem .hex,.bo-steps li.on::before,.bo-skel i,.bo-skel .sk-title{animation:none!important}
+    .bo-skel i,.bo-skel .sk-title{background:rgba(255,255,255,.07)}
+    #bootscreen.bo-reveal{animation:none}
+    #bootOverlay{transition:opacity .2s}
+  }
+  @media (max-width:640px){
+    .bo-brand{gap:16px}
+    .bo-emblem{width:72px;height:72px}
+    .bo-pct{font-size:17px}
+    .bo-title{font-size:23px}
+    .bo-steps{grid-template-columns:1fr;gap:4px}
+    .bo-skel .sk-grid{grid-template-columns:1fr 1fr}
+  }
 </style>
 <script type="importmap">
 {"imports":{"three":"./vendor/three.module.js"}}
@@ -548,6 +671,53 @@
 <script>LA.init({id:"LPRaWvgkgVDYVccb",ck:"LPRaWvgkgVDYVccb",autoTrack:true,hashMode:true})</script>
 </head>
 <body>
+<!-- 开机加载屏：骨架屏 + 进度 + 阶段清单，可跳过。HTML 里先渲染，早于 three.js 加载即出现 -->
+<div id="bootOverlay" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="启动加载">
+  <div class="bo-grid" aria-hidden="true"></div>
+  <div class="bo-scan" aria-hidden="true"></div>
+
+  <div class="bo-wrap">
+    <div class="bo-brand">
+      <div class="bo-emblem" aria-hidden="true">
+        <svg viewBox="0 0 120 120">
+          <circle class="r1" cx="60" cy="60" r="52"></circle>
+          <circle class="r2" cx="60" cy="60" r="40" id="boRing"></circle>
+          <path class="hex" d="M60 20 L94.6 40 V80 L60 100 L25.4 80 V40 Z"></path>
+        </svg>
+        <span class="bo-pct mono"><span id="boPct">0</span><small>%</small></span>
+      </div>
+      <div class="bo-id">
+        <div class="bo-kicker">枫击 MAPLESTRIKE // SECTION 07</div>
+        <div class="bo-title">枫击<span>第七区</span></div>
+        <div class="bo-stage" id="boStage" aria-live="polite">正在初始化渲染器</div>
+      </div>
+    </div>
+
+    <div class="bo-bar"><i id="boBarFill"></i></div>
+    <div class="bo-meta mono"><span id="boElapsed">0.0s</span><span id="boHint"></span></div>
+
+    <ul class="bo-steps" id="boSteps"></ul>
+
+    <div class="bo-skel" id="boSkeleton" aria-hidden="true">
+      <div class="sk-top"><i></i><i></i><i></i></div>
+      <div class="sk-title"></div>
+      <div class="sk-rule"></div>
+      <div class="sk-grid"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="sk-chips"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="sk-btn"></div>
+    </div>
+
+    <div class="bo-fail" id="boFail" hidden>
+      <p id="boFailMsg"></p>
+      <button type="button" data-retry>重新加载</button>
+    </div>
+
+    <div class="bo-foot">
+      <button class="bo-skip" id="boSkip" type="button">跳过</button>
+    </div>
+  </div>
+</div>
+
 <canvas id="gl"></canvas>
 
 <div id="fx">

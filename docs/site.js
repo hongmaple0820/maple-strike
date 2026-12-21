@@ -86,6 +86,12 @@
       qrPlanetTitle: "Knowledge Planet", qrPlanetDesc: "枫琳agent社群 · Scan to join",
       qrMpTitle: "WeChat Official Account", qrMpDesc: "鸿枫技术栈 · Scan to follow",
       commTitle: "Official Channels",
+      navPartners: "Partners",
+      partnerBadge: "Ecosystem partner",
+      partnerDesc: "One key, many models — a routing gateway we use ourselves when wiring the LLM opponent.",
+      partnerMore: "Why we recommend it",
+      partnerVisit: "Visit official site",
+      partnerDisclose: "Affiliate link — signing up earns the author a small commission at no extra cost to you.",
       footerLeft: "MapleStrike · Section 07 — Community License v1.0 · Author: 鸿枫 (hongmaple)"
     },
     zh: {
@@ -146,6 +152,12 @@
       qrPlanetTitle: "知识星球 · 枫琳agent社群", qrPlanetDesc: "扫码加入社群交流",
       qrMpTitle: "微信公众号 · 鸿枫技术栈", qrMpDesc: "扫码关注最新技术分享",
       commTitle: "官方交流与仓库渠道",
+      navPartners: "生态伙伴",
+      partnerBadge: "生态伙伴",
+      partnerDesc: "一个 Key 接通多家模型——给 AI 对手配端点时我们自己也在用的模型路由网关。",
+      partnerMore: "为什么推荐它",
+      partnerVisit: "访问官网",
+      partnerDisclose: "含推广链接：通过该链接注册作者会获得少量返利，你的价格不变。",
       footerLeft: "枫击 MapleStrike · 第七区 — Community License v1.0 · 作者：鸿枫 (hongmaple)"
     }
   };
@@ -183,6 +195,10 @@
     /* 社区区块由 community.js 渲染，切换语言时同步重绘其中的动态标签 */
     if (window.MapleCommunity && typeof window.MapleCommunity.setLang === "function") {
       window.MapleCommunity.setLang(lang);
+    }
+    /* 页顶轮播横幅文案由 banner.js 自带词典，这里只同步语言 */
+    if (window.MapleBanner && typeof window.MapleBanner.setLang === "function") {
+      window.MapleBanner.setLang(lang);
     }
   }
 

@@ -21,6 +21,8 @@
 | 站内文档中心 | 双语教程 `TUTORIALS.md` 与常见问题 `FAQ.md` 接入站内 Markdown 阅读器，支持中英切换与目录锚点 | ✅ 已完成 |
 | 社区反馈闭环 | 基于真实 GitHub Issues 的站内讨论列表，接口不可用时降级为入口按钮 | ✅ 已完成 |
 | 真实访问统计 | `game-worker` 的 `GET /stats` + Cloudflare KV 计数，展示累计 PV / 今日 PV / Star / 讨论 / 下载 | ✅ 已完成 |
+| 开机加载屏 | 最短 5 秒可跳过的开场，进度受时间轴压制，骨架屏复刻大厅并与真实画面交叉淡入 | ✅ 已完成 |
+| 生态伙伴与页顶横幅 | 伙伴页含接入步骤、公开口径、边界说明与推广披露；页顶三条轮播横幅可关闭并记忆 7 天 | ✅ 已完成 |
 
 ## 进行中 / In progress
 
@@ -57,7 +59,7 @@
 
 Status legend: `Shipped` / `In progress` / `Planned` / `Under evaluation`.
 
-**Shipped** — procedural battlefields (3 maps, 4 weapons, 6 Canvas2D PBR skins); native 30Hz WebSocket multiplayer with BO1/3/5, quick match and spectator plaza; AI opponents (four difficulty tiers, hosted OpenAI-compatible models, external agents over the pure-GET `section07.agent.v1`); progression and replay (5-stage campaign, endless waves, S/A/B/C rating, 6 medals, Elo ladder, 10Hz 3D replays); dual-hosted website on Cloudflare Pages and GitHub Pages; one-command CI-first release and deploy scripts; `/health` readiness probe and the 25-group `docs:health` contract gate; an in-site docs centre with a dependency-free Markdown reader for the bilingual tutorials and FAQ; a community loop backed by real GitHub Issues; and real page-view stats through `GET /stats` on Cloudflare KV.
+**Shipped** — procedural battlefields (3 maps, 4 weapons, 6 Canvas2D PBR skins); native 30Hz WebSocket multiplayer with BO1/3/5, quick match and spectator plaza; AI opponents (four difficulty tiers, hosted OpenAI-compatible models, external agents over the pure-GET `section07.agent.v1`); progression and replay (5-stage campaign, endless waves, S/A/B/C rating, 6 medals, Elo ladder, 10Hz 3D replays); dual-hosted website on Cloudflare Pages and GitHub Pages; one-command CI-first release and deploy scripts; `/health` readiness probe and the 33-group `docs:health` contract gate; an in-site docs centre with a dependency-free Markdown reader for the bilingual tutorials and FAQ; a community loop backed by real GitHub Issues; real page-view stats through `GET /stats` on Cloudflare KV; a five-second skippable boot screen whose skeleton cross-fades into the lobby; and an ecosystem-partner page plus a dismissible top banner, both carrying an affiliate disclosure.
 
 **In progress** — real Cloudflare Containers deployment (code and image are ready, waiting for a Workers Paid plan to move the primary domain onto the container).
 

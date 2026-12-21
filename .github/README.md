@@ -162,7 +162,7 @@ npm run verify:mobile     # Mobile viewport adaptation
 
 ## Roadmap & Changelog
 
-Current version **v2.0.3** (bound to `package.json#version`; the website renders it through `[data-version]`).
+Current version **v2.0.4** (bound to `package.json#version`; the website renders it through `[data-version]`).
 
 - **[ROADMAP.md](../ROADMAP.md)** — where the project is heading: shipped / in progress / planned / under evaluation, including real Containers deployment, in-site docs and weapon & map expansion.
 - **[CHANGELOG.md](../CHANGELOG.md)** — bilingual version-by-version release notes following SemVer and Keep a Changelog.
@@ -170,6 +170,22 @@ Current version **v2.0.3** (bound to `package.json#version`; the website renders
 - **Online** — website [roadmap](https://strike.hongmaple.top/#roadmap) · [changelog](https://strike.hongmaple.top/#changelog) · [GitHub Releases](https://github.com/hongmaple0820/maple-strike/releases)
 
 > `CHANGELOG.md`, `ROADMAP.md` and `docs/releases.js` must stay in sync on every release; `npm run docs:health` verifies all three against the `package.json` version.
+
+---
+
+## Ecosystem partner
+
+> **Affiliate disclosure**: signing up through the link below earns the author a small commission. The price you pay is identical to visiting directly. The recommendation comes from a real need of this project and affects no feature, license term or data flow.
+
+The LLM opponent ships with **no built-in key** — you supply an OpenAI-compatible `API Base`, because `server/llm-agent.mjs` posts straight to `{api_base}/chat/completions`. If you don't have usable credit at hand, or want to switch between DeepSeek / Kimi / GLM / Qwen without juggling four accounts, this is the routing gateway we use ourselves:
+
+**[OpenDesign Go](https://go.open-design.ai/?utm_source=affiliate&utm_medium=creator&utm_campaign=affiliate_evergreen&utm_content=aff_097&ref=899f3749b63f4190961a5d37396e860a)** — one subscription covering language, image, video and audio models, exposing Chat Completions · Responses · Messages endpoints; advertised 99.99% SLA with automatic failover to a backup route on upstream limits or outages; unlimited seats, Go tier from $7/mo billed yearly (first month $8, advertised as up to $220 of equivalent usage).
+
+- **What it is good at**: one key across many models — switching models is one form field; credits are reserved up front and settled on the complete response, released on upstream errors (failures are not billed).
+- **Where it stops**: no free tier; the entry tier excludes image and video, and GPT / Claude are unavailable there; a router does not make a cheap model smart — opponent quality depends on the model you choose.
+- **Wiring it in**: see the [partner page](https://strike.hongmaple.top/sponsor.html) or section 3 of [TUTORIALS.md](../TUTORIALS.md) (connecting an external AI agent).
+
+> Not interested? Nothing breaks — every mode plays fine with the built-in tactical AI, and the project has no technical dependency on that service. A star, or a bug report with reproduction steps, helps just as much.
 
 ---
 

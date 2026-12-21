@@ -148,3 +148,128 @@ test('syncDocs: 缺少源文件时报 DOC_SOURCE_MISSING', () => {
 test('仓库实际的 docs/content 与源文件一致', () => {
   assert.equal(assertDocsSynced(), DOC_SOURCES.length);
 });
+
+/* --------------------------------------------------------------------------
+   生态伙伴页与页顶轮播横幅
+   -------------------------------------------------------------------------- */
+
+function mkEl(id) {
+  const el = {
+    id, hidden: true, textContent: '', innerHTML: '', children: [], style: {}, offsetWidth: 0,
+    _attrs: {}, _h: {},
+    classList: {
+      _s: new Set(),
+      add(c) { this._s.add(c); },
+      remove(c) { this._s.delete(c); },
+      contains(c) { return this._s.has(c); },
+      toggle(c, on) { if (on) this._s.add(c); else this._s.delete(c); },
+    },
+    setAttribute(k, v) { this._attrs[k] = v; },
+    getAttribute(k) { return this._attrs[k]; },
+    addEventListener(t, fn) { this._h[t] = fn; },
+    appendChild(c) { this.children.push(c); return c; },
+  };
+  // 浏览器里 a.href = x 会反射到属性，桩需要一致行为
+  Object.defineProperty(el, 'href', {
+    get() { return this._attrs.href; },
+    set(v) { this._attrs.href = v; },
+  });
+  return el;
+}
+
+function runInDom(relFile, elements, store = {}) {
+  // 假定时器：banner.js 的自动轮播会持有真实 interval，会让 node --test 无法退出
+  const timers = new Map();
+  let timerSeq = 0;
+  const sandbox = {
+    console,
+    document: {
+      documentElement: { lang: 'zh', getAttribute: () => 'dark', setAttribute: () => {} },
+      getElementById: (id) => elements[id] || null,
+      createElement: (tag) => mkEl(tag),
+      querySelectorAll: () => [],
+      addEventListener: () => {},
+      body: { appendChild: () => {}, removeChild: () => {} },
+    },
+    localStorage: {
+      getItem: (k) => (k in store ? store[k] : null),
+      setItem: (k, v) => { store[k] = String(v); },
+    },
+    navigator: {},
+    setInterval: (fn, ms) => { timers.set(++timerSeq, { fn, ms }); return timerSeq; },
+    clearInterval: (id) => { timers.delete(id); },
+    setTimeout: () => 0,
+  };
+  sandbox.window = sandbox;
+  sandbox.window.matchMedia = () => ({ matches: false });
+  vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, relFile), 'utf8'), sandbox, { filename: relFile });
+  sandbox.__timers = timers;
+  return sandbox;
+}
+
+test('sponsor.html 的 data-i18n 键与 sponsor.js 词典双向对齐', () => {
+  const sandbox = runInDom('docs/sponsor.js', {});
+  const dict = sandbox.MapleSponsor.dict;
+  const html = fs.readFileSync(path.join(ROOT, 'docs', 'sponsor.html'), 'utf8');
+  const used = [...new Set([...html.matchAll(/data-i18n="([^"]+)"/g)].map((m) => m[1]))];
+  assert.ok(used.length > 60, `页面引用的 i18n 键过少: ${used.length}`);
+  const missingZh = used.filter((k) => !dict.zh[k]);
+  const missingEn = used.filter((k) => !dict.en[k]);
+  assert.deepEqual(missingZh, [], 'zh 词典缺少: ' + missingZh.join(','));
+  assert.deepEqual(missingEn, [], 'en 词典缺少: ' + missingEn.join(','));
+  const zhOnly = Object.keys(dict.zh).filter((k) => !dict.en[k]);
+  const enOnly = Object.keys(dict.en).filter((k) => !dict.zh[k]);
+  assert.deepEqual(zhOnly, [], '仅 zh 有: ' + zhOnly.join(','));
+  assert.deepEqual(enOnly, [], '仅 en 有: ' + enOnly.join(','));
+});
+
+test('sponsor.html 的推广链接都带 sponsored 标注', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'docs', 'sponsor.html'), 'utf8');
+  const links = html.split('href="https://go.open-design.ai').length - 1;
+  assert.ok(links >= 2, '赞助链接应同时出现在 hero 与主卡，实际 ' + links);
+  const sponsored = (html.match(/rel="noopener sponsored"/g) || []).length;
+  assert.ok(sponsored >= links, `sponsored 标注 ${sponsored} 少于推广链接 ${links}`);
+  assert.match(html, /data-i18n="pDisclose"/, '缺少推广披露声明');
+});
+
+test('banner.js: 没有 topbar 时安全退出，不污染全局', () => {
+  const sandbox = runInDom('docs/banner.js', {});
+  assert.equal(sandbox.MapleBanner, undefined);
+});
+
+test('banner.js: 渲染 3 条轮播且首条指向伙伴页', () => {
+  const ids = ['topbar', 'tbChip', 'tbText', 'tbCta', 'tbDots', 'tbClose'];
+  const els = {};
+  for (const id of ids) els[id] = mkEl(id);
+  const sandbox = runInDom('docs/banner.js', els);
+
+  assert.equal(els.topbar.hidden, false, '未关闭过时应展开');
+  assert.equal(els.tbDots.children.length, 3);
+  assert.match(els.tbText.innerHTML, /OpenDesign Go/);
+  assert.equal(els.tbCta.getAttribute('href'), './sponsor.html');
+  assert.ok(els.tbDots.children[0].classList.contains('on'));
+
+  sandbox.MapleBanner.setLang('en');
+  assert.equal(els.tbChip.textContent, 'Partner', '语言切换应同步横幅');
+
+  els.tbDots.children[1]._h.click();
+  assert.equal(els.tbCta.getAttribute('href'), './docs.html', '第 2 条应指向文档中心');
+});
+
+test('banner.js: 关闭后写入记忆并保持不渲染', () => {
+  const ids = ['topbar', 'tbChip', 'tbText', 'tbCta', 'tbDots', 'tbClose'];
+  const els = {};
+  for (const id of ids) els[id] = mkEl(id);
+  const store = {};
+  runInDom('docs/banner.js', els, store);
+  els.tbClose._h.click();
+  assert.equal(els.topbar.hidden, true);
+  assert.ok(Number(store['maplestrike.banner.dismissed']) > 0);
+
+  const els2 = {};
+  for (const id of ids) els2[id] = mkEl(id);
+  const sandbox2 = runInDom('docs/banner.js', els2, store);
+  assert.equal(els2.topbar.hidden, true, '7 天内二次访问应保持关闭');
+  assert.equal(sandbox2.MapleBanner, undefined);
+});

@@ -144,12 +144,13 @@ export function collectChecks() {
   for (const rel of [
     'TUTORIALS.md', 'FAQ.md',
     'docs/docs.html', 'docs/docs.js', 'docs/community.js',
+    'docs/sponsor.html', 'docs/sponsor.js', 'docs/banner.js',
     'scripts/sync-docs-content.mjs',
     ...DOC_SOURCES.map((d) => `docs/content/${d.target}`),
   ]) {
     if (!exists(rel)) throw new Error(`缺少文档/社区文件: ${rel}`);
   }
-  results.push({ label: '文档与社区文件清单', checked: 6 + DOC_SOURCES.length });
+  results.push({ label: '文档与社区文件清单', checked: 9 + DOC_SOURCES.length });
 
   assertDocsSynced();
   results.push({ label: '站内文档同步（docs/content 与仓库根一致）', checked: DOC_SOURCES.length });
@@ -198,6 +199,61 @@ export function collectChecks() {
     if (!deployMd.includes(domain)) throw new Error(`DEPLOY.md 缺少域名说明: ${domain}`);
   }
   results.push({ label: 'DEPLOY.md 域名', checked: 2 });
+
+  /* ---------------- 生态伙伴（赞助商）---------------- */
+  // 硬约束：披露声明、外链 sponsored 标注、接入步骤、边界说明一个都不能少，
+  // 免得后续改文案时把「这是推广链接」和「它不解决什么」删掉。
+  const sponsorHtml = read('docs/sponsor.html');
+  results.push(checkContract('docs/sponsor.html 生态伙伴页', sponsorHtml, [
+    'id="partnerCta"', 'go\\.open-design\\.ai', 'rel="noopener sponsored"',
+    'data-i18n="pDisclose"', 'data-i18n="pLimit1T"', 'data-i18n="pSetupNote"',
+    'id="cfgSample"', 'id="copyCfg"', 'class="partner-facts"', 'class="partner-limits"',
+    'sponsor\\.js', 'banner\\.js',
+  ]));
+  results.push(checkContract('docs/sponsor.js 双语与披露', read('docs/sponsor.js'), [
+    'pDisclose', 'pLimit1T', 'pSetupNote', 'MapleSponsor', 'setLang',
+    'maplestrike\\.site\\.lang', 'LANG_KEY',
+  ]));
+  results.push(checkContract('docs/banner.js 轮播与关闭记忆', read('docs/banner.js'), [
+    'maplestrike\\.banner\\.dismissed', 'prefers-reduced-motion', 'MapleBanner',
+    'setInterval', '\\./sponsor\\.html', '\\./docs\\.html', 'tbDots',
+  ]));
+
+  // 三条页面都必须自带横幅骨架（banner.js 只负责填文案，页面不写死内容）
+  for (const rel of ['docs/index.html', 'docs/docs.html', 'docs/sponsor.html']) {
+    checkContract(`${rel} 页顶横幅`, read(rel), [
+      'id="topbar"', 'id="tbChip"', 'id="tbText"', 'id="tbCta"', 'id="tbDots"',
+      'id="tbClose"', 'banner\\.js',
+    ]);
+  }
+  results.push({ label: '页顶横幅三页接入', checked: 3 });
+
+  results.push(checkContract('docs/site.js 伙伴区块', read('docs/site.js'), [
+    'navPartners', 'partnerBadge', 'partnerDisclose', 'MapleBanner\\.setLang',
+  ]));
+  results.push(checkContract('docs/index.html 伙伴区块', site, [
+    'sponsor\\.html', 'partner-card', 'partnerDisclose', 'navPartners',
+  ]));
+
+  // 三份 README 都要有推荐章节 + 披露 + 链接（多语言仓库，缺一份就不算一致）
+  for (const rel of ['README.md', '.github/README.md', '.github/README.zh-CN.md']) {
+    checkContract(`${rel} 生态伙伴`, read(rel), [
+      'go\\.open-design\\.ai', 'sponsor\\.html', 'chat/completions',
+      '生态伙伴|Ecosystem partner', '推广链接|Affiliate disclosure',
+    ]);
+  }
+  results.push({ label: 'README 生态伙伴章节', checked: 3 });
+
+  // 游戏内关于页：一行推荐 + 推广标注，不允许只放按钮不放披露
+  checkContract('index.html 关于页伙伴样式', read('index.html'), ['aboutpartner', 'apnote']);
+  checkContract('src/main.js 关于页伙伴渲染', read('src/main.js'), [
+    'aboutPartner', 'aboutPartnerDesc', 'aboutPartnerNote', 'aboutPartnerCta',
+    'rel="noopener sponsored"',
+  ]);
+  checkContract('src/ui/zh.js 关于页伙伴文案', read('src/ui/zh.js'), [
+    'aboutPartner:', 'aboutPartnerDesc:', 'aboutPartnerNote:',
+  ]);
+  results.push({ label: '游戏关于页伙伴区块', checked: 3 });
 
   return results;
 }

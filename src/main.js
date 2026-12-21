@@ -24,6 +24,7 @@ import { ReplayRecorder, loadReplays } from './replay.js';
 import { getDifficulty } from './core/tactical-ai.js';
 import { getStage } from './stages.js';
 import { ScoreTracker, COMBO_WINDOW } from './scoring.js';
+import { BootScreen } from './boot-screen.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -166,11 +167,17 @@ function activeLLMPayload() {
     : null;
 }
 
+/* ---------------- 开机加载屏 ---------------- */
+/* 遮罩在 index.html 里已先渲染，这里接管进度；最短 5 秒，可跳过 */
+const bootScreen = new BootScreen({ minDuration: 5000 });
+
 /* ---------------- renderer ---------------- */
 const renderer = new THREE.WebGLRenderer({
   canvas, antialias: false, alpha: false, stencil: false,
   powerPreference: 'high-performance', preserveDrawingBuffer: false
 });
+bootScreen.setStage('renderer');
+bootScreen.done('renderer');
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.NoToneMapping;
 renderer.shadowMap.enabled = true;
@@ -279,24 +286,31 @@ async function boot() {
   try {
     document.title = tr('docTitle');
     updateLobbyProfile();
+    bootScreen.setStage('materials');
     dom.bootload.textContent = tr('bootAtlas');
     await nextFrame();
     assets = buildMaterials(renderer);
+    bootScreen.done('materials');
 
+    bootScreen.setStage('world');
     dom.bootload.textContent = tr('bootWorld');
     await nextFrame();
     world = buildWorld(renderer, scene, quality, currentMapId);
     dom.objsub.textContent = `枫击 · ${world.mapConfig.sub}`;
     weaponScene.environment = scene.environment;
     renderer.info.autoReset = false;
+    bootScreen.done('world');
 
+    bootScreen.setStage('post');
     dom.bootload.textContent = tr('bootPost');
     await nextFrame();
     post = new PostFX(renderer, scene, camera, weaponScene, weaponCamera);
     post.sun.copy(world.sunPos);
     post.setQuality(quality);
     post.setVisuals({ brightness: settings.brightness, shadowLift: settings.shadowLift, vignette: settings.vignette });
+    bootScreen.done('post');
 
+    bootScreen.setStage('actors');
     effects = new Effects(scene, assets);
     weapon = new Weapon(assets.M, weaponScene, weaponCamera);
     weapon.setSkin(career.profile.skinId || 'tactical');
@@ -351,14 +365,18 @@ async function boot() {
     enemies.configureStage(getStage(selectedStageId), selectedDifficulty, false);
     enemies.reset();
     enemies.active = false;
+    bootScreen.done('actors');
 
     applyProjection();
+    bootScreen.setStage('net');
     session = new AgentSession(GATEWAY, { onError: () => {} });
     bindOpponentUI();
     bindSettingsAndModals();
     bindTouchControls();
     syncQualityButtons();
     dom.perf.style.display = settings.showFps ? '' : 'none';
+    bootScreen.done('net');
+    bootScreen.setStage('ready');
 
     if (spectateParams) {
       dom.oppgrid.style.display = 'none';
@@ -381,9 +399,17 @@ async function boot() {
       dom.deploy.textContent = tr('deploy');
       dom.deploy.onclick = () => { audio.ui(); onDeployClick(); };
     }
+
+    /* 收尾：等满最短时长 → 淡出遮罩 → 启动主循环。
+       warmup 先出一帧，让画面在遮罩褪去时已经显影，不会黑屏闪一下。 */
+    await bootScreen.finish(() => {
+      post.mPresent.uniforms.uFade.value = fade;
+      post.render(t, 1);
+    });
     requestAnimationFrame(loop);
   } catch (err) {
     console.error(err);
+    bootScreen.fail(err && err.message ? err.message : String(err));
     dom.bootload.innerHTML = tr('bootFailed') + '<br><span style="color:#d64b3c">' +
       String(err && err.message || err) + '</span>';
   }
@@ -759,6 +785,16 @@ function renderAboutModal() {
       <div><b id="aboutBiliLbl"></b><a href="https://space.bilibili.com/435181713" target="_blank" rel="noopener">space.bilibili.com/435181713</a></div>
     </div>
 
+    <div class="lbl" id="aboutPartnerLbl"></div>
+    <div class="aboutpartner">
+      <div class="apmain">
+        <b>OpenDesign Go</b>
+        <p id="aboutPartnerDesc"></p>
+      </div>
+      <a class="apbtn" id="aboutPartnerCta" href="https://go.open-design.ai/?utm_source=affiliate&amp;utm_medium=creator&amp;utm_campaign=affiliate_evergreen&amp;utm_content=aff_097&amp;ref=899f3749b63f4190961a5d37396e860a" target="_blank" rel="noopener sponsored"></a>
+      <div class="apnote" id="aboutPartnerNote"></div>
+    </div>
+
     <div class="aboutfoot">
       <div id="aboutThird"></div>
       <div id="aboutDisclaimer"></div>
@@ -775,6 +811,8 @@ function renderAboutModal() {
     aboutContactTitle: 'aboutContactTitle', aboutContactSub: 'aboutContactSub',
     aboutSite: 'aboutSiteLbl', aboutProject: 'aboutProjectLbl', aboutGroup: 'aboutGroupLbl',
     aboutX: 'aboutXLbl', aboutBilibili: 'aboutBiliLbl',
+    aboutPartner: 'aboutPartnerLbl', aboutPartnerDesc: 'aboutPartnerDesc',
+    aboutPartnerCta: 'aboutPartnerCta', aboutPartnerNote: 'aboutPartnerNote',
     aboutThird: 'aboutThird', aboutDisclaimer: 'aboutDisclaimer'
   };
   for (const [key, id] of Object.entries(fields)) {

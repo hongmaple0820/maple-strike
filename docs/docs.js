@@ -244,6 +244,10 @@
     if (btn) btn.textContent = lang === "zh" ? "EN" : "中文";
     renderNav();
     loadDoc();
+    /* 页顶轮播横幅自带词典，这里只同步语言 */
+    if (window.MapleBanner && typeof window.MapleBanner.setLang === "function") {
+      window.MapleBanner.setLang(lang);
+    }
   }
 
   /* ---------- 初始化 ---------- */

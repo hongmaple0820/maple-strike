@@ -259,6 +259,7 @@ function preflight(tag, steps, dryRun = false) {
     'game-worker/worker.mjs', 'scripts/deploy-site.mjs', 'scripts/deploy-game.mjs',
     'scripts/setup-secrets.mjs', 'scripts/docs-health.mjs', 'scripts/release.mjs',
     'scripts/sync-docs-content.mjs', 'docs/site.js', 'docs/docs.js', 'docs/community.js',
+    'docs/sponsor.js', 'docs/banner.js',
   ];
   for (const f of jsFiles) run(process.execPath, ['--check', path.join(ROOT, f)]);
   steps.push(`[preflight] 语法自检通过 (${jsFiles.length} files)`);
