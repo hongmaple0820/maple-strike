@@ -67,6 +67,91 @@ function ghHeaders(token) {
 }
 
 /**
+ * 资产下载请求头：不带 Authorization。
+ * github.com/<repo>/releases/download/... 不属于 API 主机，携带 Authorization
+ * 会被判 401；公开仓库的资产下载本就无需鉴权。
+ */
+function downloadHeaders() {
+  return {
+    Accept: 'application/octet-stream',
+    'User-Agent': 'maple-strike-release',
+  };
+}
+
+/**
+ * 探测 Release 资产是否可下载，不整包下载。
+ *
+ * 优先走 GitHub REST API 资产端点（api.github.com），并设置 redirect: 'manual'：
+ * 返回 302/307 就说明资产存在且可下载，从而完全避开 release-assets.githubusercontent.com
+ * 这类在弱网/代理环境下容易连接超时的对象存储主机。
+ * 无 Token 时退化为公开下载链接 + Range: bytes=0-0（命中 200/206 即可）。
+ * 传输层错误（连接超时等）重试 3 次，与「资产缺失」严格区分。
+ */
+async function probeDownload(fetchImpl, asset, token) {
+  const tryApi = Boolean(token && asset?.url);
+  const attempts = [
+    tryApi ? { url: asset.url, headers: { ...ghHeaders(token), Accept: 'application/octet-stream', Range: 'bytes=0-0' }, redirect: 'manual' } : null,
+    { url: asset.browser_download_url || asset.url, headers: { ...downloadHeaders(), Range: 'bytes=0-0' }, redirect: 'follow' },
+  ].filter(Boolean);
+
+  let lastStatus = 0;
+  let lastError = null;
+  for (let round = 0; round < 3; round++) {
+    for (const req of attempts) {
+      try {
+        const res = await fetchImpl(req.url, { method: 'GET', headers: req.headers, redirect: req.redirect });
+        try {
+          if (res.body && typeof res.body.cancel === 'function') await res.body.cancel();
+        } catch { /* 忽略取消流异常 */ }
+        if (res.ok || res.status === 206 || res.status === 302 || res.status === 307) {
+          return { ok: true, status: res.status };
+        }
+        lastStatus = res.status;
+      } catch (err) {
+        lastError = err;
+      }
+    }
+    if (round < 2) await new Promise((r) => setTimeout(r, 1500));
+  }
+  if (!lastStatus && lastError) {
+    const err = new Error(`Release 资产无法访问（网络/代理异常）: ${lastError.message || lastError}`);
+    err.code = 'ASSET_UNREACHABLE';
+    throw err;
+  }
+  return { ok: false, status: lastStatus };
+}
+
+/**
+ * 拉取 SHA256SUMS.txt 正文。同样是弱网容错：优先 API 资产端点 + Token，
+ * 退化为公开下载链接，传输层异常重试 3 次。
+ */
+async function fetchSums(fetchImpl, asset, token) {
+  const attempts = [
+    token && asset?.url ? { url: asset.url, headers: { ...ghHeaders(token), Accept: 'application/octet-stream' } } : null,
+    { url: asset.browser_download_url || asset.url, headers: downloadHeaders() },
+  ].filter(Boolean);
+
+  let lastError = null;
+  let lastStatus = 0;
+  for (let round = 0; round < 3; round++) {
+    for (const req of attempts) {
+      try {
+        const res = await fetchImpl(req.url, { headers: req.headers, redirect: 'follow' });
+        if (res.ok) return res;
+        lastStatus = res.status;
+      } catch (err) { lastError = err; }
+    }
+    if (round < 2) await new Promise((r) => setTimeout(r, 1500));
+  }
+  if (!lastStatus && lastError) {
+    const err = new Error(`SHA256SUMS.txt 无法访问（网络/代理异常）: ${lastError.message || lastError}`);
+    err.code = 'CHECKSUMS_UNREACHABLE';
+    throw err;
+  }
+  return { status: lastStatus, ok: false };
+}
+
+/**
  * 拉取 GitHub Release 的 SHA256SUMS.txt，确认 REQUIRED_RELEASE_ASSETS
  * 全部在列且可下载。任何缺项或 HTTP 404 都拒绝发版。
  */
@@ -93,9 +178,7 @@ export async function verifyGithubReleaseAssets({
     err.code = 'CHECKSUMS_MISSING';
     throw err;
   }
-  const sumsRes = await fetchImpl(sumsAsset.browser_download_url || sumsAsset.url, {
-    headers: { ...ghHeaders(token), Accept: 'application/octet-stream' },
-  });
+  const sumsRes = await fetchSums(fetchImpl, sumsAsset, token);
   if (!sumsRes.ok) {
     const err = new Error(`下载 SHA256SUMS.txt 失败: HTTP ${sumsRes.status}`);
     err.code = 'CHECKSUMS_404';
@@ -105,15 +188,15 @@ export async function verifyGithubReleaseAssets({
   const listed = new Set(sumsText.split(/\r?\n/).map((l) => l.trim().split(/\s+/).pop()).filter(Boolean));
 
   for (const name of required) {
-    if (!listed.has(name) || !byName.has(name)) {
+    // SHA256SUMS.txt 自身不会列在自己里面，只校验它在 Release 资产中存在
+    const selfListed = name !== 'SHA256SUMS.txt';
+    if ((selfListed && !listed.has(name)) || !byName.has(name)) {
       const err = new Error(`Release 资产缺失或未列入 SHA256SUMS.txt: ${name}`);
       err.code = 'ASSET_MISSING';
       throw err;
     }
     const asset = byName.get(name);
-    const dl = await fetchImpl(asset.browser_download_url || asset.url, {
-      method: 'HEAD', headers: ghHeaders(token),
-    });
+    const dl = await probeDownload(fetchImpl, asset, token);
     if (!dl.ok) {
       const err = new Error(`Release 资产不可下载 ${name}: HTTP ${dl.status}`);
       err.code = 'ASSET_404';
