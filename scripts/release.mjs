@@ -78,6 +78,20 @@ function downloadHeaders() {
   };
 }
 
+/** 通用 fetch 重试：仅对传输层异常重试，HTTP 状态码交给调用方判断 */
+async function fetchWithRetry(fetchImpl, url, init = {}, rounds = 3) {
+  let lastErr = null;
+  for (let i = 0; i < rounds; i++) {
+    try {
+      return await fetchImpl(url, init);
+    } catch (err) {
+      lastErr = err;
+      if (i < rounds - 1) await new Promise((r) => setTimeout(r, 1200 * (i + 1)));
+    }
+  }
+  throw new Error(`GitHub API 无法访问（网络/代理异常）: ${lastErr instanceof Error ? lastErr.message : String(lastErr)}`);
+}
+
 /**
  * 探测 Release 资产是否可下载，不整包下载。
  *
@@ -159,7 +173,7 @@ export async function verifyGithubReleaseAssets({
   repo, tag, required = requiredAssets(tag), fetchImpl = globalThis.fetch, token = '',
 } = {}) {
   if (!repo || !tag) throw new Error('verifyGithubReleaseAssets 需要 repo 与 tag');
-  const releaseRes = await fetchImpl(`${GITHUB_API}/repos/${repo}/releases/tags/${encodeURIComponent(tag)}`, {
+  const releaseRes = await fetchWithRetry(fetchImpl, `${GITHUB_API}/repos/${repo}/releases/tags/${encodeURIComponent(tag)}`, {
     headers: ghHeaders(token),
   });
   if (releaseRes.status === 404) {
