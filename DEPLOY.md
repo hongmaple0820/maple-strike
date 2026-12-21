@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | 官网主站 | **https://strike.hongmaple.top/** | Cloudflare Pages 直接部署 + 自定义域名 |
 | 官网镜像 | https://hongmaple0820.github.io/maple-strike/ | GitHub Pages（`docs/`） |
-| 游戏主站 | **https://blacksite.hongmaple.top/** | Cloudflare Containers（Node 服务真跑在 Cloudflare） |
+| 游戏主站 | **https://blacksite.hongmaple.top/** | Cloudflare Containers（Node 服务真跑在 Cloudflare）；未开通 Workers Paid 时自动由 Worker 反代承载 |
 | 游戏反代备用 | https://blacksite-proxy.hongmaple.top/ | Cloudflare Worker → WorkBuddy 托管源站 |
 | 旧版游戏链接（兼容保留） | https://blacksite-07-fps.app.workbuddy.host/?sharecode=NVELN74NY2 | WorkBuddy 应用托管 |
 
@@ -25,7 +25,8 @@
 | `git` | 已配置 origin 与提交身份；发版前工作区必须干净 |
 | Cloudflare Token | 环境变量 `CLOUDFLARE_API_TOKEN`，权限：`Account → Cloudflare Pages → Edit`、`Account → Account Settings → Read`；自动管 DNS 另需 `Zone → DNS → Edit`、`Zone → Zone → Read` |
 | Cloudflare Account ID | 环境变量 `CLOUDFLARE_ACCOUNT_ID`（可选，脚本会自动获取） |
-| Docker | 仅 `--mode containers` / `both` 需要，守护进程必须运行 |
+| Docker | 仅 `--mode containers` / `both` 需要，守护进程必须运行；`both` 模式下缺失或未启动会自动跳过 Containers 并回退反代，不阻断部署 |
+| Cloudflare Workers Paid | 仅 `containers` 模式真正需要；免费账号调用 `/containers/me` 会 401，`both` 模式自动回退到 Worker 反代承载主域 |
 | PyNaCl | `setup-secrets.mjs` 用于加密 Actions Secrets；缺失时 `python -m pip install pynacl` |
 
 Token 只从当前终端环境变量读取，不写进命令行参数、不回显、不进仓库。
@@ -72,7 +73,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "<project-root>\release.ps1"
 
 1. **本地早失败**：语法自检 → `docs:health` → 契约负向测试 → 轻量包体积/白名单预检（禁止 `.env`、`*.genie`、`.data/`、`node_modules/` 进包）。
 2. **CI-First**：`git push origin master` + 打 Tag → 默认 `waitCi` 用 `gh run watch --exit-status` 等 GitHub Actions 绿灯。缺 `gh` CLI 时拒绝盲发。
-3. **Release 资产核验**：`verifyGithubReleaseAssets` 拉取目标 Release 的 `SHA256SUMS.txt`，逐项确认 `source.tar.gz`、`site.tar.gz` 与校验文件全部在列且可下载；缺项 / HTTP 404 立刻阻断。仅 `--skip-release-verify` 可绕过。
+3. **Release 资产核验**：`verifyGithubReleaseAssets` 拉取目标 Release 的 `SHA256SUMS.txt`，逐项确认 `maple-strike-<tag>-source.zip`、`maple-strike-<tag>-site.zip` 与校验文件全部在列且可下载；缺项 / HTTP 404 立刻阻断。仅 `--skip-release-verify` 可绕过。
 4. **最后才部署**：官网双端 + 游戏双模式。Cloudflare 工作流缺 Secrets 时 `::error::` + `exit 1`，绝不以「跳过部署」伪装成功。
 
 CI 工作流：`.github/workflows/ci.yml`（语法、门禁、快路径与协议验收）、`.github/workflows/pages.yml`（GitHub Pages）、`.github/workflows/deploy-cloudflare-pages.yml`（Cloudflare Pages + 域名绑定 + HTTPS 200）。
@@ -83,9 +84,21 @@ CI 工作流：`.github/workflows/ci.yml`（语法、门禁、快路径与协议
 | --- | --- | --- | --- |
 | `proxy` | Node 服务仍在 WorkBuddy 托管源站，Worker 只做反代 | 免费、不改业务代码、WebSocket 透传、秒级回滚 | 源站必须保留 |
 | `containers` | Node 服务打成镜像跑在 Cloudflare Containers | 真正托管在 Cloudflare、源站可下线 | 需 Containers 额度与 Docker；首次冷启动需数分钟 |
-| `both` | Containers 绑主域，反代绑 `blacksite-proxy.hongmaple.top` | 主备并存，可随时切 CNAME 回滚 | 两套 Worker 同时维护 |
+| `both` | Containers 绑主域，反代绑 `blacksite-proxy.hongmaple.top` | 主备并存，可随时切 CNAME 回滚 | 两套 Worker 同时维护；无 Workers Paid 时 Containers 会失败 |
 
 Worker 源码 `game-worker/worker.mjs` 同时支持 `MODE=proxy` / `MODE=container`；`/health` 作为 readiness 探针（本地 `server/standalone.mjs` 已提供）。切换主备只需把 `blacksite.hongmaple.top` 的 CNAME 改指到备用 Worker 的 workers.dev 子域。
+
+### 5.1 `both` 模式的自动回退（现状：主域由反代承载）
+
+`--mode both` 的期望是 Containers 绑 `blacksite.hongmaple.top`、反代绑 `blacksite-proxy.hongmaple.top`。当 Containers 不可用时，脚本**不会失败退出**，而是自动降级：
+
+1. 先部署反代 Worker，绑定备用域 `blacksite-proxy.hongmaple.top` 并核验 `/health`、`/agent`。
+2. Containers 部署报错（典型：`A request to the Cloudflare API (/accounts/<id>/containers/me) failed` → 未开通 Workers Paid）或本机 Docker 不可用。
+3. 自动重跑反代 Worker，把 `blacksite.hongmaple.top` 与 `blacksite-proxy.hongmaple.top` 一并绑定，再次逐域核验 HTTPS 200。
+
+因此**主域仍然可用**，只是当前承载者是反代而非容器。输出里会明确写出 `[containers] 部署失败（常见原因：账号未开通 Workers Paid）；自动回退到 Worker 反代主域`。开通 Workers Paid 后无需改任何代码，直接重跑 `--mode both` 即会真正上容器；反向从容器切回反代用 `--mode proxy`。
+
+自定义域名由 Workers `routes[].custom_domain` 托管时，脚本写 CNAME 会收到 `A DNS record managed by Workers already exists on that host`，此时按「由 Workers 自定义域自动管理」处理，不需人工干预。
 
 ## 六、验收清单
 
@@ -112,6 +125,10 @@ curl.exe https://blacksite-proxy.hongmaple.top/health
 | `waitCi` 报缺 `gh` | 未安装 GitHub CLI | 安装并登录；应急可 `--no-wait-ci` |
 | Release 资产校验失败 | 上传不完整或校验文件过期 | 重跑 `release.ps1`（会自动 `--clobber` 重传） |
 | 游戏 `/health` 502 | 容器尚未就绪 | 等 3–5 分钟后重试；查看 Containers Dashboard 日志 |
+| `containers/me` 401、`requires the Workers Paid plan` | 账号为免费版 | 保持在 `--mode proxy`；`--mode both` 会自动回退，无需改代码 |
+| `Wildcard operators (*) are not allowed in Custom Domains` | routes 写了 `域名/*` | 自定义域必须是裸域名，脚本已按裸域名注入 |
+| `Unexpected fields found in containers field: "images"` | wrangler 配置字段写错 | 用 `containers[].image`（指向 `../Dockerfile`），不要用 `images` |
+| Docker 构建报 `"/vendor": not found` | 构建上下文不是仓库根 | Dockerfile 必须放仓库根；wrangler 以 Dockerfile 目录为构建上下文 |
 | WebSocket 连不上 | 代理未转发 upgrade | 确认走本仓库 Worker 而非纯静态 Pages |
 | 旧的 WorkBuddy 链接没更新 | 绑定文件丢失 | 见下方「旧通道绑定」章节，不要盲发 |
 
@@ -137,5 +154,5 @@ curl.exe https://blacksite-proxy.hongmaple.top/health
 
 | 日期 | 内容 |
 | --- | --- |
-| 2026-12-21 | 按 R12 落地 CI-First 发版、双托管官网、游戏 Containers + Worker 反代、Secrets 一键初始化与门禁 |
+| 2026-12-21 | 按 R12 落地 CI-First 发版、双托管官网、游戏 Containers + Worker 反代、Secrets 一键初始化与门禁；补齐 `both` 模式 Containers 失败/无 Docker 自动回退、裸域名 custom domain、`containers[].image`、`/health` 期望串匹配等修正 |
 | 2026-12-11 | 建立旧版发版手册：WorkBuddy 应用绑定机制与换机迁移 |

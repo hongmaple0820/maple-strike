@@ -112,14 +112,25 @@ async function ensureDns(token, accountId, workersSubdomain, domain, workerName,
   const res = existing?.id
     ? await cfApi(token, `/zones/${zone.id}/dns_records/${existing.id}`, { method: 'PUT', body: JSON.stringify(payload) })
     : await cfApi(token, `/zones/${zone.id}/dns_records`, { method: 'POST', body: JSON.stringify(payload) });
-  if (res.ok) steps.push(`[DNS] CNAME 就绪: ${domain} -> ${target} (Proxied)`);
-  else steps.push(`[DNS] 自动写入跳过 (${res.json?.errors?.[0]?.message || `HTTP ${res.status}`})，请手动绑定 ${domain} -> ${target}`);
+  const msg = res.json?.errors?.[0]?.message || `HTTP ${res.status}`;
+  if (res.ok) {
+    steps.push(`[DNS] CNAME 就绪: ${domain} -> ${target} (Proxied)`);
+  } else if (/managed by Workers/i.test(msg)) {
+    steps.push(`[DNS] ${domain} 由 Workers 自定义域自动管理（无需重复写 CNAME）`);
+  } else {
+    steps.push(`[DNS] 自动写入跳过 (${msg})，请手动绑定 ${domain} -> ${target}`);
+  }
 }
 
-function writeConfig(templateName, outName, replacements) {
+function writeConfig(templateName, outName, replacements, routes = []) {
   const template = fs.readFileSync(path.join(WORKER_DIR, templateName), 'utf8');
   let text = template;
   for (const [from, to] of replacements) text = text.split(from).join(to);
+  // 按所在行缩进对齐注入 routes，避免生成文件缩进错位
+  text = text.replace(/^([ \t]*)"routes": \[\]/m, (_m, indent) => {
+    const body = JSON.stringify(routes, null, 2).split('\n').map((line, i) => (i === 0 ? line : indent + line)).join('\n');
+    return `${indent}"routes": ${body}`;
+  });
   fs.mkdirSync(GENERATED_DIR, { recursive: true });
   const out = path.join(GENERATED_DIR, outName);
   fs.writeFileSync(out, text, 'utf8');
@@ -157,25 +168,26 @@ export async function runDeployGame(argv = process.argv.slice(2)) {
   if (!fs.existsSync(dockerfile)) throw new Error(`缺少 ${dockerfile}`);
   execFileSync(process.execPath, ['--check', workerSrc], { stdio: 'ignore' });
 
+  const routes = (domains) => domains.map((d) => ({ pattern: d, custom_domain: true }));
   const plans = [];
   if (opts.mode === 'proxy' || opts.mode === 'both') {
-    const domain = opts.mode === 'both' ? opts.proxyDomain : opts.domain;
+    // proxy 主域与备用域都绑上；both 模式下先让出主域给 Containers，只绑备用域。
+    const domains = opts.mode === 'both' ? [opts.proxyDomain] : [opts.domain, opts.proxyDomain];
     plans.push({
-      kind: 'proxy', domain,
+      kind: 'proxy', domain: domains[0], domains,
       config: writeConfig('wrangler.proxy.jsonc', '.deploy.proxy.jsonc', [
-        ['blacksite.hongmaple.top', domain],
         ['https://blacksite-07-fps.app.workbuddy.host', opts.origin],
         ['NVELN74NY2', opts.sharecode],
-      ]),
+      ], routes(domains)),
       workerName: 'maple-strike-game',
     });
   }
   if (opts.mode === 'containers' || opts.mode === 'both') {
     plans.push({
-      kind: 'containers', domain: opts.domain,
+      kind: 'containers', domain: opts.domain, domains: [opts.domain],
       config: writeConfig('wrangler.containers.jsonc', '.deploy.containers.jsonc', [
         ['blacksite.hongmaple.top', opts.domain],
-      ]),
+      ], routes([opts.domain])),
       workerName: 'maple-strike-game-container',
     });
   }
@@ -193,23 +205,61 @@ export async function runDeployGame(argv = process.argv.slice(2)) {
     const ctx = await accountContext(token);
     steps.push(`[Cloudflare] Account=${ctx.accountId.slice(0, 6)}… · workers.dev 子域=${ctx.workersSubdomain}`);
 
+    let skipContainers = false;
     if (plans.some((p) => p.kind === 'containers')) {
-      if (!commandExists('docker')) throw new Error('Containers 模式需要本机 Docker，但未检测到 docker 命令');
-      try {
-        execFileSync('docker', ['info'], { stdio: 'ignore' });
-      } catch { throw new Error('Docker 守护进程未运行，请先启动 Docker Desktop'); }
+      const dockerReady = commandExists('docker') && (() => {
+        try { execFileSync('docker', ['info'], { stdio: 'ignore' }); return true; } catch { return false; }
+      })();
+      if (!dockerReady) {
+        if (opts.mode === 'both') {
+          steps.push('[containers] 未检测到可用的 Docker（命令缺失或守护进程未启动）；跳过 Containers，自动回退到 Worker 反代主域');
+          skipContainers = true;
+        } else {
+          throw new Error('Containers 模式需要本机 Docker 且守护进程运行中，请先启动 Docker Desktop');
+        }
+      }
     }
 
-    for (const p of plans) {
+    const deployPlan = async (p) => {
       runCmd('npx', ['-y', WRANGLER_SPEC, 'deploy', '--config', p.config], {
         CLOUDFLARE_API_TOKEN: token, CLOUDFLARE_ACCOUNT_ID: ctx.accountId,
       });
-      await ensureDns(token, ctx.accountId, ctx.workersSubdomain, p.domain, p.workerName, steps);
-      if (!opts.noVerify) {
-        const health = await verifyUrl(`https://${p.domain}/health`, '"ok":true');
-        const agent = await verifyUrl(`https://${p.domain}/agent`, '');
-        steps.push(`[${p.kind}] 核验通过: /health HTTP ${health.status} · /agent HTTP ${agent.status}`);
+      for (const domain of p.domains || [p.domain]) {
+        await ensureDns(token, ctx.accountId, ctx.workersSubdomain, domain, p.workerName, steps);
+        if (!opts.noVerify) {
+          const health = await verifyUrl(`https://${domain}/health`, '"ok"');
+          const agent = await verifyUrl(`https://${domain}/agent`, '');
+          steps.push(`[${p.kind}] 核验通过: ${domain} /health HTTP ${health.status} · /agent HTTP ${agent.status}`);
+        }
       }
+    };
+
+    let containersFailed = skipContainers;
+    for (const p of plans) {
+      if (skipContainers && p.kind === 'containers') continue;
+      try {
+        await deployPlan(p);
+      } catch (err) {
+        if (p.kind === 'containers' && opts.mode === 'both') {
+          steps.push('[containers] 部署失败（常见原因：账号未开通 Workers Paid）；自动回退到 Worker 反代主域');
+          containersFailed = true;
+          break;
+        }
+        throw err;
+      }
+    }
+
+    if (containersFailed) {
+      const domains = [opts.domain, opts.proxyDomain];
+      const fallback = {
+        kind: 'proxy-fallback', domain: opts.domain, domains,
+        config: writeConfig('wrangler.proxy.jsonc', '.deploy.proxy.jsonc', [
+          ['https://blacksite-07-fps.app.workbuddy.host', opts.origin],
+          ['NVELN74NY2', opts.sharecode],
+        ], routes(domains)),
+        workerName: 'maple-strike-game',
+      };
+      await deployPlan(fallback);
     }
   }
 

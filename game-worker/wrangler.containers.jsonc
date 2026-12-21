@@ -4,9 +4,7 @@
   "main": "worker.mjs",
   "compatibility_date": "2026-12-21",
   "vars": { "MODE": "container" },
-  "routes": [
-    { "pattern": "blacksite.hongmaple.top", "custom_domain": true }
-  ],
+  "routes": [],
   "containers": [
     {
       "class_name": "GameContainer",

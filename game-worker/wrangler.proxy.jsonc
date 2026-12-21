@@ -8,7 +8,5 @@
     "GAME_ORIGIN": "https://blacksite-07-fps.app.workbuddy.host",
     "SHARECODE": "NVELN74NY2"
   },
-  "routes": [
-    { "pattern": "blacksite.hongmaple.top", "custom_domain": true }
-  ]
+  "routes": []
 }
