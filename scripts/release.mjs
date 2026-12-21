@@ -313,8 +313,36 @@ async function waitForCi(opts, steps) {
     await new Promise((r) => setTimeout(r, 3000));
   }
   if (!runId || runId === 'null') throw new Error('未找到本次 push 触发的 GitHub Actions 运行');
-  run('gh', ['run', 'watch', runId, '--exit-status', '--interval', '10']);
-  steps.push(`[CI] run ${runId} 绿灯`);
+
+  // gh 走 GitHub API，弱网/代理抖动常见 EOF；重试并在失败时独立查询该 run 的最终状态
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  let lastErr = null;
+  for (let attempt = 1; attempt <= 4; attempt++) {
+    try {
+      run('gh', ['run', 'watch', runId, '--exit-status', '--interval', '10']);
+      steps.push(`[CI] run ${runId} 绿灯`);
+      return;
+    } catch (err) {
+      lastErr = err;
+      let state = '';
+      try {
+        state = runCapture('gh', ['run', 'view', runId, '--json', 'status,conclusion', '-q', '.status + " " + .conclusion']).trim();
+      } catch { /* 查询同样失败则继续重试 */ }
+      if (state.startsWith('completed success')) {
+        steps.push(`[CI] run ${runId} 绿灯（watch 因网络中断，改用状态查询确认）`);
+        return;
+      }
+      if (state.startsWith('completed ') && attempt === 1) {
+        throw new Error(`CI run ${runId} 未通过: ${state}`);
+      }
+      if (attempt < 4) {
+        const wait = 3000 * attempt;
+        steps.push(`[CI] gh 查询网络抖动（${err instanceof Error ? err.message.split('\n')[0] : err}），${wait / 1000}s 后重试 (${attempt}/4)`);
+        await sleep(wait);
+      }
+    }
+  }
+  throw lastErr instanceof Error ? lastErr : new Error(`等待 CI run ${runId} 失败`);
 }
 
 async function ensureReleaseAndVerify(opts, outDir, steps) {
