@@ -90,6 +90,7 @@ export function collectChecks() {
     'scripts/deploy-game.ps1', 'scripts/deploy-game.sh',
     'scripts/setup-secrets.cmd', 'scripts/setup-secrets.sh',
     'scripts/release.test.mjs', 'scripts/deploy-contract.test.mjs',
+    'scripts/cf-auth.mjs',
     'release.ps1', 'release-both.cmd',
     '.github/workflows/ci.yml', '.github/workflows/deploy-cloudflare-pages.yml',
     'game-worker/worker.mjs', 'game-worker/wrangler.proxy.jsonc',
@@ -97,7 +98,15 @@ export function collectChecks() {
   ]) {
     if (!exists(rel)) throw new Error(`缺少发布面文件: ${rel}`);
   }
-  results.push({ label: '发布面文件清单', checked: 15 });
+  results.push({ label: '发布面文件清单', checked: 16 });
+
+  results.push(checkContract('cf-auth.mjs', read('scripts/cf-auth.mjs'), [
+    'CLOUDFLARE_API_TOKEN', 'refresh_token', 'resolveCloudflareToken', 'cf.*auth.*whoami',
+  ]));
+  for (const rel of ['scripts/deploy-site.mjs', 'scripts/deploy-game.mjs']) {
+    checkContract(rel, read(rel), ['resolveCloudflareToken', 'Retry-After|retries']);
+  }
+  results.push({ label: '部署脚本凭据与重试', checked: 2 });
 
   const cfWorkflow = read('.github/workflows/deploy-cloudflare-pages.yml');
   results.push(checkContract('deploy-cloudflare-pages.yml', cfWorkflow, [

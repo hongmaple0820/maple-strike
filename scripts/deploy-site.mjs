@@ -13,6 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { resolveCloudflareToken } from './cf-auth.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..');
@@ -75,13 +76,28 @@ function runCmd(cmd, args, extraEnv = {}) {
   execFileSync(cmd, args, { cwd: REPO_ROOT, stdio: 'inherit', shell: false, env });
 }
 
-async function cfApi(token, apiPath, init = {}) {
-  const res = await fetch(`${CLOUDFLARE_API_BASE}${apiPath}`, {
-    ...init,
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...(init.headers || {}) },
-  });
-  const json = await res.json().catch(() => null);
-  return { status: res.status, ok: res.ok && Boolean(json?.success), json };
+/**
+ * Cloudflare REST 调用。对 429（限流）与 5xx 做指数退避重试，
+ * 优先遵循响应头 Retry-After，避免连续调用把账号打到限流后整条部署链失败。
+ */
+async function cfApi(token, apiPath, init = {}, { retries = 4 } = {}) {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  let last = null;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    const res = await fetch(`${CLOUDFLARE_API_BASE}${apiPath}`, {
+      ...init,
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...(init.headers || {}) },
+    });
+    const json = await res.json().catch(() => null);
+    last = { status: res.status, ok: res.ok && Boolean(json?.success), json };
+    const retryable = res.status === 429 || res.status >= 500;
+    if (!retryable || attempt === retries) return last;
+    const retryAfter = Number(res.headers.get('retry-after'));
+    const wait = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : 1500 * (attempt + 1);
+    console.warn(`[cf-api] ${res.status} 限流/服务端错误，${Math.round(wait / 1000)}s 后重试 (${attempt + 1}/${retries})`);
+    await sleep(wait);
+  }
+  return last;
 }
 
 async function resolveCloudflareAccountId(token) {
@@ -98,11 +114,19 @@ async function resolveCloudflareAccountId(token) {
 async function ensurePagesProject(token, accountId, projectName, branch) {
   const get = await cfApi(token, `/accounts/${accountId}/pages/projects/${encodeURIComponent(projectName)}`);
   if (get.ok) return { created: false, subdomain: get.json?.result?.subdomain || `${projectName}.pages.dev` };
+  // 只有 404 才代表项目不存在可创建；限流/鉴权/服务端错误必须如实抛出，绝不能盲目创建
+  if (get.status !== 404) {
+    const msg = get.json?.errors?.[0]?.message || `HTTP ${get.status}`;
+    throw new Error(`查询 Cloudflare Pages 项目 ${projectName} 失败: ${msg}`);
+  }
   const post = await cfApi(token, `/accounts/${accountId}/pages/projects`, {
     method: 'POST',
     body: JSON.stringify({ name: projectName, production_branch: branch }),
   });
   if (!post.ok) {
+    // 并发或残留态下可能已被创建，再查一次确认
+    const again = await cfApi(token, `/accounts/${accountId}/pages/projects/${encodeURIComponent(projectName)}`);
+    if (again.ok) return { created: false, subdomain: again.json?.result?.subdomain || `${projectName}.pages.dev` };
     const msg = post.json?.errors?.[0]?.message || `HTTP ${post.status}`;
     throw new Error(`创建 Cloudflare Pages 项目 ${projectName} 失败: ${msg}`);
   }
@@ -172,8 +196,8 @@ async function executeCloudflare(opts, steps) {
   steps.push(`[Cloudflare] 工具=${tool}，发布目录=${rel}，项目=${opts.project}`);
   steps.push(`[Cloudflare] HTTPS 200 核验: ${target}`);
   if (!opts.dryRun) {
-    const token = String(process.env.CLOUDFLARE_API_TOKEN || '').trim();
-    if (!token) throw new Error('缺少环境变量 CLOUDFLARE_API_TOKEN，请先在当前终端设置后再执行 Cloudflare 部署');
+    const { token, source } = await resolveCloudflareToken();
+    if (source === 'cli') steps.push('[Cloudflare] 凭据来源: 本机 CLI 登录态（环境变量 CLOUDFLARE_API_TOKEN 未设置）');
     const accountId = await resolveCloudflareAccountId(token);
     const proj = await ensurePagesProject(token, accountId, opts.project, opts.branch);
     steps.push(`[Cloudflare] Pages 项目就绪: ${proj.subdomain}（${proj.created ? '新建' : '已存在'}）`);

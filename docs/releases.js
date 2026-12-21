@@ -10,12 +10,30 @@
   "use strict";
 
   window.MAPLESTRIKE_RELEASES = {
-    version: "2.0.1",
+    version: "2.0.2",
     updated: "2026-12-21",
     changelogUrl: "https://github.com/hongmaple0820/maple-strike/blob/master/CHANGELOG.md",
     roadmapUrl: "https://github.com/hongmaple0820/maple-strike/blob/master/ROADMAP.md",
 
     changelog: [
+      {
+        version: "2.0.2",
+        date: "2026-12-21",
+        titleZh: "凭据自动续期与部署健壮性",
+        titleEn: "Credential refresh & deploy robustness",
+        itemsZh: [
+          "新增 cf-auth 凭据解析：环境变量优先，缺失时回落本机 wrangler / cf 登录态并自动续期临期令牌。",
+          "修复 Pages 项目被盲目创建：仅 404 才创建，429 或鉴权失败如实报错，部署不再撞限流中断。",
+          "部署脚本对 Cloudflare API 的 429 与 5xx 按 Retry-After 指数退避重试，最多 4 次。",
+          "新增 npm run auth:check，一条命令确认凭据可用与来源。"
+        ],
+        itemsEn: [
+          "New cf-auth credential resolver: env var first, falling back to the local wrangler / cf login and refreshing an expiring token automatically.",
+          "Pages projects are no longer created blindly — only on 404; 429 or auth failures surface as real errors instead of derailing deployment.",
+          "Deploy scripts retry Cloudflare API 429 / 5xx responses up to four times with exponential backoff honouring Retry-After.",
+          "New npm run auth:check reports whether credentials work and where they came from."
+        ]
+      },
       {
         version: "2.0.1",
         date: "2026-12-21",

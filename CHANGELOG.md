@@ -7,6 +7,21 @@
 
 ---
 
+## [2.0.2] — 2026-12-21
+
+### 新增 / Added
+
+- **`scripts/cf-auth.mjs` 凭据解析**：环境变量 `CLOUDFLARE_API_TOKEN` 优先；未设置时回落本机 `wrangler` / `cf` CLI 登录态，令牌临期自动换发（wrangler 客户端）或交由 `cf auth whoami` 就地续期，并把新令牌回写 CLI 配置。令牌不打印、不进仓库。
+- **`npm run auth:check`**：一条命令确认当前凭据可用及来源。
+- **Cloudflare API 重试**：`deploy-site` / `deploy-game` 的 REST 调用对 429 与 5xx 按 `Retry-After` 指数退避重试 4 次。
+
+### 修复 / Fixed
+
+- **Pages 项目被盲目创建**：旧逻辑把 GET 的 429 / 鉴权失败当成「项目不存在」而直接创建，撞上限流后整条部署链失败。现改为仅在 404 时创建，其余状态如实报错；创建失败后再查一次确认是否存在。
+- **长链路发版中途 `Authentication error`**：OAuth 令牌约 2 小时过期，部署中途失效会中断；现由 `cf-auth.mjs` 自动续期。
+
+---
+
 ## [2.0.1] — 2026-12-21
 
 ### 新增 / Added
@@ -66,6 +81,19 @@
 ---
 
 ## English
+
+### [2.0.2] — 2026-12-21
+
+**Added**
+
+- `scripts/cf-auth.mjs` resolves Cloudflare credentials: `CLOUDFLARE_API_TOKEN` first, otherwise the local `wrangler` / `cf` CLI login, refreshing an about-to-expire token (wrangler client) or delegating to `cf auth whoami` and writing the new token back to the CLI config. The token is never printed and never committed.
+- `npm run auth:check` reports whether credentials are usable and where they came from.
+- Cloudflare REST calls in `deploy-site` / `deploy-game` retry 429 and 5xx responses up to four times with exponential backoff, honouring `Retry-After`.
+
+**Fixed**
+
+- Pages projects were created blindly: a rate-limited or unauthorised GET was treated as "project missing". Creation now happens only on 404, other statuses surface as real errors, and a failed create re-checks existence once.
+- Mid-run `Authentication error` during long release chains: OAuth tokens expire in roughly two hours, so `cf-auth.mjs` now refreshes them automatically.
 
 ### [2.0.1] — 2026-12-21
 

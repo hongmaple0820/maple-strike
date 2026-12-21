@@ -13,6 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { resolveCloudflareToken } from './cf-auth.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..');
@@ -74,13 +75,25 @@ function commandExists(cmd) {
   } catch { return false; }
 }
 
-async function cfApi(token, apiPath, init = {}) {
-  const res = await fetch(`${CF_API}${apiPath}`, {
-    ...init,
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...(init.headers || {}) },
-  });
-  const json = await res.json().catch(() => null);
-  return { status: res.status, ok: res.ok && Boolean(json?.success), json };
+/** Cloudflare REST 调用：对 429 限流与 5xx 做指数退避重试，遵循 Retry-After */
+async function cfApi(token, apiPath, init = {}, retries = 4) {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  let last = null;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    const res = await fetch(`${CF_API}${apiPath}`, {
+      ...init,
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...(init.headers || {}) },
+    });
+    const json = await res.json().catch(() => null);
+    last = { status: res.status, ok: res.ok && Boolean(json?.success), json };
+    const retryable = res.status === 429 || res.status >= 500;
+    if (!retryable || attempt === retries) return last;
+    const retryAfter = Number(res.headers.get('retry-after'));
+    const wait = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : 1500 * (attempt + 1);
+    console.warn(`[cf-api] ${res.status} 限流/服务端错误，${Math.round(wait / 1000)}s 后重试 (${attempt + 1}/${retries})`);
+    await sleep(wait);
+  }
+  return last;
 }
 
 async function accountContext(token) {
@@ -200,8 +213,8 @@ export async function runDeployGame(argv = process.argv.slice(2)) {
   }
 
   if (!opts.dryRun) {
-    const token = String(process.env.CLOUDFLARE_API_TOKEN || '').trim();
-    if (!token) throw new Error('缺少环境变量 CLOUDFLARE_API_TOKEN，请先在当前终端设置后再执行游戏部署');
+    const { token, source } = await resolveCloudflareToken();
+    if (source === 'cli') steps.push('[Cloudflare] 凭据来源: 本机 CLI 登录态（环境变量 CLOUDFLARE_API_TOKEN 未设置）');
     const ctx = await accountContext(token);
     steps.push(`[Cloudflare] Account=${ctx.accountId.slice(0, 6)}… · workers.dev 子域=${ctx.workersSubdomain}`);
 

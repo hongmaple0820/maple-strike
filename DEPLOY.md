@@ -23,13 +23,23 @@
 | Node.js | ≥ 18（本机已用 22 验证）；项目零第三方运行时依赖 |
 | `gh` CLI | 已登录 GitHub，具备 repo 权限；CI-First 默认等待 CI，缺 `gh` 会直接拒绝发版 |
 | `git` | 已配置 origin 与提交身份；发版前工作区必须干净 |
-| Cloudflare Token | 环境变量 `CLOUDFLARE_API_TOKEN`，权限：`Account → Cloudflare Pages → Edit`、`Account → Account Settings → Read`；自动管 DNS 另需 `Zone → DNS → Edit`、`Zone → Zone → Read` |
+| Cloudflare Token | 环境变量 `CLOUDFLARE_API_TOKEN`，权限：`Account → Cloudflare Pages → Edit`、`Account → Account Settings → Read`；自动管 DNS 另需 `Zone → DNS → Edit`、`Zone → Zone → Read`。**未设置时自动回落到本机 `wrangler` / `cf` CLI 登录态，并在令牌临近过期时自动续期**（见下） |
 | Cloudflare Account ID | 环境变量 `CLOUDFLARE_ACCOUNT_ID`（可选，脚本会自动获取） |
 | Docker | 仅 `--mode containers` / `both` 需要，守护进程必须运行；`both` 模式下缺失或未启动会自动跳过 Containers 并回退反代，不阻断部署 |
 | Cloudflare Workers Paid | 仅 `containers` 模式真正需要；免费账号调用 `/containers/me` 会 401，`both` 模式自动回退到 Worker 反代承载主域 |
 | PyNaCl | `setup-secrets.mjs` 用于加密 Actions Secrets；缺失时 `python -m pip install pynacl` |
 
 Token 只从当前终端环境变量读取，不写进命令行参数、不回显、不进仓库。
+
+### 2.1 凭据解析顺序（`scripts/cf-auth.mjs`）
+
+部署脚本不强制你手填环境变量，按以下顺序取凭据，任一步成功即用：
+
+1. **`CLOUDFLARE_API_TOKEN`**（CI 与生产推荐）——存在就直接用，不再碰本机登录态。
+2. **本机 CLI 登录态**——读取 `wrangler` / `cf` 的 `config/default.json`（路径顺序：`XDG_CONFIG_HOME` → `%APPDATA%\xdg.config` → `~/.config`）。
+3. **自动续期**——令牌距过期不足 60 秒时，先用 `refresh_token` 按 wrangler 客户端换发并回写配置；若该令牌由 `cf` CLI 签发（client_id 不同，换发会报 `invalid_grant`），改用 `cf auth whoami` 让 CLI 自行续期后重读。
+
+> 单次 OAuth 令牌有效期约 2 小时，长链路发版容易在中途过期；续期逻辑就是为消除这类「跑到一半 `Authentication error`」。CI 环境不使用第 2、3 步，只认 Secrets 里的 `CLOUDFLARE_API_TOKEN`。
 
 ## 三、一键脚本（日常使用）
 
@@ -119,7 +129,10 @@ curl.exe https://blacksite-proxy.hongmaple.top/health
 
 | 现象 | 原因 | 处理 |
 | --- | --- | --- |
-| `缺少环境变量 CLOUDFLARE_API_TOKEN` | 当前终端未注入 Token | 在新终端设置环境变量后重试；不要写进仓库 |
+| `缺少环境变量 CLOUDFLARE_API_TOKEN` | 当前终端未注入 Token 且本机无 CLI 登录态 | 执行 `wrangler login` / `cf auth login`，或在新终端设置环境变量后重试；不要写进仓库 |
+| `Authentication error`（部署中途） | OAuth 令牌过期（约 2 小时） | 由 `scripts/cf-auth.mjs` 自动续期；仍失败则 `cf auth whoami` 或重新登录 |
+| `Rate limited. Please wait...` | Cloudflare API 限流 | 脚本已按 `Retry-After` 指数退避重试 4 次；持续触发请降低调用频率后重跑 |
+| 明明项目已存在却报「创建项目失败」 | 旧版把 GET 的 429 当成「不存在」而盲目创建 | 已修：仅 404 才创建，其余状态如实报错 |
 | Cloudflare Error 1014 | CNAME 指向了他人账号的 pages.dev | 用脚本重跑幂等 DNS 写入，指向真实 `subdomain` |
 | Actions 显示「跳过部署」 | Secrets 缺失被降级 | 工作流已改为失败退出；重跑 `setup-secrets.mjs` |
 | `waitCi` 报缺 `gh` | 未安装 GitHub CLI | 安装并登录；应急可 `--no-wait-ci` |
@@ -154,5 +167,5 @@ curl.exe https://blacksite-proxy.hongmaple.top/health
 
 | 日期 | 内容 |
 | --- | --- |
-| 2026-12-21 | 按 R12 落地 CI-First 发版、双托管官网、游戏 Containers + Worker 反代、Secrets 一键初始化与门禁；补齐 `both` 模式 Containers 失败/无 Docker 自动回退、裸域名 custom domain、`containers[].image`、`/health` 期望串匹配等修正 |
+| 2026-12-21 | 按 R12 落地 CI-First 发版、双托管官网、游戏 Containers + Worker 反代、Secrets 一键初始化与门禁；补齐 `both` 模式 Containers 失败/无 Docker 自动回退、裸域名 custom domain、`containers[].image`、`/health` 期望串匹配等修正；新增 `cf-auth.mjs` 凭据解析与自动续期、Cloudflare API 429 退避重试、Pages 项目仅 404 才创建、官网路线图与更新记录及版本绑定门禁 |
 | 2026-12-11 | 建立旧版发版手册：WorkBuddy 应用绑定机制与换机迁移 |
