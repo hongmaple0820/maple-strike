@@ -130,6 +130,15 @@ const server = http.createServer((req, res) => {
   let p;
   try { p = new URL(req.url, `http://${req.headers.host || 'localhost'}`).pathname; }
   catch { return notFound(res); }
+  if (p === '/health') {
+    res.writeHead(200, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+    });
+    res.end(JSON.stringify({ ok: true, app: 'maple-strike', time: new Date().toISOString() }));
+    return;
+  }
   if (isGatewayPath(p)) return proxyToGateway(req, res);
   if (req.method !== 'GET' && req.method !== 'HEAD') return notFound(res);
   return serveStatic(req, res, p);

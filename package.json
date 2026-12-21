@@ -25,6 +25,16 @@
     "verify:spectate": "node scripts/verify-spectate-browser.mjs",
     "verify:lobby": "node scripts/verify-lobby-browser.mjs",
     "verify:clearwin": "node scripts/verify-clear-win-browser.mjs",
-    "verify:mobile": "node scripts/verify-mobile-browser.mjs"
+    "verify:mobile": "node scripts/verify-mobile-browser.mjs",
+    "docs:health": "node scripts/docs-health.mjs",
+    "deploy:github": "node scripts/deploy-site.mjs --target github-pages",
+    "deploy:cloudflare": "node scripts/deploy-site.mjs --target cloudflare",
+    "deploy:both": "node scripts/deploy-site.mjs --target both",
+    "deploy:dry": "node scripts/deploy-site.mjs --target both --dry-run && node scripts/deploy-game.mjs --mode both --dry-run",
+    "deploy:game": "node scripts/deploy-game.mjs --mode both",
+    "secrets:dry": "node scripts/setup-secrets.mjs --dry-run",
+    "release": "node scripts/release.mjs",
+    "release:dry": "node scripts/release.mjs --dry-run",
+    "release:test": "node --test --test-reporter=spec scripts/release.test.mjs scripts/deploy-contract.test.mjs"
   }
 }

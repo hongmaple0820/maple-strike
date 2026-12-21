@@ -1,0 +1,13 @@
+.git
+.github
+.node_modules
+node_modules
+.data
+dist
+docs
+scripts
+game-worker
+.workbuddy
+.workbuddy-ai
+*.genie
+*.log

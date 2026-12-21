@@ -1,0 +1,24 @@
+{
+  // Containers 模式：Node 单端口服务真正跑在 Cloudflare，Durable Object 单例保持对局状态
+  "name": "maple-strike-game-container",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-21",
+  "vars": { "MODE": "container" },
+  "routes": [
+    { "pattern": "blacksite.hongmaple.top", "custom_domain": true }
+  ],
+  "containers": [
+    {
+      "class_name": "GameContainer",
+      "image": "../Dockerfile"
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      { "name": "GAME_CONTAINER", "class_name": "GameContainer" }
+    ]
+  },
+  "exports": {
+    "GameContainer": { "type": "durable-object", "storage": "sqlite" }
+  }
+}

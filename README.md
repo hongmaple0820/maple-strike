@@ -2,7 +2,7 @@
 
 **[简体中文](README.md) · [English](.github/README.md)**
 
-> \[ **非商业使用免费** \] · \[ **允许二次开发** \] · \[ **须保留署名与上游仓库** \] · \[ **商用请联系作者付费授权：[2496155694@qq.com](mailto:2496155694@qq.com)** \] · [协议全文](LICENSE) · [项目官网](https://hongmaple0820.github.io/maple-strike/)
+> \[ **非商业使用免费** \] · \[ **允许二次开发** \] · \[ **须保留署名与上游仓库** \] · \[ **商用请联系作者付费授权：[2496155694@qq.com](mailto:2496155694@qq.com)** \] · [协议全文](LICENSE) · [项目官网](https://strike.hongmaple.top/) · [在线试玩](https://blacksite.hongmaple.top/)
 
 > **AI-Native WebGL 第一人称战术竞技场（AI-Native FPS Arena）**
 >
@@ -21,7 +21,7 @@
   - 4 档 AI 战术强度、5 级战役关卡与无尽波次模式、连击积分与 S/A/B/C 评级、生涯等级、6 枚成就勋章、AI 竞技场 Elo 天梯排行榜、战报海报导出（Battle Card）。
   - 10Hz 轻量 3D 对局录像，支持自由机位切换与 `0.5x / 1x / 2x` 倍速回放。
   - **内置中英双语**：游戏界面支持一键切换 `中文 / EN`。
-  - **在线官网**：[https://hongmaple0820.github.io/maple-strike/](https://hongmaple0820.github.io/maple-strike/) · **参与共建**：[CONTRIBUTING.zh-CN.md](CONTRIBUTING.zh-CN.md)
+  - **在线官网**：[https://strike.hongmaple.top/](https://strike.hongmaple.top/)（GitHub Pages 镜像：[https://hongmaple0820.github.io/maple-strike/](https://hongmaple0820.github.io/maple-strike/)） · **在线试玩**：[https://blacksite.hongmaple.top/](https://blacksite.hongmaple.top/) · **参与共建**：[CONTRIBUTING.zh-CN.md](CONTRIBUTING.zh-CN.md)
 
 ---
 
@@ -157,7 +157,24 @@ npm run verify:spectate   # 观战端渲染
 npm run verify:mobile     # 移动端视口适配
 ```
 
-线上发版流程、发版后核验，以及「换电脑 / 换目录后分享链接不变」的绑定规则，见 **[DEPLOY.md](DEPLOY.md)**。
+### 发版与双托管部署
+
+按 R12 规范提供一键脚本：官网同时托管在 GitHub Pages 与 Cloudflare Pages（自定义域名 `strike.hongmaple.top`），游戏走 Cloudflare Containers 主站（`blacksite.hongmaple.top`）与 Worker 反代备用（`blacksite-proxy.hongmaple.top`）。
+
+```powershell
+# 首次：初始化 GitHub Actions Secrets（--dry-run 零上传预演）
+node "<project-root>\scripts\setup-secrets.mjs" --dry-run
+node "<project-root>\scripts\setup-secrets.mjs" --domain strike.hongmaple.top
+
+# 日常：发布前门禁 + 双端预演
+npm run docs:health
+npm run deploy:dry
+
+# 完整发版：本地预检 → push + Tag → 等 CI → 校验 Release 资产 → 官网 + 游戏部署
+powershell -NoProfile -ExecutionPolicy Bypass -File "<project-root>\release.ps1"
+```
+
+完整发版顺序、开关、故障排查与旧通道绑定规则，见 **[DEPLOY.md](DEPLOY.md)**。
 
 ---
 
@@ -228,7 +245,9 @@ npm run verify:mobile     # 移动端视口适配
 
 | 渠道 | 地址 |
 |---|---|
-| 项目官网 | https://hongmaple0820.github.io/maple-strike/ |
+| 项目官网（Cloudflare） | https://strike.hongmaple.top/ |
+| 项目官网（GitHub Pages 镜像） | https://hongmaple0820.github.io/maple-strike/ |
+| 在线试玩（Cloudflare） | https://blacksite.hongmaple.top/ |
 | 微信公众号 | 鸿枫技术栈（扫描上方二维码关注） |
 | 知识星球 | 枫琳agent社群（扫描上方二维码加入） |
 | Bilibili (B站) | https://space.bilibili.com/435181713 |

@@ -10,7 +10,7 @@ dist/
 .scale/state/
 .planning/cache/
 
-# WorkBuddy / å·¥å…·å†…éƒ¨äº§ç‰©ï¼ˆéé¡¹ç›®æºç ï¼Œä½“ç§¯å¤§ï¼‰
+# WorkBuddy / å·¥å…·å†…éƒ¨äº§ç‰©ï¼ˆéé¡¹ç›®æºç ï¼Œä½“ç§¯å¤§ï¼?
 .agents/
 .codegraph/
 .codex/
@@ -18,5 +18,8 @@ dist/
 .lark-cli/
 .scale/
 skills-lock.json
+
+# Cloudflare ²¿ÊğÁÙÊ±²úÎï
+game-worker/.deploy.*.jsonc
 
 # ²Ö¿â¸ùÄ¿Â¼²»ÔÙÓÃ /* È«Á¿ºöÂÔ£»ÈçĞèÁÙÊ±²úÎïÇëÔÚ´ËÏÔÊ½×·¼Ó

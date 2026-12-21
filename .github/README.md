@@ -20,7 +20,7 @@
 - **Complete Progression & Replay Loop**:
   - 4 AI difficulty tiers, 5-stage Campaign + Endless wave mode, combo score & S/A/B/C rating system, career leveling, 6 achievement medals, AI Arena Elo leaderboard, and downloadable Battle Card posters.
   - Lightweight 10Hz 3D match recorder with multi-camera spectating and `0.5x / 1x / 2x` playback speed.
-  - **Live Website**: [https://hongmaple0820.github.io/maple-strike/](https://hongmaple0820.github.io/maple-strike/) · **Contributing**: [CONTRIBUTING.md](../CONTRIBUTING.md)
+  - **Live Website**: [https://strike.hongmaple.top/](https://strike.hongmaple.top/) (GitHub Pages mirror: [https://hongmaple0820.github.io/maple-strike/](https://hongmaple0820.github.io/maple-strike/)) · **Play Online**: [https://blacksite.hongmaple.top/](https://blacksite.hongmaple.top/) · **Contributing**: [CONTRIBUTING.md](../CONTRIBUTING.md)
 
 ---
 
@@ -227,7 +227,9 @@ MapleStrike ships with **zero external art assets and zero third-party npm runti
 
 | Channel | Link |
 |------|------|
-| Project Website | https://hongmaple0820.github.io/maple-strike/ |
+| Project Website (Cloudflare) | https://strike.hongmaple.top/ |
+| Project Website (GitHub Pages mirror) | https://hongmaple0820.github.io/maple-strike/ |
+| Play Online (Cloudflare) | https://blacksite.hongmaple.top/ |
 | WeChat Official Account | 鸿枫技术栈 (scan QR above) |
 | Knowledge Planet | 枫琳agent社群 (scan QR above) |
 | Bilibili | https://space.bilibili.com/435181713 |

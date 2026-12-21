@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Syntax check
+        run: |
+          for f in server/*.mjs scripts/*.mjs game-worker/*.mjs src/main.js; do node --check "$f"; done
+
+      - name: Release surface gates
+        run: |
+          node scripts/docs-health.mjs
+          node --test --test-reporter=spec scripts/deploy-contract.test.mjs
+          node --test --test-reporter=spec scripts/release.test.mjs
+
+      - name: Engine and protocol acceptance
+        run: |
+          npm run verify:fastpath
+          npm run verify:protocol

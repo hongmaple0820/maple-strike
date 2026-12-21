@@ -20,7 +20,7 @@
 - **完整的成长与回放体系**：
   - 4 档 AI 战术强度、5 级战役关卡与无尽波次模式、连击积分与 S/A/B/C 评级、生涯等级、6 枚成就勋章、AI 竞技场 Elo 天梯排行榜、战报海报导出（Battle Card）。
   - 10Hz 轻量 3D 对局录像，支持自由机位切换与 `0.5x / 1x / 2x` 倍速回放。
-  - **在线官网**：[https://hongmaple0820.github.io/maple-strike/](https://hongmaple0820.github.io/maple-strike/) · **参与共建**：[CONTRIBUTING.zh-CN.md](../CONTRIBUTING.zh-CN.md)
+  - **在线官网**：[https://strike.hongmaple.top/](https://strike.hongmaple.top/)（GitHub Pages 镜像：[https://hongmaple0820.github.io/maple-strike/](https://hongmaple0820.github.io/maple-strike/)） · **在线试玩**：[https://blacksite.hongmaple.top/](https://blacksite.hongmaple.top/) · **参与共建**：[CONTRIBUTING.zh-CN.md](../CONTRIBUTING.zh-CN.md)
 
 ---
 
@@ -227,7 +227,9 @@ npm run verify:mobile     # 移动端视口适配
 
 | 渠道 | 地址 |
 |------|------|
-| 项目官网 | https://hongmaple0820.github.io/maple-strike/ |
+| 项目官网（Cloudflare） | https://strike.hongmaple.top/ |
+| 项目官网（GitHub Pages 镜像） | https://hongmaple0820.github.io/maple-strike/ |
+| 在线试玩（Cloudflare） | https://blacksite.hongmaple.top/ |
 | 微信公众号 | 鸿枫技术栈（扫描上方二维码关注） |
 | 知识星球 | 枫琳agent社群（扫描上方二维码加入） |
 | Bilibili (B站) | https://space.bilibili.com/435181713 |

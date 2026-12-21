@@ -1,0 +1,106 @@
+name: Deploy to Cloudflare Pages
+
+on:
+  push:
+    branches: [master, main]
+    paths:
+      - 'docs/**'
+      - '.github/workflows/deploy-cloudflare-pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fail fast when Cloudflare secrets are missing
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CF_TOKEN" ] || [ -z "$CF_ACCOUNT" ]; then
+            echo "::error::缺少 CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID，拒绝以「跳过部署」结束 CI"
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Deploy docs to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: '4.160.0'
+          command: pages deploy docs --project-name=maple-strike-site --branch=master
+
+      - name: Bind custom domain and DNS idempotently
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CF_DOMAIN: ${{ vars.CLOUDFLARE_PAGES_DOMAIN || 'strike.hongmaple.top' }}
+        run: |
+          node <<'NODE'
+          const token = process.env.CF_TOKEN;
+          const account = process.env.CF_ACCOUNT;
+          const domain = process.env.CF_DOMAIN;
+          const project = 'maple-strike-site';
+          const base = 'https://api.cloudflare.com/client/v4';
+          const api = async (p, init = {}) => {
+            const res = await fetch(base + p, {
+              ...init,
+              headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...(init.headers || {}) },
+            });
+            return { status: res.status, json: await res.json().catch(() => null) };
+          };
+          if (!token || !account || !domain) {
+            console.error('::error::流水线变量缺失：CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID / CLOUDFLARE_PAGES_DOMAIN');
+            process.exit(1);
+          }
+          const proj = await api(`/accounts/${account}/pages/projects/${project}`);
+          if (!proj.json?.success) {
+            console.error('::error::无法读取 Cloudflare Pages 项目：' + (proj.json?.errors?.[0]?.message || proj.status));
+            process.exit(1);
+          }
+          const subdomain = proj.json.result.subdomain || `${project}.pages.dev`;
+          const domainsPath = `/accounts/${account}/pages/projects/${project}/domains`;
+          const list = await api(domainsPath);
+          const bound = (list.json?.result || []).some((d) => d.name === domain);
+          if (!bound) {
+            const added = await api(domainsPath, { method: 'POST', body: JSON.stringify({ name: domain }) });
+            if (!added.json?.success && added.status !== 409) {
+              console.error('::error::绑定 Pages 域名失败：' + (added.json?.errors?.[0]?.message || added.status));
+              process.exit(1);
+            }
+          }
+          const zoneRes = await api('/zones?name=hongmaple.top');
+          const zone = zoneRes.json?.result?.[0];
+          if (!zone?.id) {
+            console.log('未检测到 Zone(hongmaple.top) 写权限，请手动 CNAME: ' + domain + ' -> ' + subdomain);
+          } else {
+            const recRes = await api(`/zones/${zone.id}/dns_records?type=CNAME&name=${encodeURIComponent(domain)}`);
+            const existing = recRes.json?.result?.[0];
+            const payload = JSON.stringify({ type: 'CNAME', name: domain, content: subdomain, ttl: 1, proxied: true });
+            const dns = existing?.id
+              ? await api(`/zones/${zone.id}/dns_records/${existing.id}`, { method: 'PUT', body: payload })
+              : await api(`/zones/${zone.id}/dns_records`, { method: 'POST', body: payload });
+            if (!dns.json?.success) console.error('::error::DNS CNAME 写入失败：' + (dns.json?.errors?.[0]?.message || dns.status));
+          }
+          console.log(`Pages 域名绑定完成: ${domain} -> ${subdomain}`);
+          NODE
+
+      - name: Verify HTTPS 200
+        env:
+          CF_DOMAIN: ${{ vars.CLOUDFLARE_PAGES_DOMAIN || 'strike.hongmaple.top' }}
+        run: |
+          curl -fsS --retry 12 --retry-delay 5 --retry-all-errors "https://$CF_DOMAIN/" -o /dev/null
+          echo "HTTPS 200 verified: https://$CF_DOMAIN/"

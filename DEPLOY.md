@@ -1,276 +1,141 @@
-# 发版手册 · 枫击 MapleStrike · 第七区
+# 发版与部署手册 · 枫击 MapleStrike · 第七区
 
-线上地址（**永远不变**）：
+本手册按开源项目规范 R12（CI-First 发版 + 双托管部署）编写。所有一键命令在仓库内用 `<project-root>` 占位符；发给用户执行时由助手展开为真实绝对路径，避免本机路径泄漏进仓库。
 
-```
-https://blacksite-07-fps.app.workbuddy.host/?sharecode=NVELN74NY2
-```
+## 一、固定线上地址
 
-这份文档写给「换电脑、换目录、隔了几个月回来」的场景：照着做，链接不会变。
-
----
-
-## 一、先分清两条发布通道
-
-| 通道 | 发的是什么 | 怎么触发 | 地址 |
-| --- | --- | --- | --- |
-| **WorkBuddy 应用托管** | **游戏本体**：单端口 Node 服务（静态页面 + `/agent` + `/g` + `/api` + `/ws` 网关） | 让我「发版覆盖线上」 | 上面的分享链接 |
-| GitHub Pages | **只有 `docs/` 静态官网**（`pages.yml` 只上传 `./docs`） | push 到 `master` 且改动命中 `docs/**` | `https://<owner>.github.io/maple-strike/` |
-
-> push 代码 ≠ 线上游戏更新。仓库里推的是源码，线上跑的是托管应用；**游戏本体只能走应用托管发版**，GitHub Pages 那条流水线碰不到 `index.html` / `src/` / `server/`。
-
----
-
-## 二、为什么链接不会变
-
-发布不是「传一个文件夹到某个网址」，而是**覆盖一个已经存在的应用**。应用的身份是 `appId`，不是路径、不是域名、也不是每次重新生成：
-
-| 东西 | 作用 |
-| --- | --- |
-| 项目根下的 `.<appId>.genie`（隐藏文件） | 写着 `appId` / `name` / `localDir` / `appType` / `entryHtml`。**发布工具靠它认出「这是哪个应用」** |
-| `.workbuddy/applications.yaml` | 本地登记表：应用名 → `appId` |
-| 域名 `blacksite-07-fps.app.workbuddy.host` + `sharecode=NVELN74NY2` | 都挂在这个 `appId` 上，覆盖发布时原样复用，不会重新分配。注意 **`sharecode` 只是链接的访问口令，不是应用身份** |
-
-所以规则只有一条：
-
-> **只要这两处 `appId` 跟着项目走、并且登录同一个 WorkBuddy 账号，换任何电脑、任何目录、隔多久，发布都是覆盖同一个应用，链接一模一样。**
-
-反过来说：**丢了这两个文件，就等于丢了这条链接**。工具认不出旧应用，会当成新项目建一个新应用、给一条全新链接，旧链接内容停在旧版本。这不是可以事后补救的事情，只能重新分享新链接。
-
-> ⚠️ **本项目当前的真实状态（2026-12-11 实测后更新）**：这个目录原本**没有** `.<appId>.genie`（当年是从别的目录发布的）。实测直接发版的结果是：平台**新建**了一个应用，新链接为 `blacksite-07-fps-07637.app.workbuddy.host`，并把这个目录认领给了新应用；旧链接 `blacksite-07-fps` 原样保留、内容停在旧版本。
->
-> 也就是说，**现在发版更新的是新链接，不是旧链接**。要恢复「发版更新旧链接」，必须按第七节把绑定换回旧 `appId`。
-
----
-
-## 三、本项目的固定发布参数
-
-这些值写死，不要每次重新总结（否则容易漂）：
-
-| 项 | 值 | 说明 |
+| 用途 | 地址 | 通道 |
 | --- | --- | --- |
-| 发布目录 | 项目根目录 | 上传的是整个目录，`.git` / `node_modules` 自动排除 |
-| 运行时 `language` | `node` | Node.js ≥ 18；`package.json` 无 `dependencies`，`installCmd` 可留空 |
-| 启动命令 `startCmd` | `node server/standalone.mjs`（即 `npm start`） | 必须监听 `$PORT` 且绑定 `0.0.0.0` —— `standalone.mjs` 已满足 |
-| 端口 | 平台注入的 `PORT` | 本地默认 3107，**不要写死** |
-| 应用名 `appName` | 枫击 MapleStrike | 只在首次创建时生效，之后保持不变 |
-| 域名前缀 `domainPrefix` | `blacksite-07-fps` | 只对新建应用生效；已存在的应用忽略该值，链接不变 |
-| 入口 `entryHtml` | 无 | node 服务的入口是 HTTP 根 `/`，不是某个 html 文件 |
+| 官网主站 | **https://strike.hongmaple.top/** | Cloudflare Pages 直接部署 + 自定义域名 |
+| 官网镜像 | https://hongmaple0820.github.io/maple-strike/ | GitHub Pages（`docs/`） |
+| 游戏主站 | **https://blacksite.hongmaple.top/** | Cloudflare Containers（Node 服务真跑在 Cloudflare） |
+| 游戏反代备用 | https://blacksite-proxy.hongmaple.top/ | Cloudflare Worker → WorkBuddy 托管源站 |
+| 旧版游戏链接（兼容保留） | https://blacksite-07-fps.app.workbuddy.host/?sharecode=NVELN74NY2 | WorkBuddy 应用托管 |
 
-发版时应当传：`directory=<项目根>`、`language=node`、`startCmd=node server/standalone.mjs`、`appName=枫击 MapleStrike`、`domainPrefix=blacksite-07-fps`、`userAskedToPublish=true`。
+域名根目录 `hongmaple.top` 托管在 Cloudflare；DNS 由部署脚本幂等写入 CNAME（Proxied）。SSL 模式要求 `Full (strict)`。
 
----
+> 同一个域名不能同时绑 GitHub Pages 与 Cloudflare Pages。`strike.hongmaple.top` 只给 Cloudflare 主站，GitHub Pages 保留仓库默认域名。
 
-## 四、日常发版（代码已经改完）
+## 二、前置条件
 
-```bash
-# 1. 语法自检（改过服务端/引擎才需要）
-node --check server/standalone.mjs && node --check server/agent-gateway.mjs && node --check src/main.js
-
-# 2. 协议与引擎验收（改过网关、对决、武器数值时必须跑）
-npm run verify:fastpath
-npm run verify:protocol   # Agent 纯 GET 协议 38 项
-npm run verify:duel       # 1v1 权威裁决 48 项
-# 改过 UI / 大厅 / 观战 / 移动端，再补：
-#   npm run verify:lobby / verify:spectate / verify:mobile
-
-# 3. 本地起服务看一眼
-npm start
-#   http://localhost:3107        游戏
-#   http://localhost:3107/agent  Agent 接入说明
-
-# 4. 清掉不该上传的临时产物（上传的是整个目录）
-rm -f _diag*.cjs
-#   .data/replays/ 是本地录像存档，别把大文件传上去
-```
-
-然后**明确对我说一句「发版覆盖线上」**。发布工具要求「本轮对话里用户明确说要发版」，否则会拒绝覆盖线上链接——这不是可以让我替你猜的事。
-
----
-
-## 五、发版后必须核一遍线上
-
-### 5.1 一条命令跑完整链路（首选）
-
-```bash
-npm run verify:live
-# 等价于：node scripts/verify-live.mjs "https://blacksite-07-fps.app.workbuddy.host/?sharecode=NVELN74NY2"
-```
-
-该脚本模拟「无 Cookie 的外部 Agent」，覆盖静态资源、`/agent` 说明、纯 GET 完整对局闭环、观战回放链接。**全 PASS 才算发对**，全 PASS 之外的任何 FAIL 都当作没发成功。
-
-### 5.2 手工抽查关键资源
-
-```bash
-S=NVELN74NY2; B=https://blacksite-07-fps.app.workbuddy.host
-for f in index.html src/main.js src/world.js src/duel/duel-driver.js docs/assets/wxMp.png; do
-  printf "%-30s " "$f"; curl -s -o /dev/null -w "%{http_code}\n" --max-time 20 "$B/$f?sharecode=$S"
-done
-curl -s -o /dev/null -w "agent  %{http_code}\n" "$B/agent?sharecode=$S"
-curl -s -o /dev/null -w "rooms  %{http_code}\n" "$B/api/lobby/rooms?sharecode=$S"
-```
-
-全部 `200` 才算发对；任何一条不是 200，就是有文件没上传或路径写错。
-
-### 5.3 浏览器冒烟清单
-
-| 检查项 | 期望 |
+| 项 | 说明 |
 | --- | --- |
-| 首屏 | 3D 场景出图、HUD 正常、无 WebGL 报错 |
-| 大厅 / 速配 | 房间列表有返回，速配能进对局 |
-| `/agent` | 说明页与协议 JSON 正常（`section07.agent.v1`） |
-| 观战 `/g/<id>` | 能进公开观战并回放 |
-| 对决 WebSocket | `/ws/duel/<id>` 能连、位姿持续刷新 |
-| 手机 390px | 横竖屏无横向溢出，触控按钮可点 |
-| 控制台 | 零 JS 报错、零 4xx |
+| Node.js | ≥ 18（本机已用 22 验证）；项目零第三方运行时依赖 |
+| `gh` CLI | 已登录 GitHub，具备 repo 权限；CI-First 默认等待 CI，缺 `gh` 会直接拒绝发版 |
+| `git` | 已配置 origin 与提交身份；发版前工作区必须干净 |
+| Cloudflare Token | 环境变量 `CLOUDFLARE_API_TOKEN`，权限：`Account → Cloudflare Pages → Edit`、`Account → Account Settings → Read`；自动管 DNS 另需 `Zone → DNS → Edit`、`Zone → Zone → Read` |
+| Cloudflare Account ID | 环境变量 `CLOUDFLARE_ACCOUNT_ID`（可选，脚本会自动获取） |
+| Docker | 仅 `--mode containers` / `both` 需要，守护进程必须运行 |
+| PyNaCl | `setup-secrets.mjs` 用于加密 Actions Secrets；缺失时 `python -m pip install pynacl` |
 
-### 5.4 不带 sharecode 返回 403 是正常的
+Token 只从当前终端环境变量读取，不写进命令行参数、不回显、不进仓库。
 
-直接访问 `https://blacksite-07-fps.app.workbuddy.host/`（不带 `?sharecode=`）会被鉴权挡掉。这是分享链接机制，不是故障；页面内部已自动带上分享码，不要手改。
+## 三、一键脚本（日常使用）
 
----
+在 PowerShell 中执行（把 `<project-root>` 换成实际仓库根路径，助手发给你的命令已是绝对路径）：
 
-## 六、换电脑 / 换目录怎么搬
+```powershell
+# 0. Secrets 初始化（首次或 Token 轮换后；--dry-run 零上传预演）
+node "<project-root>\scripts\setup-secrets.mjs" --dry-run
+node "<project-root>\scripts\setup-secrets.mjs" --domain strike.hongmaple.top
 
-### 必须一起搬走的东西
+# 1. 发布前体检（门禁 + 双端 dry-run）
+node "<project-root>\scripts\docs-health.mjs"
+node "<project-root>\scripts\deploy-site.mjs" --target both --dry-run
+node "<project-root>\scripts\deploy-game.mjs" --mode both --dry-run
 
-```
-maple-strike/
-├── .<appId>.genie            ← 隐藏文件，一定要带（见第七节：本机当前缺失）
-├── .workbuddy/
-│   └── applications.yaml     ← 一定要带
-├── index.html  package.json  DEPLOY.md
-├── src/  vendor/  docs/  server/  scripts/
-└── .github/                  ← 只影响官网 Pages，可带
-```
+# 2. 只发官网（GitHub Pages + Cloudflare Pages）
+node "<project-root>\scripts\deploy-site.mjs" --target both
 
-### 搬家的正确姿势
+# 3. 只发游戏（Containers 主站 + Worker 反代备用）
+node "<project-root>\scripts\deploy-game.mjs" --mode both
 
-1. **整目录拷贝**，不要手动新建文件夹再拖可见文件——Windows 资源管理器默认不显示点开头的文件，最容易漏掉 `.<appId>.genie`。
-
-   ```bash
-   robocopy "E:\project\maple\maple-strike" "D:\work\maple-strike" /E /COPYALL
-   ```
-
-   或者把整个目录压成 zip 再解压（zip 会保留隐藏文件）。
-
-2. **注意：这两个文件不在 Git 里。** 仓库的 `.git/info/exclude` 里有一行 `/*`（只放行 `tmr.yml`），所以 `.<appId>.genie` 与 `.workbuddy/` 从来不会被追踪。`git clone` 只能拿到源码，**拿不到绑定** —— 换机器必须手工搬这两个。
-
-3. 拷完在新机器上先自检：
-
-   ```bash
-   cd <新目录> && ls -a | grep -E '^\.wbapp_|^\.workbuddy'
-   cat .<appId>.genie
-   ```
-
-4. `.genie` 里的 `localDir` 是旧机器的绝对路径，改成新路径（**只改 `localDir`，`appId` 一个字都不能动**）：
-
-   ```yaml
-   appId: wbapp_XXXXXXXX          # 不动
-   name: 枫击 MapleStrike
-   localDir: D:\work\maple-strike # ← 只改这一行
-   appType: web
-   entryHtml: index.html
-   ```
-
-5. 登录**同一个 WorkBuddy 账号**再发版。发布权限绑在账号上，换机器用了别的账号会直接报错（`SITES_ACCOUNT_MISMATCH`）。
-
-6. 建议新机器仍放在 `E:\project\maple\maple-strike`：路径一致时，工具的目录识别、相对路径、`localDir` 都不用动，最省事。
-
-### 换机器后先做一次自检
-
-```bash
-node --check server/standalone.mjs
-PORT=8899 node server/standalone.mjs
-# 浏览器打开 http://127.0.0.1:8899 与 http://127.0.0.1:8899/agent
-npm run verify:fastpath
+# 4. 完整 CI-First 发版：预检 → push + Tag → 等 CI → 校验 Release 资产 → 官网 + 游戏部署
+powershell -NoProfile -ExecutionPolicy Bypass -File "<project-root>\release.ps1"
+# 或者一条龙 .cmd（PowerShell 调用）：
+& "<project-root>\release-both.cmd"
 ```
 
-首屏能出图、`/agent` 有协议 JSON，说明代码与依赖齐全（本项目零第三方运行时依赖，不需要 `npm install`）。
+`release.ps1` 常用开关：
 
----
-
-## 七、绑定丢了怎么补（含 2026-12-11 实测结论）
-
-### 7.1 实测：绑定丢了之后发版会发生什么
-
-2026-12-11 在本项目实测（目录里没有绑定文件，直接发版）：
-
-| 结果 | 值 |
+| 开关 | 作用 |
 | --- | --- |
-| 平台行为 | **新建了一个应用**，没有按域名/应用名找回旧应用 |
-| 新链接 | `https://blacksite-07-fps-07637.app.workbuddy.host/?sharecode=<新 sharecode>` |
-| 新 appId | `wbapp_ET9KGzPXoaZ1Xp4eoZ2HZh` |
-| 旧链接 | 原样保留，内容停在旧版本（没被破坏，但也不会再更新） |
-| 目录绑定 | 已被写回成新应用：`.wbapp_ET9KGzPXoaZ1Xp4eoZ2HZh.genie` + `.workbuddy/applications.yaml` |
+| `-DryRun` | 零写入预演，不 push、不打 Tag、不部署 |
+| `-NoWaitCi` | 应急跳过 CI 等待（默认严格等待，缺 `gh` 直接失败） |
+| `-SkipReleaseVerify` | 应急跳过 `SHA256SUMS.txt` 逐项核验 |
+| `-SkipDeploy` | 只发版不触发站点/游戏部署 |
+| `-Tag v2.0.1` | 指定 Tag（默认取 `package.json#version`） |
 
-结论：**一个目录只能绑定一个应用；一旦被新应用认领，之后的发版都会发到新链接上。** 所以「绑定丢了别盲发」这条不是谨慎过度——盲发的代价就是多一条必须维护的链接。
+对应的 Node 底层脚本参数：`--no-wait-ci`、`--skip-release-verify`、`--skip-deploy`、`--dry-run`。
 
-### 7.2 想恢复「发版更新旧链接」：换绑三步
+## 四、发版顺序与防线（R12）
 
-1. 打开 **设置 → 数据管理 → 应用**，会看到两条「枫击 MapleStrike」：
-   - 链接是 `blacksite-07-fps.app.workbuddy.host`（**不带** `-07637`）→ 旧应用，要救的就是它；
-   - 链接带 `-07637` → 刚才新建的那个，收尾时要删掉。
+1. **本地早失败**：语法自检 → `docs:health` → 契约负向测试 → 轻量包体积/白名单预检（禁止 `.env`、`*.genie`、`.data/`、`node_modules/` 进包）。
+2. **CI-First**：`git push origin master` + 打 Tag → 默认 `waitCi` 用 `gh run watch --exit-status` 等 GitHub Actions 绿灯。缺 `gh` CLI 时拒绝盲发。
+3. **Release 资产核验**：`verifyGithubReleaseAssets` 拉取目标 Release 的 `SHA256SUMS.txt`，逐项确认 `source.tar.gz`、`site.tar.gz` 与校验文件全部在列且可下载；缺项 / HTTP 404 立刻阻断。仅 `--skip-release-verify` 可绕过。
+4. **最后才部署**：官网双端 + 游戏双模式。Cloudflare 工作流缺 Secrets 时 `::error::` + `exit 1`，绝不以「跳过部署」伪装成功。
 
-2. 抄下**旧应用**的 `appId`（`wbapp_` 开头）。**`sharecode` 不是 `appId`**：sharecode 只是链接的访问口令，`appId` 才是应用身份，两者不能互相替代。面板若看不到 ID，就在面板里对旧应用发起一次「发布」并指向本项目目录，让它自己回写绑定。
+CI 工作流：`.github/workflows/ci.yml`（语法、门禁、快路径与协议验收）、`.github/workflows/pages.yml`（GitHub Pages）、`.github/workflows/deploy-cloudflare-pages.yml`（Cloudflare Pages + 域名绑定 + HTTPS 200）。
 
-3. 在项目根换绑（**一个目录只能有一个 `.genie`**，先删新的再写旧的）：
+## 五、游戏两种 Cloudflare 模式的取舍
 
-   ```bash
-   cd E:/project/maple/maple-strike
-   rm -f .wbapp_ET9KGzPXoaZ1Xp4eoZ2HZh.genie
+| 模式 | 运行位置 | 优点 | 代价 |
+| --- | --- | --- | --- |
+| `proxy` | Node 服务仍在 WorkBuddy 托管源站，Worker 只做反代 | 免费、不改业务代码、WebSocket 透传、秒级回滚 | 源站必须保留 |
+| `containers` | Node 服务打成镜像跑在 Cloudflare Containers | 真正托管在 Cloudflare、源站可下线 | 需 Containers 额度与 Docker；首次冷启动需数分钟 |
+| `both` | Containers 绑主域，反代绑 `blacksite-proxy.hongmaple.top` | 主备并存，可随时切 CNAME 回滚 | 两套 Worker 同时维护 |
 
-   # 文件名换成 .<旧appId>.genie
-   printf 'appId: wbapp_<旧appId>\nname: 枫击 MapleStrike\nlocalDir: E:\\project\\maple\\maple-strike\nappType: web\n' > .wbapp_<旧appId>.genie
+Worker 源码 `game-worker/worker.mjs` 同时支持 `MODE=proxy` / `MODE=container`；`/health` 作为 readiness 探针（本地 `server/standalone.mjs` 已提供）。切换主备只需把 `blacksite.hongmaple.top` 的 CNAME 改指到备用 Worker 的 workers.dev 子域。
 
-   printf 'applications:\n  - name: 枫击 MapleStrike\n    locator: wbapp_<旧appId>\n' > .workbuddy/applications.yaml
-   ```
+## 六、验收清单
 
-   字段照抄工具自己写回的样子即可（`appId` / `name` / `localDir` / `appType`），**node 服务不要加 `entryHtml`**。
+```powershell
+# 官网双端
+curl.exe -I https://strike.hongmaple.top/
+curl.exe -I https://hongmaple0820.github.io/maple-strike/
 
-4. 发一次版，返回的 `shareLink` 必须仍是 `https://blacksite-07-fps.app.workbuddy.host/?sharecode=NVELN74NY2`。确认后，去面板把 `-07637` 那个新应用删掉/下线。
+# 游戏主站与备用
+curl.exe https://blacksite.hongmaple.top/health
+curl.exe https://blacksite.hongmaple.top/agent
+curl.exe https://blacksite-proxy.hongmaple.top/health
+```
 
-### 7.3 如果拿不到旧 appId
+要求：官网两个地址均 200；游戏 `/health` 返回 `{"ok":true,...}`，`/agent` 返回 `section07.agent.v1` 协议说明；浏览器首屏出图、大厅速配、`/g/<id>` 观战、`/ws/duel/<id>` 长连均正常；控制台零 JS 报错。
 
-那就只能改用新链接作为正式地址，需要同步改：
-
-- `ai-game-box/data/games.js` 第 276 条（枫击 MapleStrike）的「试玩」链接，改完要 `node tools/build-api.mjs` 重建 `api/`；
-- 本仓库 `README.md` / `DEPLOY.md` 里的线上地址；
-- 通知已经拿到旧链接的人。
-
-拿不到 `appId` 时**不要猜、不要再盲发**——每盲发一次就多一个应用。
-
----
-
-## 八、已知的坑
+## 七、故障排查
 
 | 现象 | 原因 | 处理 |
 | --- | --- | --- |
-| 发版后是一条新链接，旧链接没更新 | 漏搬 `.<appId>.genie`，工具当成新项目 | 旧链接无法迁回；按第七节补绑定后重发 |
-| 线上 404，本地一切正常 | 静态白名单只放行 `index.html` / `src/**` / `vendor/**` / `docs/assets/**` | 新素材必须放进这三个目录之一，`server/standalone.mjs` 里可查白名单 |
-| `/agent`、`/api`、`/ws` 全 404 或 502 | 被当成纯静态站发布（`python -m http.server`），网关代理没了 | 必须以 node 服务发布：`node server/standalone.mjs` |
-| 线上白屏、控制台 404 | 文件没写完就发版，或漏传 `src/` | 确认落盘再发；按 5.2 逐条查 |
-| WebSocket 连不上 | 反向代理没转发 `upgrade` | `standalone.mjs` 已代理 upgrade；客户端用同源 `wss`，不要自己拼端口 |
-| 发布被拒，提示需要确认 | 工具要求本轮对话明确说要发版 | 再说一次「发版覆盖线上」 |
-| 不带 `?sharecode=` 返回 403 | 分享链接鉴权 | 正常，不是故障 |
-| 换机器发版报 `SITES_ACCOUNT_MISMATCH` | 登录了另一个 WorkBuddy 账号 | 换回原账号 |
+| `缺少环境变量 CLOUDFLARE_API_TOKEN` | 当前终端未注入 Token | 在新终端设置环境变量后重试；不要写进仓库 |
+| Cloudflare Error 1014 | CNAME 指向了他人账号的 pages.dev | 用脚本重跑幂等 DNS 写入，指向真实 `subdomain` |
+| Actions 显示「跳过部署」 | Secrets 缺失被降级 | 工作流已改为失败退出；重跑 `setup-secrets.mjs` |
+| `waitCi` 报缺 `gh` | 未安装 GitHub CLI | 安装并登录；应急可 `--no-wait-ci` |
+| Release 资产校验失败 | 上传不完整或校验文件过期 | 重跑 `release.ps1`（会自动 `--clobber` 重传） |
+| 游戏 `/health` 502 | 容器尚未就绪 | 等 3–5 分钟后重试；查看 Containers Dashboard 日志 |
+| WebSocket 连不上 | 代理未转发 upgrade | 确认走本仓库 Worker 而非纯静态 Pages |
+| 旧的 WorkBuddy 链接没更新 | 绑定文件丢失 | 见下方「旧通道绑定」章节，不要盲发 |
 
----
+## 八、旧通道绑定（WorkBuddy 应用托管，兼容保留）
+
+线上游戏最初发布在 WorkBuddy 应用托管，身份靠 `appId`，不靠域名。项目根目录曾因缺少 `.<appId>.genie` 而误建新应用（`-07637`）。现状：
+
+- 当前根目录绑定：`wbapp_ET9KGzPXoaZ1Xp4eoZ2HZh` → `blacksite-07-fps-07637.app.workbuddy.host`
+- 旧链接 `blacksite-07-fps.app.workbuddy.host/?sharecode=NVELN74NY2` 内容停在旧版本
+- 恢复旧链接需要在「设置 → 数据管理 → 应用」找到旧 `appId`，删除新 `.genie` 后改写 `.genie` 与 `.workbuddy/applications.yaml`，再发一次版确认 `shareLink` 未变
+
+这两个绑定文件不在 Git 里，换机器必须整目录拷贝（含点开头文件），且登录同一个 WorkBuddy 账号。
 
 ## 九、绝对不能做的事
 
-- **不要手拼域名或 sharecode**，一切以发布工具返回的 `shareLink` 为准（域名冲突会自动加数字后缀，拼不出来）。
-- **不要改或删 `.<appId>.genie`、`.workbuddy/applications.yaml` 里的 `appId`。**
-- **不要在别的目录、别的账号上"重新创建"一个应用**再把新链接发出去——内容和旧链接就彻底分叉了。
-- **不要用静态方式发布本项目**：会丢掉 `/agent`、`/g`、`/api`、`/ws`，Agent 接入与观战全部失效。
-- **不要把 `node_modules/`、`.git/`、`.data/replays/`、截图、`_diag*.cjs` 留在目录里发版**（上传的是整个目录）。
-- **不要为了"能发出去"去写死端口、改技术栈、删数据。**
-
----
+- 不要把同一个域名同时绑到 GitHub Pages 与 Cloudflare Pages。
+- 不要手拼 sharecode 或域名；线上地址以本手册固定表为准。
+- 不要把本项目当纯静态站发布（会丢 `/agent`、`/g`、`/api`、`/ws`）。
+- 不要把 `.env`、`*.genie`、`.data/replays/`、`node_modules/` 放进发版包。
+- 不要为了「能发出去」关闭门禁后不补回来；`--no-wait-ci` / `--skip-release-verify` 只作应急。
 
 ## 十、版本记录
 
 | 日期 | 内容 |
 | --- | --- |
-| 2026-12-11 | 建立发版手册：两条通道、appId 绑定机制、固定发布参数、线上核验、换机迁移、绑定补回、故障表 |
-| 2026-12-11 | 实测「绑定丢失后发版」：平台新建应用 `-07637`、旧链接不受影响；补齐第七节的换绑步骤与两条路线 |
+| 2026-12-21 | 按 R12 落地 CI-First 发版、双托管官网、游戏 Containers + Worker 反代、Secrets 一键初始化与门禁 |
+| 2026-12-11 | 建立旧版发版手册：WorkBuddy 应用绑定机制与换机迁移 |
