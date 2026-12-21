@@ -125,6 +125,32 @@ curl.exe https://blacksite-proxy.hongmaple.top/health
 
 要求：官网两个地址均 200；游戏 `/health` 返回 `{"ok":true,...}`，`/agent` 返回 `section07.agent.v1` 协议说明；浏览器首屏出图、大厅速配、`/g/<id>` 观战、`/ws/duel/<id>` 长连均正常；控制台零 JS 报错。
 
+### 6.1 站内文档与访问统计
+
+```powershell
+# 站内文档与阅读器资源
+curl.exe -I https://strike.hongmaple.top/docs
+curl.exe -I https://strike.hongmaple.top/docs.js
+curl.exe -I https://strike.hongmaple.top/community.js
+curl.exe -I https://strike.hongmaple.top/content/tutorials.md
+
+# 访问统计（每次调用 PV +1，返回真实计数）
+curl.exe https://blacksite.hongmaple.top/stats
+```
+
+要求：`/docs` 与 `content/*.md` 均 200；`/stats` 返回 `{"ok":true,"pv":N,"today":N,"day":"YYYY-MM-DD"}` 且连续两次调用 `pv` 递增。若返回 `{"ok":false,"degraded":true}`，说明 Worker 未绑定 KV（见故障表）。
+
+- **内容源唯一**：仓库根 `TUTORIALS.md` / `FAQ.md` / `ROADMAP.md` / `CHANGELOG.md` 是唯一源，`docs/content/*.md` 是生成物。改内容只改源文件，然后执行下面任一方式同步，**不要手改 `docs/content/`**：
+
+  ```powershell
+  npm run docs:sync          # 同步
+  npm run docs:sync-check    # 只校验是否漂移（退出码非 0 即漂移）
+  ```
+
+  `deploy-site.mjs` 与 `release.mjs` 在部署、打包前会自动同步（dry-run 只校验不写文件），`docs:health` 门禁也会逐字节比对，漂移会直接失败。
+
+- **站点域名差异**：Cloudflare Pages 默认把 `/docs.html` 308 重定向到 `/docs`（两者都可用）；GitHub Pages 镜像直接返回 `/docs.html`。站内链接统一写 `./docs.html`，两种托管都能走通。
+
 ## 七、故障排查
 
 | 现象 | 原因 | 处理 |
@@ -144,6 +170,11 @@ curl.exe https://blacksite-proxy.hongmaple.top/health
 | Docker 构建报 `"/vendor": not found` | 构建上下文不是仓库根 | Dockerfile 必须放仓库根；wrangler 以 Dockerfile 目录为构建上下文 |
 | WebSocket 连不上 | 代理未转发 upgrade | 确认走本仓库 Worker 而非纯静态 Pages |
 | 旧的 WorkBuddy 链接没更新 | 绑定文件丢失 | 见下方「旧通道绑定」章节，不要盲发 |
+| `/stats` 返回 `degraded:true` | Worker 未绑定 KV 命名空间 | 确认 `game-worker/wrangler.proxy.jsonc` 与 `wrangler.containers.jsonc` 都含 `kv_namespaces` 且 id 正确，重跑 `deploy-game` |
+| `/stats` 的 `pv` 不涨 | 请求走了 CDN 缓存 | 前端已加 `cache: "no-store"`；直接 `curl` 核验时加 `-H "Cache-Control: no-cache"` |
+| 站内文档页空白 | `docs/content/*.md` 未同步或路径错 | `npm run docs:sync-check` 查漂移；页面会给出降级说明与 GitHub 原文入口 |
+| 社区讨论列表不显示 | GitHub 公开 API 限流（60 次/小时/IP） | 属预期降级，页面已给入口按钮；不要在浏览器里反复刷新 |
+| `docs:health` 报 `DOCS_OUT_OF_SYNC` | 改了根目录 md 但没同步 `docs/content` | `npm run docs:sync` 后一并提交 |
 
 ## 八、旧通道绑定（WorkBuddy 应用托管，兼容保留）
 
@@ -167,5 +198,6 @@ curl.exe https://blacksite-proxy.hongmaple.top/health
 
 | 日期 | 内容 |
 | --- | --- |
+| 2026-12-21 · 2.0.3 | 新增站内文档中心（`docs/docs.html` + 零依赖 Markdown 阅读器）、双语 `TUTORIALS.md` / `FAQ.md`、社区反馈区块（真实 GitHub Issues）、`GET /stats` + Cloudflare KV 访问统计；补「站内文档与访问统计」验收与故障条目、`docs:sync` 同步机制 |
 | 2026-12-21 | 按 R12 落地 CI-First 发版、双托管官网、游戏 Containers + Worker 反代、Secrets 一键初始化与门禁；补齐 `both` 模式 Containers 失败/无 Docker 自动回退、裸域名 custom domain、`containers[].image`、`/health` 期望串匹配等修正；新增 `cf-auth.mjs` 凭据解析与自动续期、Cloudflare API 429 退避重试、Pages 项目仅 404 才创建、官网路线图与更新记录及版本绑定门禁 |
 | 2026-12-11 | 建立旧版发版手册：WorkBuddy 应用绑定机制与换机迁移 |
