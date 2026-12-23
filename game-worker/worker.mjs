@@ -135,6 +135,33 @@ const CORS_HEADERS = {
   'Access-Control-Max-Age': '86400',
 };
 
+/** 在线人数：容器模式问容器自己，反代模式问源站；两边都拿不到就返回 null。
+    前端见到 null 只显示「—」，绝不拿 PV 之类的数字冒充在线。 */
+async function resolveOnline(request, env) {
+  try {
+    const target = new URL('/stats', request.url);
+    if (env.MODE === 'container' && env.GAME_CONTAINER) {
+      const ns = env.GAME_CONTAINER;
+      const stub = ns.get(ns.idFromName('maple-strike-singleton'));
+      const res = await stub.fetch(target.toString(), { method: 'GET' });
+      if (!res.ok) return null;
+      const data = await res.json();
+      const n = Number(data && data.online);
+      return Number.isFinite(n) ? n : null;
+    }
+    const origin = String(env.GAME_ORIGIN || '').replace(/\/+$/, '');
+    if (!origin) return null;
+    if (new URL(origin).host === target.host) return null; /* 别自己问自己，会打转 */
+    const res = await fetch(origin + '/stats', { headers: { 'Cache-Control': 'no-cache' } });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const n = Number(data && data.online);
+    return Number.isFinite(n) ? n : null;
+  } catch (_) {
+    return null;
+  }
+}
+
 /** 站点访问计数：KV 里存总 PV 与当天 PV，按日切 key 便于做趋势 */
 async function handleStats(request, env) {
   if (request.method === 'OPTIONS') {
@@ -145,7 +172,7 @@ async function handleStats(request, env) {
     // 降级态：未绑定 KV 时如实告知，前端显示「统计未就绪」而不是伪造数字
     return new Response(JSON.stringify({
       ok: false, degraded: true, reason: 'KV binding MAPLESTRIKE_STATS missing',
-      pv: null, today: null, day: null,
+      pv: null, today: null, day: null, online: null,
     }, null, 2), {
       status: 200,
       headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...CORS_HEADERS },
@@ -164,9 +191,10 @@ async function handleStats(request, env) {
 
   const pv = await bump('pv:total');
   const today = await bump(dayKey);
+  const online = await resolveOnline(request, env);
 
   return new Response(JSON.stringify({
-    ok: true, degraded: false, pv, today, day,
+    ok: true, degraded: false, pv, today, day, online,
     updated: now.toISOString(),
     app: 'maple-strike',
   }, null, 2), {

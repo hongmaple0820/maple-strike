@@ -25,6 +25,7 @@ import { getDifficulty } from './core/tactical-ai.js';
 import { getStage } from './stages.js';
 import { ScoreTracker, COMBO_WINDOW } from './scoring.js';
 import { BootScreen } from './boot-screen.js';
+import { mountSiteStats, renderSiteStats } from './site-stats.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -286,6 +287,9 @@ async function boot() {
   try {
     document.title = tr('docTitle');
     updateLobbyProfile();
+    /* 统计行尽早挂上：大厅顶栏是开机屏的一部分，用户在整个加载过程都能看到，
+       不必等 WebGL 资源就绪（软渲染下要几十秒，那时早就看完了） */
+    mountSiteStats();
     bootScreen.setStage('materials');
     dom.bootload.textContent = tr('bootAtlas');
     await nextFrame();
@@ -517,6 +521,7 @@ function bindSettingsAndModals() {
     toggleLangBtn.onclick = () => {
       audio?.ui?.();
       setLang(getLang() === 'en' ? 'zh' : 'en');
+      renderSiteStats();
       if (dom.aboutModal?.classList.contains('on')) renderAboutModal();
       if (dom.updateModal?.classList.contains('on')) renderUpdateModal();
     };

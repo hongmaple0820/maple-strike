@@ -7,6 +7,11 @@ import crypto from 'node:crypto';
 
 const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 
+/* 当前存活的 WebSocket 连接数（对决双席 + 观战都算一个会话）。
+   只做只读计数器：/stats 用它给出真实的「在线」人数，不靠前端自报。 */
+let liveSockets = 0;
+export function liveSocketCount() { return liveSockets; }
+
 export function acceptWebSocket(req, socket, head) {
   const key = req.headers['sec-websocket-key'];
   if (!key) { socket.destroy(); return null; }
@@ -23,6 +28,14 @@ export function acceptWebSocket(req, socket, head) {
   let closed = false;
   const listeners = { message: [], close: [] };
 
+  liveSockets++;
+  let counted = true;
+  const releaseSlot = () => {
+    if (!counted) return;
+    counted = false;
+    liveSockets = Math.max(0, liveSockets - 1);
+  };
+
   const ws = {
     on(ev, fn) { if (listeners[ev]) listeners[ev].push(fn); return ws; },
     send(data) {
@@ -38,6 +51,7 @@ export function acceptWebSocket(req, socket, head) {
     close(code = 1000) {
       if (closed) return;
       closed = true;
+      releaseSlot();
       const b = Buffer.alloc(2); b.writeUInt16BE(code, 0);
       try { socket.write(encodeFrame(0x88, b)); socket.end(); } catch (_) {}
       listeners.close.forEach(fn => { try { fn(); } catch (_) {} });
@@ -105,6 +119,7 @@ export function acceptWebSocket(req, socket, head) {
     processBuffer();
   });
   const onEnd = () => {
+    releaseSlot();
     if (closed) return;
     closed = true;
     listeners.close.forEach(fn => { try { fn(); } catch (_) {} });

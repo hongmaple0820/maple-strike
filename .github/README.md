@@ -156,13 +156,16 @@ npm run verify:auto       # Automated AI vs. AI duel
 npm run verify:lobby      # Lobby & room lifecycle
 npm run verify:spectate   # Spectator view rendering
 npm run verify:mobile     # Mobile viewport adaptation
+npm run verify:search     # Site-wide search (render / shortcuts / doc deep links, 44 checks)
+npm run verify:nav        # Header navigation groups & drawer (1280 / 1024 / 400, 44 checks)
+npm run verify:stats      # Visit stats: /stats endpoint + both in-game rows (20 checks)
 ```
 
 ---
 
 ## Roadmap & Changelog
 
-Current version **v2.0.4** (bound to `package.json#version`; the website renders it through `[data-version]`).
+Current version **v2.1.0** (bound to `package.json#version`; the website renders it through `[data-version]`).
 
 - **[ROADMAP.md](../ROADMAP.md)** — where the project is heading: shipped / in progress / planned / under evaluation, including real Containers deployment, in-site docs and weapon & map expansion.
 - **[CHANGELOG.md](../CHANGELOG.md)** — bilingual version-by-version release notes following SemVer and Keep a Changelog.

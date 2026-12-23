@@ -9,6 +9,39 @@
 
 ---
 
+## [2.1.0] — 2026-12-22
+
+### 新增 / Added
+
+- **全站搜索 `docs/search.js`**：官网三页统一入口（头部放大镜按钮 / `/` / `Ctrl+K`）。索引由两部分合成——静态入口（9 个页面区块、4 武器 / 3 地图 / 6 皮肤、生态伙伴页、试玩入口）与站内文档正文（Tutorials / FAQ / Roadmap / Changelog 按标题层级分节）。首次唤起时才拉取 Markdown，零第三方依赖、零构建步骤，没有 DOM 时只导出纯函数。
+- **中英混排与两级排序**：查询做大小写与全角空格归一，空格分词后先按「全部命中」再按「部分命中」排序；标题命中权重远高于正文，整串命中额外加成，同分时短标题优先。
+- **结果摘要与安全高亮**：围绕最早命中位置截取窗口并两端补省略号；命中词用 `<mark>` 标注。做法是**先转义再高亮**，因此天然免疫 HTML 注入。
+- **文档深链**：文档结果指向 `./docs.html?h=<小节标题>#<文档>`，阅读器渲染完成后滚动到对应小节并做一次性高亮（`doc-hit`），不必再自己翻目录。
+- **键盘与无障碍**：`↑` `↓` 选择、`Enter` 打开、`Esc` 关闭、`/` 或 `Ctrl+K` 随时唤起；结果列表用 `role="listbox"` + `aria-selected`，搜索框与标题对读屏器可见（`.sr-only`），打开时锁定页面滚动、关闭后焦点回到原处。
+- **空查询不空白**：未输入时给 6 条常用入口与示例关键词，避免一片空白。`prefers-reduced-motion` 下关闭遮罩与面板动画。
+- **`npm run verify:search`**：新增 `scripts/verify-search-browser.mjs`，用 CDP 驱动真实浏览器跑 44 项验收——自带零依赖静态服务（官网是纯静态站，不借游戏服务）、系统分配端口（避开 Windows 保留段）、三页接入、`/` 与 `Ctrl+K` 唤起、`↑↓`/`Enter` 导航、站内锚点原地滚动、文档深链与一次性高亮、语言同步、`file://` 降级。
+- **顶部导航二级菜单 `docs/nav.js`**：首页 10 条一级入口收成 4 个分组下拉（产品 / 技术 / 版本 / 资源），文档页 3 个分组（站内文档 / 站点 / 更多），伙伴页因链接只有 6 条仍保持一级平铺。支持点击与精确指针 `hover` 展开、同一时间只展开一个、`focusout` 与 `Esc` 收起、点分组外任意处收起；键盘可完整操作（`aria-expanded` / `aria-haspopup` / `aria-controls` 齐备）。仍在 `nav.js` 里统一维护中英文案，做语言切换时由三页 `applyLang` 调 `MapleNav.setLang` 同步。
+- **窄屏改为汉堡抽屉，入口一个不少**：≤1080px 不再把整个 `.nav` 藏掉，而是收进右侧抽屉——抽屉里二级菜单常显（不再需要悬停）、分组标题只作标签不可点、点任一链接自动收起，配半透明遮罩、`aria-expanded` 同步、`Esc` 关闭并把焦点交还按钮、跨断点自动复位；≤470px 只留搜索 / 语言 / 主题 / 汉堡四个控件，其余入口仍在抽屉与页脚。
+- **访问统计搬进 HUD**：页脚 / 社区区块不再显示访问量。官网三页新增页头胶囊 `#siteHud`（`docs/stats-hud.js`），显示累计 PV · 今日 PV · 在线；游戏内两处——大厅顶栏 `#lobbyStatLine`（落地页就能看到，不必进战斗）与战斗 HUD 任务副标题下的 `#statLine`（`src/site-stats.js` 按 `data-stat-line` 批量渲染、只取一次数）。三处都读同一个 `GET /stats`，拿不到就整行收起，不用 `0` 或占位数字充数。
+- **`/stats` 补齐在线人数**：`server/ws.mjs` 维护存活 WebSocket 会话计数；`server/standalone.mjs` 新增 `/stats`（进程内 PV + 真实在线，`source: "memory"` 如实标注）；`game-worker` 的 `/stats` 在容器模式向容器要 `online`、反代模式问 `GAME_ORIGIN`，取不到返回 `null` 而不是猜。
+- **统计的响应式与缓存**：页头胶囊 1081–1240px 只留累计 PV，≤1080px 整条搬进导航抽屉；游戏大厅那条 ≤560px 去掉竖分隔线（换行时会悬在行首）；`/stats` 每请求一次就 +1，所以前端统一 60 秒 `sessionStorage` 缓存，`community.js` 复用 `MapleStats.load()` 而不是自己再拉一遍。
+- **`npm run verify:stats`**：新增 `scripts/verify-stats-hud.mjs`，17 项——端点字段齐全、连续请求真实自增、`Access-Control-Allow-Origin`、大厅顶栏落地即渲染且分隔线样式生效、战斗 HUD 数字与端点同源一致、两处文案一字不差（证明同一次取数）、中英标签两处都跟随、端点异常时两处都收起。`#hud` 默认 `opacity: 0`，只验战斗那条会漏掉用户第一眼看到的位置，所以先验大厅再等游戏就绪。
+- **`npm run verify:nav`**：新增 `scripts/verify-nav-browser.mjs`，CDP 真实浏览器跑 44 项验收——1280 / 1024 / 400 三档视口（`Emulation.setDeviceMetricsOverride`）逐一核对横向溢出为 0、分组数量与链接总数（12）、汉堡按钮显示/隐藏、抽屉贴住页头下沿（`navTop ≈ headerBottom`）、遮罩与 `aria-expanded` 联动、`Esc` 焦点归位、跨断点复位、`docs`/`sponsor` 两页接入，并补页头统计 HUD 的渲染、双语标签与「窄屏搬进抽屉」断言；`--shots` 会额外落盘 8 张截图供人工复核。CDP 的视口覆盖只重排布局、不派发 `resize`，脚本里补发一次，让监听器走和真人缩放一样的分支。
+
+### 修复 / Fixed
+
+- **搜索关闭后 `/` 失效**：关闭面板时焦点可能滞留在隐藏的搜索框上，下一次按 `/` 会被当成「正在输入」而静默不响应。现在关闭时把焦点交还打开前的元素，若其不可聚焦（如 `body`）或本身就在面板内，则退回搜索按钮。
+
+### 变更 / Changed
+
+- **`docs:health` 35 → 49 组**：新增 `docs/search.js` 全站搜索契约（索引、深链、双语键、键盘处理）、三页搜索骨架（`role="dialog"` 与六个必需 id）、三处 `MapleSearch.setLang` 语言同步钩子；`docs/search.js` 同时进入文件清单与 `release.mjs` 语法自检（15 → 16 文件）。再加导航 4 组：`docs/nav.js` 分组与抽屉契约、三页导航骨架（`siteNav` / `navToggle` / `navScrim` / `nav-group` / `aria-haspopup`）、三处 `MapleNav.setLang` 语言同步、窄屏抽屉样式（剥掉 `@media` 后不得再有裸的 `.nav{display:none}`，且必须有 `.nav.is-open{display:flex}`），`docs/nav.js` 进入文件清单与语法自检（16 → 17 文件）。再加统计 7 组：`docs/stats-hud.js` 契约、三页 HUD 骨架、三处 `MapleStats.setLang`、游戏 `#statLine` 与 `src/site-stats.js`、`src/main.js` 接线、以及「ZH / EN 词典都必须有 `statsLine`」（切语言不能露出 key），`docs/stats-hud.js` 进入文件清单与语法自检（17 → 18 文件）。
+- **单测 35 → 48 项**：新增分节切分、代码围栏里的伪标题不被误判、标题命中优先于正文、AND 语义、大小写与首尾空格归一、先转义后高亮、摘要截窗、词典中英键对齐、静态条目英文对照等用例。
+- **站内文档阅读器**：`docs.js` 增加 `?h=` 深链跳转与一次性高亮，供搜索结果落地。
+
+---
+
+---
+
 ## [2.0.4] — 2026-12-21
 
 ### 新增 / Added
@@ -123,6 +156,35 @@
 ---
 
 ## English
+
+### [2.1.0] — 2026-12-22
+
+**Added**
+
+- Site-wide search (`docs/search.js`): one entry point on all three pages (header button, `/`, `Ctrl+K`). The index merges static entries (nine page sections, four weapons / three maps / six skins, the partner page, the play link) with the in-site markdown (Tutorials / FAQ / Roadmap / Changelog, split into sections by heading level). Markdown is fetched only when search is first opened; zero third-party dependencies, zero build step, and pure functions only when there is no DOM.
+- Mixed Chinese/English matching with two-tier ranking: queries are lowercased and full-width spaces normalised, split on whitespace, then ranked as all-terms-match before partial-match; title hits outweigh body hits, exact-phrase hits get a bonus, and shorter titles win ties.
+- Snippets and safe highlighting: an excerpt is cut around the earliest hit with ellipses on both ends, and matched terms are wrapped in `<mark>`. Text is escaped first and highlighted second, so injection is structurally impossible.
+- Document deep links: doc results point at `./docs.html?h=<section heading>#<doc>`; the reader scrolls to that section after rendering and flashes it once (`doc-hit`), so nobody has to hunt through the table of contents.
+- Keyboard and accessibility: `↑` `↓` to move, `Enter` to open, `Esc` to close, `/` or `Ctrl+K` from anywhere; results use `role="listbox"` with `aria-selected`, the input and heading are exposed to screen readers (`.sr-only`), page scroll is locked while open, and focus returns on close.
+- No blank empty state: before typing, six common entry points and a sample query are shown. The overlay and panel animations are disabled under `prefers-reduced-motion`.
+- `npm run verify:search`: new `scripts/verify-search-browser.mjs` drives a real browser over CDP for 44 checks — a built-in zero-dependency static server (the site is pure static, so it does not borrow the game server), an OS-assigned port (skipping Windows reserved ranges), the entry point on all three pages, `/` and `Ctrl+K`, `↑↓`/`Enter` navigation, in-page anchors scrolling without a reload, doc deep links with the one-shot highlight, language syncing, and the `file://` fallback.
+- Two-level header navigation (`docs/nav.js`): the ten top-level entries on the home page fold into four grouped dropdowns (Product / Tech / Releases / Resources), the docs page into three (Docs / Site / More), while the partner page keeps a flat row since it only has six links. Opens on click and on `hover` for precise pointers, only one group open at a time, closes on `focusout` and `Esc`, and any click outside a group dismisses it; fully keyboard operable (`aria-expanded` / `aria-haspopup` / `aria-controls` all present). Copy lives in `nav.js` and is switched by `MapleNav.setLang` from each page's `applyLang`.
+- Narrow screens get a hamburger drawer that loses no entries: below 1080px the whole `.nav` is no longer hidden but collected into a right-side drawer — sub-menus stay expanded inside it (no hover required), group labels are non-clickable captions, picking any link closes the drawer, with a translucent scrim, synchronised `aria-expanded`, `Esc` closing and returning focus to the toggle, and automatic reset when crossing the breakpoint. Below 470px only search / language / theme / hamburger remain, with every other entry still reachable in the drawer and the footer.
+- `npm run verify:nav`: new `scripts/verify-nav-browser.mjs` runs 44 CDP checks across 1280 / 1024 / 400 viewports (`Emulation.setDeviceMetricsOverride`) — zero horizontal overflow, group count and 12 total links, toggle visibility, drawer flush with the header bottom (`navTop ≈ headerBottom`), scrim and `aria-expanded` coupling, `Esc` focus return, breakpoint reset, and both `docs`/`sponsor` pages, plus the header stats HUD rendering, its bilingual labels and its move into the drawer; `--shots` additionally writes 8 screenshots for human review. CDP viewport overrides only re-layout and never dispatch `resize`, so the script dispatches one to make listeners follow the same branch as a real resize.
+- Stats moved into the HUD: the footer and community block no longer show page views. All three site pages gain a header pill `#siteHud` (`docs/stats-hud.js`) showing total PV · today PV · online, and the game gains two rows — `#lobbyStatLine` in the lobby top bar (visible on the landing screen, no need to enter a match) and `#statLine` under the HUD mission subtitle, both rendered by `src/site-stats.js` from `[data-stat-line]` in a single pass. All three read the same `GET /stats` and collapse entirely when it is unavailable — never a `0` or placeholder pretending to be real.
+- `/stats` now reports online sessions: `server/ws.mjs` keeps a live WebSocket session counter, `server/standalone.mjs` serves `/stats` (in-process PV plus the real online count, honestly labelled `source: "memory"`), and the worker asks the container for `online` in container mode or the `GAME_ORIGIN` in proxy mode, returning `null` rather than a guess.
+- Responsive and cached: the header pill keeps only total PV between 1081 and 1240px and moves as a whole into the nav drawer at ≤1080px; the lobby row drops its vertical divider below 560px (it would hang at the start of a wrapped line); since every `/stats` call increments, all front ends cache it in `sessionStorage` for 60 seconds, and `community.js` reuses `MapleStats.load()` instead of fetching again.
+- `npm run verify:stats`: new `scripts/verify-stats-hud.mjs`, 17 checks — required fields, the counter really incrementing, `Access-Control-Allow-Origin`, the lobby row rendering on the landing screen with its divider style applied, the combat HUD numbers matching the endpoint, both rows carrying byte-identical text (proof of a single fetch), bilingual labels following on both rows, and both rows collapsing when the endpoint fails. `#hud` is `opacity: 0` by default, so checking only the combat row would miss the first number the user ever sees — hence the lobby assertion runs before waiting for the engine.
+
+**Fixed**
+
+- Pressing `/` was dead after closing search: focus could stay on the hidden input, so the next `/` was treated as typing and silently ignored. Focus now returns to the element that opened the panel, falling back to the search button when that element is not focusable (e.g. `body`) or lives inside the panel.
+
+**Changed**
+
+- `docs:health` grew from 35 to 49 groups: the search contract (index, deep links, bilingual keys, key handling), the search skeleton on all three pages (`role="dialog"` plus six required ids), and the three `MapleSearch.setLang` hooks; `docs/search.js` also joins the file inventory and the `release.mjs` syntax check (15 → 16 files). Four more cover navigation: the `docs/nav.js` grouping/drawer contract, the nav skeleton on all three pages (`siteNav` / `navToggle` / `navScrim` / `nav-group` / `aria-haspopup`), the three `MapleNav.setLang` hooks, and the narrow-screen drawer styles (after stripping `@media`, no bare `.nav{display:none}` may remain, and `.nav.is-open{display:flex}` must exist); `docs/nav.js` joins the inventory and syntax check (16 → 17 files). Seven more cover stats: the `docs/stats-hud.js` contract, the HUD skeleton on all three pages, the three `MapleStats.setLang` hooks, the in-game `#statLine` + `#lobbyStatLine` rows with `src/site-stats.js`'s `[data-stat-line]` sweep, the `src/main.js` wiring, and a rule that both the ZH and EN dictionaries carry `statsLine` (a language switch must never expose the raw key); `docs/stats-hud.js` joins the inventory and syntax check (17 → 18 files).
+- Tests grew from 35 to 48: section splitting, pseudo-headings inside code fences ignored, title hits outranking body hits, AND semantics, case and whitespace normalisation, escape-then-highlight, excerpt windowing, zh/en dictionary key parity, and an English twin for every static entry.
+- The in-site doc reader (`docs.js`) gains the `?h=` deep-link jump and one-shot highlight that search results land on.
 
 ### [2.0.4] — 2026-12-21
 

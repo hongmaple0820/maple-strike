@@ -102,9 +102,10 @@ pre code { background: none; border: 0; padding: 0; color: inherit; font-size: i
 .header-inner {
   max-width: var(--maxw); margin: 0 auto; padding: 14px 24px;
   display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  flex-wrap: nowrap;
 }
 .brand {
-  display: inline-flex; align-items: center; gap: 10px;
+  display: inline-flex; align-items: center; gap: 10px; flex: none;
   color: var(--text); font-weight: 700; font-size: 17px; letter-spacing: -.01em;
 }
 .brand:hover { text-decoration: none; }
@@ -114,10 +115,70 @@ pre code { background: none; border: 0; padding: 0; color: inherit; font-size: i
   background: color-mix(in srgb, var(--accent) 16%, transparent);
   color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
 }
-.nav { display: flex; gap: 18px; flex-wrap: wrap; }
-.nav a { color: var(--text-soft); font-size: 14px; font-weight: 500; }
-.nav a:hover { color: var(--text); text-decoration: none; }
-.controls { display: flex; align-items: center; gap: 8px; }
+/* 主导航：桌面收成 4 个分组 + 二级下拉；≤1080px 折叠成汉堡抽屉（不再整块消失） */
+.nav { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.nav > a {
+  color: var(--text-soft); font-size: 14px; font-weight: 500;
+  padding: 8px 10px; border-radius: 8px; transition: background .15s ease, color .15s ease;
+}
+.nav > a:hover { color: var(--text); background: var(--panel-2); text-decoration: none; }
+.nav-cta { color: var(--accent); font-weight: 600; }
+.nav-group { position: relative; }
+.nav-btn {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 8px 10px; border: 0; border-radius: 8px; background: transparent;
+  color: var(--text-soft); font-family: var(--font); font-size: 14px; font-weight: 500;
+  cursor: pointer; transition: background .15s ease, color .15s ease;
+}
+.nav-btn:hover, .nav-group.is-open .nav-btn { color: var(--text); background: var(--panel-2); }
+.nav-chev { width: 13px; height: 13px; opacity: .7; transition: transform .18s ease; }
+.nav-group.is-open .nav-chev { transform: rotate(180deg); }
+.nav-menu {
+  position: absolute; top: calc(100% + 9px); left: 0; z-index: 60;
+  display: none; min-width: 200px; padding: 6px;
+  background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-sm);
+  box-shadow: var(--shadow);
+}
+.nav-group.is-open .nav-menu { display: block; }
+.nav-menu a {
+  display: block; padding: 8px 10px; border-radius: 7px;
+  color: var(--text-soft); font-size: 13.5px; font-weight: 500; white-space: nowrap;
+}
+.nav-menu a:hover, .nav-menu a:focus-visible { color: var(--text); background: var(--panel-2); text-decoration: none; }
+
+/* 汉堡按钮：桌面隐藏，窄屏出现（选择器带上 .btn-icon 才压得住后面 .btn-icon 的 inline-flex） */
+.btn-icon.nav-toggle { display: none; }
+.nav-toggle .nav-ico { width: 17px; height: 17px; }
+.nav-toggle[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+
+.nav-scrim { position: fixed; top: var(--nav-top, 65px); right: 0; bottom: 0; left: 0; z-index: 80; background: rgba(4, 8, 14, .5); }
+.nav-scrim[hidden] { display: none; }
+
+.controls { display: flex; align-items: center; gap: 8px; flex: none; }
+
+/* 页头访问统计 HUD：等宽数字 + 细分隔点，做成一颗紧凑胶囊，不跟按钮抢视觉 */
+.hud-stats {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 10px; border: 1px solid var(--border); border-radius: 999px;
+  background: color-mix(in srgb, var(--panel) 70%, transparent);
+  font-size: 11.5px; color: var(--muted); white-space: nowrap;
+}
+.hud-stats[hidden] { display: none; }
+.hud-stats .hs-item { display: inline-flex; align-items: baseline; gap: 4px; }
+.hud-stats .hs-more { display: inline-flex; align-items: center; gap: 6px; }
+.hud-stats b {
+  font-family: var(--mono); font-size: 12px; font-weight: 600;
+  color: var(--text); letter-spacing: -.01em; font-variant-numeric: tabular-nums;
+}
+.hud-stats i {
+  font-style: normal; font-size: 10px; letter-spacing: .04em;
+  color: var(--muted); text-transform: uppercase;
+}
+.hud-stats .hs-dot { color: var(--border-strong); }
+/* 中等宽度（1081–1240）页头已经很挤，只留累计 PV，其余等进抽屉再看 */
+@media (max-width: 1240px) and (min-width: 1081px) {
+  .hud-stats .hs-more { display: none; }
+}
 
 /* Buttons */
 .btn, .btn-icon {
@@ -230,15 +291,74 @@ tr:last-child td { border-bottom: 0; }
 }
 .footer-inner { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: center; }
 
+@media (max-width: 1080px) {
+  .btn-icon.nav-toggle { display: inline-flex; }
+  .nav {
+    display: none;
+    /* 页头带 backdrop-filter，会给 fixed 子元素造一个包含块，top 因此相对页头而非视口；
+       用 100% 正好贴在页头下沿（滚动时也自动跟随） */
+    position: fixed; top: 100%; right: 0; left: 0; z-index: 90;
+    flex-direction: column; align-items: stretch; gap: 0;
+    max-height: calc(100vh - var(--nav-top, 65px)); overflow-y: auto;
+    padding: 10px 18px 22px;
+    background: var(--bg); border-bottom: 1px solid var(--border);
+    box-shadow: var(--shadow);
+  }
+  .nav.is-open { display: flex; }
+  .nav > a, .nav-btn {
+    width: 100%; justify-content: space-between; padding: 12px 6px;
+    font-size: 15px; font-weight: 600; border-radius: 0; background: none;
+  }
+  .nav > a:hover, .nav-btn:hover { background: none; text-decoration: none; }
+  .nav-cta { color: var(--accent); }
+  /* 抽屉里分组标题只是分区标签，二级菜单常显，避免二级嵌套折叠 */
+  .nav-group {
+    border-top: 1px solid var(--border); padding-top: 4px; margin-top: 4px;
+  }
+  .nav-group:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
+  .nav-btn {
+    pointer-events: none; cursor: default;
+    color: var(--muted); font-size: 11.5px; font-weight: 700;
+    letter-spacing: .1em; text-transform: uppercase; padding-bottom: 2px;
+  }
+  .nav-group.is-open .nav-btn { background: none; color: var(--muted); }
+  .nav-chev { display: none; }
+  .nav-menu {
+    position: static; display: block; min-width: 0; padding: 0 0 6px;
+    background: none; border: 0; box-shadow: none;
+  }
+  .nav-menu a {
+    padding: 10px 6px; font-size: 15px; white-space: normal; color: var(--text-soft);
+  }
+  /* 页头放不下的统计胶囊整条搬进抽屉底部：数字仍在页头能到的地方，不是被删掉 */
+  .hud-stats.is-drawer {
+    display: flex; justify-content: center; flex-wrap: wrap; gap: 10px;
+    margin: 14px 0 0; padding: 11px 12px; border-radius: var(--radius-sm);
+    background: var(--panel-2); font-size: 12px;
+  }
+  .hud-stats.is-drawer .hs-more { display: inline-flex; }
+  .hud-stats.is-drawer b { font-size: 13px; }
+  .hud-stats.is-drawer .hs-dot { display: none; }
+  .hud-stats.is-drawer .hs-item { gap: 5px; }
+}
+
 @media (max-width: 900px) {
   .grid-3 { grid-template-columns: 1fr; }
   .qr-grid { grid-template-columns: repeat(2, 1fr); }
   .grid-2 { grid-template-columns: 1fr; }
   .hero-stats { grid-template-columns: repeat(2, 1fr); }
-  .nav { display: none; }
 }
 @media (max-width: 560px) {
   .qr-grid { grid-template-columns: 1fr; }
+  .header-inner { padding: 12px 16px; gap: 10px; }
+  .brand { font-size: 15px; }
+  .controls { gap: 6px; }
+}
+
+/* 手机竖屏：页头只留搜索 / 语言 / 主题 / 汉堡，其余入口都在抽屉与页脚里 */
+@media (max-width: 470px) {
+  .controls .btn-ghost { display: none; }
+  .brand .ver { display: none; }
 }
 
 /* ==========================================================================
@@ -482,4 +602,126 @@ tr:last-child td { border-bottom: 0; }
 @media (max-width: 900px) {
   .partner-grid { grid-template-columns: 1fr; }
   .partner-facts li { grid-template-columns: 1fr; gap: 2px; }
+}
+
+/* ==========================================================================
+   全站搜索（search.js）：头部按钮 + 遮罩层 + 结果列表
+   ========================================================================== */
+
+.search-btn { display: inline-flex; align-items: center; gap: 7px; }
+.search-btn .sb-ico { width: 15px; height: 15px; flex: none; }
+.search-btn .sb-kbd {
+  font-family: var(--mono); font-size: 10.5px; line-height: 1;
+  padding: 3px 5px; border: 1px solid var(--border-strong); border-radius: 4px;
+  color: var(--muted); background: var(--panel-2);
+}
+
+.search-overlay {
+  position: fixed; inset: 0; z-index: 200;
+  display: flex; justify-content: center; align-items: flex-start;
+  padding: 10vh 16px 24px;
+  background: rgba(4, 7, 12, .66);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  animation: search-fade .16s ease-out both;
+}
+.search-overlay[hidden] { display: none; }
+@keyframes search-fade { from { opacity: 0 } to { opacity: 1 } }
+
+.search-panel {
+  width: min(680px, 100%);
+  max-height: 74vh;
+  display: flex; flex-direction: column;
+  background: var(--panel); color: var(--text);
+  border: 1px solid var(--border-strong); border-radius: var(--radius);
+  box-shadow: var(--shadow); overflow: hidden;
+  animation: search-rise .18s cubic-bezier(.2, .8, .3, 1) both;
+}
+@keyframes search-rise { from { transform: translateY(-10px); opacity: 0 } to { transform: none; opacity: 1 } }
+
+.search-bar {
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 14px; border-bottom: 1px solid var(--border);
+  background: var(--panel-2);
+}
+.search-bar svg { width: 17px; height: 17px; flex: none; color: var(--muted); }
+.search-bar input {
+  flex: 1 1 auto; min-width: 0;
+  border: 0; outline: 0; background: transparent; color: var(--text);
+  font-family: var(--font); font-size: 15px; line-height: 1.5;
+}
+.search-bar input::placeholder { color: var(--muted); }
+.search-bar input::-webkit-search-cancel-button { display: none; }
+.search-close {
+  flex: none; font-family: var(--mono); font-size: 11px;
+  padding: 4px 7px; border: 1px solid var(--border-strong); border-radius: 5px;
+  background: var(--panel); color: var(--muted); cursor: pointer;
+}
+.search-close:hover { color: var(--text); border-color: var(--accent); }
+
+.search-meta {
+  display: flex; justify-content: space-between; gap: 10px;
+  padding: 8px 14px 4px;
+  font-size: 12px; color: var(--muted);
+}
+
+.search-results { list-style: none; margin: 0; padding: 4px 6px 8px; overflow-y: auto; flex: 1 1 auto; }
+.search-item > a {
+  display: grid; grid-template-columns: 1fr auto; gap: 2px 10px;
+  padding: 9px 10px; border-radius: var(--radius-sm);
+  color: inherit; text-decoration: none;
+}
+.search-item > a:hover, .search-item.on > a { background: var(--bg-alt); text-decoration: none; }
+.search-item strong { font-size: 14.5px; font-weight: 600; }
+.search-item .search-page {
+  grid-row: 1; grid-column: 2;
+  align-self: start;
+  font-size: 10.5px; line-height: 1.6; letter-spacing: .02em;
+  padding: 1px 7px; border: 1px solid var(--border); border-radius: 999px;
+  color: var(--muted); white-space: nowrap;
+}
+.search-item .search-desc {
+  grid-row: 2; grid-column: 1 / -1;
+  font-size: 12.5px; line-height: 1.6; color: var(--muted);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.search-item mark, .search-desc mark {
+  background: rgba(224, 122, 56, .26); color: inherit;
+  padding: 0 1px; border-radius: 2px;
+}
+
+.search-empty { margin: 0; padding: 22px 16px; font-size: 13px; color: var(--muted); text-align: center; }
+.search-foot {
+  padding: 9px 14px; border-top: 1px solid var(--border);
+  font-size: 11.5px; color: var(--muted); background: var(--panel-2);
+}
+
+/* 搜索跳转到文档某节时的一次性高亮 */
+.doc-hit { animation: doc-hit 1.6s ease-out both; }
+@keyframes doc-hit {
+  0% { background: rgba(224, 122, 56, .28); }
+  100% { background: transparent; }
+}
+
+@media (max-width: 760px) {
+  .search-btn .sb-txt, .search-btn .sb-kbd { display: none; }
+  .search-overlay { padding: 5vh 10px 16px; }
+  .search-panel { max-height: 82vh; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .search-overlay, .search-panel { animation: none; }
+  .doc-hit { animation: none; }
+}
+
+/* 视觉隐藏但保留给读屏器 */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+/* 抽屉里当前页用颜色标注即可；整条下划线会被误读成分隔线。
+   这段必须放在 .nav a.is-here 原规则之后——同权重靠源码顺序决胜 */
+@media (max-width: 1080px) {
+  .nav a.is-here::after { display: none; }
+  .nav a.is-here { color: var(--accent); }
 }

@@ -17,12 +17,15 @@
 | 成长与回放 | 战役 5 关、无尽波次、S/A/B/C 评级、6 枚勋章、Elo 天梯、10Hz 3D 录像 | ✅ 已完成 |
 | 双托管官网 | Cloudflare Pages 主站 + GitHub Pages 镜像，自定义域名 `strike.hongmaple.top` | ✅ 已完成 |
 | 一键发版部署 | CI-First 发版 + Release 资产核验 + 官网/游戏双端部署脚本 | ✅ 已完成 |
-| 健康探针与门禁 | `/health` readiness 探针、`docs:health` 二十五组契约门禁 | ✅ 已完成 |
+| 健康探针与门禁 | `/health` readiness 探针、`docs:health` 四十九组契约门禁 | ✅ 已完成 |
 | 站内文档中心 | 双语教程 `TUTORIALS.md` 与常见问题 `FAQ.md` 接入站内 Markdown 阅读器，支持中英切换与目录锚点 | ✅ 已完成 |
 | 社区反馈闭环 | 基于真实 GitHub Issues 的站内讨论列表，接口不可用时降级为入口按钮 | ✅ 已完成 |
 | 真实访问统计 | `game-worker` 的 `GET /stats` + Cloudflare KV 计数，展示累计 PV / 今日 PV / Star / 讨论 / 下载 | ✅ 已完成 |
 | 开机加载屏 | 最短 5 秒可跳过的开场，进度受时间轴压制，骨架屏复刻大厅并与真实画面交叉淡入 | ✅ 已完成 |
 | 生态伙伴与页顶横幅 | 伙伴页含接入步骤、公开口径、边界说明与推广披露；页顶三条轮播横幅可关闭并记忆 7 天 | ✅ 已完成 |
+| 全站搜索 | 三页统一入口（`/` 或 `Ctrl+K`），索引页面区块、武器地图皮肤与站内文档正文，支持中英混排、摘要高亮与文档深链 | ✅ 已完成 |
+| 顶部导航分组与响应式 | 一级菜单收成 4 个二级分组（悬停/点击展开、互斥、Esc 收起）；≤1080px 折叠为汉堡抽屉，入口一个不少，页头不再横向溢出 | ✅ 已完成 |
+| 访问统计 HUD | 官网页头胶囊 + 游戏内两处（大厅顶栏、战斗 HUD），显示累计 PV / 今日 PV / 在线会话；数字全部来自自建 `/stats`，取不到就整行收起 | ✅ 已完成 |
 
 ## 进行中 / In progress
 
@@ -59,7 +62,7 @@
 
 Status legend: `Shipped` / `In progress` / `Planned` / `Under evaluation`.
 
-**Shipped** — procedural battlefields (3 maps, 4 weapons, 6 Canvas2D PBR skins); native 30Hz WebSocket multiplayer with BO1/3/5, quick match and spectator plaza; AI opponents (four difficulty tiers, hosted OpenAI-compatible models, external agents over the pure-GET `section07.agent.v1`); progression and replay (5-stage campaign, endless waves, S/A/B/C rating, 6 medals, Elo ladder, 10Hz 3D replays); dual-hosted website on Cloudflare Pages and GitHub Pages; one-command CI-first release and deploy scripts; `/health` readiness probe and the 33-group `docs:health` contract gate; an in-site docs centre with a dependency-free Markdown reader for the bilingual tutorials and FAQ; a community loop backed by real GitHub Issues; real page-view stats through `GET /stats` on Cloudflare KV; a five-second skippable boot screen whose skeleton cross-fades into the lobby; and an ecosystem-partner page plus a dismissible top banner, both carrying an affiliate disclosure.
+**Shipped** — procedural battlefields (3 maps, 4 weapons, 6 Canvas2D PBR skins); native 30Hz WebSocket multiplayer with BO1/3/5, quick match and spectator plaza; AI opponents (four difficulty tiers, hosted OpenAI-compatible models, external agents over the pure-GET `section07.agent.v1`); progression and replay (5-stage campaign, endless waves, S/A/B/C rating, 6 medals, Elo ladder, 10Hz 3D replays); dual-hosted website on Cloudflare Pages and GitHub Pages; one-command CI-first release and deploy scripts; `/health` readiness probe and the 49-group `docs:health` contract gate; an in-site docs centre with a dependency-free Markdown reader for the bilingual tutorials and FAQ; a community loop backed by real GitHub Issues; real page-view stats through `GET /stats` on Cloudflare KV; a five-second skippable boot screen whose skeleton cross-fades into the lobby; an ecosystem-partner page plus a dismissible top banner, both carrying an affiliate disclosure; a site-wide search (slash or `Ctrl+K`) that indexes page sections, weapons/maps/skins and the in-site docs, with mixed-language matching, highlighted excerpts and deep links into a section; and a grouped two-level header navigation that folds into a hamburger drawer below 1080px without losing a single entry. Traffic now lives in a HUD instead of the footer: a header pill on every site page plus two rows in the game (the lobby top bar, visible on the landing screen, and the combat HUD), all fed by the same self-hosted `/stats` (total PV, today PV, live sessions) and all collapsing when it is unavailable.
 
 **In progress** — real Cloudflare Containers deployment (code and image are ready, waiting for a Workers Paid plan to move the primary domain onto the container).
 

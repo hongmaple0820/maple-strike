@@ -10,12 +10,50 @@
   "use strict";
 
   window.MAPLESTRIKE_RELEASES = {
-    version: "2.0.4",
-    updated: "2026-12-21",
+    version: "2.1.0",
+    updated: "2026-12-22",
     changelogUrl: "https://github.com/hongmaple0820/maple-strike/blob/master/CHANGELOG.md",
     roadmapUrl: "https://github.com/hongmaple0820/maple-strike/blob/master/ROADMAP.md",
 
     changelog: [
+      {
+        version: "2.1.0",
+        date: "2026-12-22",
+        titleZh: "全站搜索与顶部导航分组",
+        titleEn: "Site-wide search & grouped navigation",
+        itemsZh: [
+          "新增全站搜索：三页统一的搜索入口（头部放大镜 / 斜杠 / Ctrl+K），零第三方依赖、零构建。",
+          "索引 = 静态入口（页面区块、4 武器 / 3 地图 / 6 皮肤、伙伴页、试玩）+ 站内文档正文（Tutorials / FAQ / Roadmap / Changelog 按标题分节），首次打开时才拉 Markdown。",
+          "中英混排：大小写与全角空格归一、空格分词，先「全部命中」再「部分命中」；标题命中权重远高于正文。",
+          "结果带摘要与高亮：围绕最早命中截窗，先转义再包 <mark>，注入不可能发生。",
+          "文档结果深链到 ?h=<小节标题>#<文档>，阅读器渲染后滚到该节并一次性高亮。",
+          "键盘与无障碍：↑↓ / Enter / Esc / Ctrl+K 全支持，role=listbox + aria-selected，打开时锁定滚动、关闭后焦点归位。",
+          "顶部导航收成二级分组：首页 4 组（产品 / 技术 / 版本 / 资源）、文档页 3 组，支持悬停与点击展开、互斥、Esc 与失焦收起。",
+          "窄屏不再藏掉整个菜单：≤1080px 收进汉堡抽屉，二级菜单常显、点链接自动收起、遮罩与 Esc 关闭并交还焦点；≤470px 只留必要控件，入口一个不少。",
+          "访问统计搬进 HUD：官网页头胶囊显示累计 PV / 今日 PV / 在线；游戏内两处——大厅顶栏（落地就能看到）与战斗 HUD 任务副标题下各一行；页脚与社区区块不再显示访问量。",
+          "数据三处同源：自建 /stats 补齐在线人数（存活 WebSocket 会话），取不到就整行收起，不拿 0 或占位数字充数；前端统一 60 秒缓存，避免刷新把 PV 顶高。",
+          "顺手修掉大厅在矮屏上的裁切：flex 居中 + overflow 会把顶栏第一行（段位 / 等级 / 统计）切到视口外且滚不上去，改用 auto 外边距居中。",
+          "门禁 docs:health 扩到 49 组，单测扩到 48 项（分节切分、标题优先、AND 语义、先转义后高亮、双语句典对齐、窄屏导航抽屉样式等）。",
+          "新增 npm run verify:search（44 项）、verify:nav（44 项）与 verify:stats（20 项）：用真实浏览器跑验收，覆盖唤起、键盘导航、锚点原地滚动、文档深链高亮、语言同步、三档视口与抽屉贴边、以及两处统计的渲染、视口内可见、同源一致与端点异常时的收起/恢复。",
+          "修复关闭搜索后焦点滞留在隐藏输入框、导致再次按 / 静默失效的问题。"
+        ],
+        itemsEn: [
+          "New site-wide search: one entry point on all three pages (header button, slash, Ctrl+K), with zero third-party dependencies and no build step.",
+          "The index merges static entries (page sections, four weapons / three maps / six skins, partner page, play link) with the in-site markdown (Tutorials / FAQ / Roadmap / Changelog split by heading), fetched only when search is first opened.",
+          "Mixed Chinese/English matching: lowercased, full-width spaces normalised, all-terms-match ranked before partial-match, and title hits outweigh body hits.",
+          "Results carry an excerpt and highlighting: the window is cut around the earliest hit, escaped first and wrapped in <mark> second, so injection is impossible.",
+          "Doc results deep-link to ?h=<section>#<doc>; the reader scrolls there after rendering and flashes it once.",
+          "Keyboard and accessibility: arrows, Enter, Esc and Ctrl+K all work; role=listbox with aria-selected, scroll locked while open, focus restored on close.",
+          "The header navigation folds into two-level groups: four on the home page (Product / Tech / Releases / Resources) and three on the docs page, opening on hover and click, one at a time, dismissed by Esc or focus loss.",
+          "Narrow screens no longer drop the menu: below 1080px it collects into a hamburger drawer with sub-menus expanded, auto-close on link pick, scrim and Esc dismissal that returns focus; below 470px only essential controls remain and no entry is lost.",
+          "Traffic moved into a HUD: a header pill on every site page, plus two rows in the game — the lobby top bar (visible on the landing screen) and the combat HUD under the mission subtitle; the footer and community block no longer show page views.",
+          "All three read the same self-hosted /stats, which now also reports live WebSocket sessions; anything unavailable collapses the row instead of showing 0 or a placeholder, and a 60-second cache stops refreshes from inflating PV.",
+          "Also fixed a clipping bug in the lobby on short screens: flex centring with overflow cut the top bar (rank / level / stats) out of the viewport with no way to scroll to it; auto margins now handle the centring.",
+          "docs:health grew to 49 groups and tests to 48 (section splitting, title priority, AND semantics, escape-then-highlight, bilingual dictionary parity, narrow-screen drawer styles).",
+          "New npm run verify:search (44 checks), verify:nav (44 checks) and verify:stats (20 checks) drive a real browser, covering activation, keyboard navigation, in-page anchors, doc deep-link highlight, language sync, the drawer sitting flush with the header, and both stats rows including their in-viewport geometry, single-source consistency and collapse/recovery when the endpoint fails.",
+          "Fixed: after closing search the focus could stay on the hidden input, making the next slash press silently dead."
+        ]
+      },
       {
         version: "2.0.4",
         date: "2026-12-21",
@@ -125,6 +163,12 @@
     ],
 
     roadmap: [
+      {
+        status: "done", statusZh: "已完成", statusEn: "Shipped",
+        titleZh: "全站搜索", titleEn: "Site-wide search",
+        descZh: "三页统一入口，索引静态入口与站内文档正文，支持中英混排、摘要高亮与文档深链。",
+        descEn: "One entry point across all pages, indexing static entries and the in-site docs, with mixed-language matching, highlighted excerpts and deep links."
+      },
       {
         status: "done", statusZh: "已完成", statusEn: "Shipped",
         titleZh: "开机加载屏与骨架屏过渡", titleEn: "Boot screen & skeleton cross-fade",

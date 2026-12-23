@@ -1,6 +1,6 @@
 /* MapleStrike 社区反馈与站点数据 / Community feedback & live site numbers
    - 讨论列表：GitHub Issues 公开只读 API（无 Token），失败降级为入口链接 + 说明
-   - 访问统计：自建 Cloudflare Worker/KV 计数器（https://blacksite.hongmaple.top/stats），失败降级为「暂不可用」
+   - 访问统计：已移到页头 HUD（docs/stats-hud.js），本文件通过 MapleStats 复用同一次请求，不再重复计数
    - 仓库数据：GitHub 仓库公开指标（Star / Fork / Open Issues / 最新版下载量）
    所有数字都来自真实接口，任何一项取不到都只显示降级说明，绝不伪造。
    Every number comes from a real endpoint; anything unavailable degrades to an explicit notice, never a fabricated value. */
@@ -16,32 +16,26 @@
 
   var TEXT = {
     en: {
-      pvTotal: "Total page views",
-      todayPv: "Views today",
       stars: "GitHub stars",
       openIssues: "Open discussions",
       downloads: "Latest release downloads",
       emptyIssues: "No public discussions yet — be the first to ask.",
       open: "open", closed: "closed",
       replies: function (n) { return " · " + n + " replies"; },
-      noteOk: "Page views are counted in real time by a self-hosted Cloudflare Worker + KV (one per page load); stars, discussions and downloads come from the GitHub public API.",
+      noteOk: "Stars, discussions and downloads come from the GitHub public API; live page views sit in the header HUD.",
       noteIssuesDown: function (msg) { return "Discussions are temporarily unavailable (" + msg + "). The public GitHub API is rate-limited — use the buttons below to open Issues directly."; },
-      noteStatsDown: function (reason) { return "Page-view stats are temporarily unavailable" + (reason ? " (" + reason + ")" : "") + "; the other numbers come from the GitHub public API."; },
       noteRepoDown: "Repository metrics are temporarily unavailable (GitHub API rate limit). The page-view counter is a real self-hosted counter."
     },
     zh: {
-      pvTotal: "累计访问 PV",
-      todayPv: "今日 PV",
       stars: "GitHub Star",
       openIssues: "开放讨论",
       downloads: "最新版下载",
       emptyIssues: "暂无公开讨论，欢迎成为第一个提问的人。",
       open: "开放", closed: "已关闭",
       replies: function (n) { return " · " + n + " 条回复"; },
-      noteOk: "访问计数由自有 Cloudflare Worker + KV 实时统计（每次页面加载计 1 次）；Star、讨论与下载量来自 GitHub 公开接口。",
+      noteOk: "Star、讨论与下载量来自 GitHub 公开接口；访问量已移到页头 HUD 实时显示。",
       noteIssuesDown: function (msg) { return "讨论列表暂时取不到（" + msg + "）。GitHub 公开接口有速率限制，可直接点下方按钮前往 Issues 留言。"; },
-      noteStatsDown: function (reason) { return "访问统计暂不可用" + (reason ? "（" + reason + "）" : "") + "；其余数字来自 GitHub 公开接口。"; },
-      noteRepoDown: "仓库指标暂时取不到（GitHub 接口限流），访问计数为真实自建计数器。"
+      noteRepoDown: "仓库指标暂时取不到（GitHub 接口限流）；访问量见页头 HUD。"
     }
   };
 
@@ -183,7 +177,14 @@
 
   /* ---------- 访问统计（自建计数器） ---------- */
 
+  /* 复用页头 HUD 的结果：/stats 每请求一次就 +1，两处各拉一遍等于把 PV 算两次 */
   function loadStats() {
+    if (window.MapleStats && typeof window.MapleStats.load === "function") {
+      return window.MapleStats.load().then(function (v) {
+        if (!v) return { ok: false, reason: "no data" };
+        return { ok: !!v.ok, pv: v.pv, today: v.today, online: v.online };
+      });
+    }
     return fetch(STATS_URL, { cache: "no-store" })
       .then(function (res) {
         if (!res.ok) throw new Error("HTTP " + res.status);
@@ -196,23 +197,15 @@
   function renderStats() {
     var row = el("statRow");
     if (!row) return;
-    var stats = state.stats;
     var repo = state.repo;
-    var ok = !!(stats && stats.ok);
     var d = t();
     row.innerHTML =
-      "<li><strong>" + num(ok ? stats.pv : null) + "</strong><span>" + escapeHtml(d.pvTotal) + "</span></li>" +
-      "<li><strong>" + num(ok ? stats.today : null) + "</strong><span>" + escapeHtml(d.todayPv) + "</span></li>" +
       "<li><strong>" + num(repo && repo.stars) + "</strong><span>" + escapeHtml(d.stars) + "</span></li>" +
       "<li><strong>" + num(repo && repo.openIssues) + "</strong><span>" + escapeHtml(d.openIssues) + "</span></li>" +
       "<li><strong>" + num(state.downloads) + "</strong><span>" + escapeHtml(d.downloads) + "</span></li>";
 
     var note = el("statNote");
     if (!note) return;
-    if (!ok) {
-      degrade(note, d.noteStatsDown(stats && stats.reason));
-      return;
-    }
     if (repo === null) {
       degrade(note, d.noteRepoDown);
       return;

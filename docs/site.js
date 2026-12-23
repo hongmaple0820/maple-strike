@@ -41,14 +41,14 @@
       changelogFull: "Read the full changelog",
       changelogFullDocs: "Read in-site docs",
       communityTitle: "Community & live numbers",
-      communitySub: "Discussions, stars, downloads and page views are all read from real endpoints — nothing here is mocked.",
+      communitySub: "Discussions, stars and downloads are read from real endpoints, and live page views run in the header HUD — nothing here is mocked.",
       commIssuesTitle: "Public discussions",
       commIssuesSub: "Pulled live from GitHub Issues with the public read-only API (no token).",
       commNewIssue: "Start a discussion",
       commAllIssues: "All issues",
       commDocsBtn: "Docs center & FAQ",
       commStatsTitle: "Live numbers",
-      commStatsSub: "Page views come from a self-hosted Cloudflare Worker + KV counter; the rest from the GitHub public API.",
+      commStatsSub: "Repository numbers below come from the GitHub public API. Page views (total / today / online) live in the header HUD on every page.",
       footerVersion: "Version",
       heroEyebrow: "Zero External Assets · Zero npm Runtime Deps · AI-Native FPS",
       heroTitle: "AI-Native WebGL Tactical Arena",
@@ -107,14 +107,14 @@
       changelogFull: "查看完整更新记录",
       changelogFullDocs: "在站内阅读全文",
       communityTitle: "社区反馈与真实数据",
-      communitySub: "讨论、Star、下载量与访问量全部读取真实接口，页面上没有任何造假数字。",
+      communitySub: "讨论、Star 与下载量读取真实接口，访问量实时显示在页头 HUD，页面上没有任何造假数字。",
       commIssuesTitle: "公开讨论",
       commIssuesSub: "通过 GitHub Issues 公开只读接口实时拉取（无需 Token）。",
       commNewIssue: "发起讨论",
       commAllIssues: "查看全部议题",
       commDocsBtn: "文档中心与常见问题",
       commStatsTitle: "实时数据",
-      commStatsSub: "访问量来自自建 Cloudflare Worker + KV 计数器，其余指标来自 GitHub 公开接口。",
+      commStatsSub: "下列仓库指标来自 GitHub 公开接口；访问量（累计 / 今日 / 在线）在每个页面的页头 HUD 实时显示。",
       footerVersion: "版本",
       heroEyebrow: "零外部素材 · 零第三方 npm 依赖 · AI-Native 战术竞技场",
       heroTitle: "AI-Native WebGL 第一人称战术竞技场",
@@ -199,6 +199,18 @@
     /* 页顶轮播横幅文案由 banner.js 自带词典，这里只同步语言 */
     if (window.MapleBanner && typeof window.MapleBanner.setLang === "function") {
       window.MapleBanner.setLang(lang);
+    }
+    /* 全站搜索的占位文案与索引同样跟随语言 */
+    if (window.MapleSearch && typeof window.MapleSearch.setLang === "function") {
+      window.MapleSearch.setLang(lang);
+    }
+    /* 顶部导航的标签与分组文案同样跟随语言 */
+    if (window.MapleNav && typeof window.MapleNav.setLang === "function") {
+      window.MapleNav.setLang(lang);
+    }
+    /* 页头统计 HUD 的标签同样跟随语言 */
+    if (window.MapleStats && typeof window.MapleStats.setLang === "function") {
+      window.MapleStats.setLang(lang);
     }
   }
 

@@ -170,6 +170,22 @@
 
 **处理**：执行 `cf auth login` 或 `wrangler login`，或在新终端里设置 `CLOUDFLARE_API_TOKEN`。用 `npm run auth:check` 可确认当前凭据来源与可用性。
 
+### Q22. 为什么 `blacksite.hongmaple.top` 还是旧版本？
+
+**现象**：`/health` 正常返回 `{"ok":true}`，但页面没有新功能，`/src/boot-screen.js` 之类的新资源 404。
+
+**原因**：主域当前由 Worker 反代承载（`/health` 里 `"mode":"proxy"`），源站是早先的 WorkBuddy 应用，内容停在旧构建，不会跟着仓库更新。`/health` 只证明进程活着，不证明是最新前端。
+
+**处理**：换成新构建，两条路——① 免费即时：本机跑最新代码 + Cloudflare Tunnel，用 `https://blacksite-game.hongmaple.top/`（见 `TUTORIALS.md` 第 7 节）；② 开通 Workers Paid 后 `node scripts/deploy-game.mjs --mode both`，把主域真正切到 Containers。核验是否最新，看 `/src/boot-screen.js` 是否 200。
+
+### Q23. 隧道方式一关机或关窗口就 502，怎么长期跑？
+
+**现象**：本机前台开着隧道时正常，关掉窗口外网立刻 502 / 报 1033。
+
+**原因**：`cloudflared run` 是前台进程，随终端退出；隧道本身没有「记住」这回事，机器不跑就等于源站下线。
+
+**处理**：装成 Windows 服务（`cloudflared.exe --config "<project-root>\deploy\cloudflared.yml" service install`）或任务计划（`/SC ONSTART /RU SYSTEM`），并在同一台机器上把 `node server/standalone.mjs` 也托管成服务；两者缺一不可。开机自启后，重启机器等 30 秒再验 `/health`。
+
 ---
 
 ## 四、授权与合作
@@ -321,3 +337,15 @@ Grouped as Local run / Multiplayer & protocol / Release & deploy / Licensing. Ea
 **Symptom** — redistributing a modified version.
 **Cause** — derivatives are allowed but attribution is mandatory.
 **Fix** — keep `LICENSE`, `THIRD-PARTY-NOTICES.md`, the credit "鸿枫 (hongmaple)" and the upstream GitHub link. The website's license section offers a one-click attribution notice.
+
+### Q22. Why is `blacksite.hongmaple.top` still serving an old build?
+
+**Symptom** — `/health` returns `{"ok":true}` but new features are missing and new assets such as `/src/boot-screen.js` return 404.
+**Cause** — the primary domain is served by a Worker in proxy mode (`"mode":"proxy"` in `/health`) whose origin is the older WorkBuddy app; that origin does not follow the repository. A healthy `/health` only proves the process is alive, not that the frontend is current.
+**Fix** — either host the current build from your machine with Cloudflare Tunnel and use `https://blacksite-game.hongmaple.top/` (`TUTORIALS.md` section 7), or upgrade to Workers Paid and run `node scripts/deploy-game.mjs --mode both` so the primary domain lands on Containers. Confirm freshness by checking that `/src/boot-screen.js` returns 200.
+
+### Q23. The tunnel 502s as soon as I close the window — how do I keep it alive?
+
+**Symptom** — the domain works while the tunnel runs in a terminal and fails with 502 / 1033 right after the window closes.
+**Cause** — `cloudflared run` is a foreground process tied to the terminal; nothing is remembered once it exits, and a machine that is not running has no origin at all.
+**Fix** — install it as a Windows service (`cloudflared.exe --config "<project-root>\deploy\cloudflared.yml" service install`) or a scheduled task (`/SC ONSTART /RU SYSTEM`), and host `node server/standalone.mjs` the same way on the same machine — both halves are required. After enabling autostart, reboot and wait about 30 seconds before checking `/health`.

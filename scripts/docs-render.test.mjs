@@ -273,3 +273,150 @@ test('banner.js: 关闭后写入记忆并保持不渲染', () => {
   assert.equal(els2.topbar.hidden, true, '7 天内二次访问应保持关闭');
   assert.equal(sandbox2.MapleBanner, undefined);
 });
+
+/* --------------------------------------------------------------------------
+   全站搜索（docs/search.js）
+   -------------------------------------------------------------------------- */
+
+function loadMapleSearch() {
+  const code = fs.readFileSync(path.join(ROOT, 'docs', 'search.js'), 'utf8');
+  const sandbox = { console };
+  sandbox.window = sandbox;
+  // 没有 searchOverlay 时脚本应只导出纯函数，不做任何 DOM 初始化
+  sandbox.document = {
+    getElementById: () => null,
+    querySelectorAll: () => [],
+    addEventListener: () => {},
+    body: {},
+  };
+  sandbox.location = { pathname: '/', search: '', hash: '' };
+  sandbox.localStorage = { getItem: () => null, setItem: () => {} };
+  vm.createContext(sandbox);
+  vm.runInContext(code, sandbox, { filename: 'docs/search.js' });
+  return sandbox.MapleSearch;
+}
+
+const search = loadMapleSearch();
+
+test('search: 无 DOM 时只导出纯函数，不抛错', () => {
+  assert.ok(search, 'MapleSearch 应存在');
+  for (const fn of ['buildIndex', 'rank', 'mark', 'excerpt', 'splitMarkdown', 'sliceLang', 'stripMd', 'tokens']) {
+    assert.equal(typeof search[fn], 'function', fn + ' 必须是函数');
+  }
+});
+
+test('search: splitMarkdown 按标题分节并生成文档深链', () => {
+  const md = [
+    '# 枫击', '', '开头正文', '',
+    '## 一、安装', '', '安装正文', '',
+    '### 前置条件', '', '需要 Node 18', '',
+    '## 二、运行', '', '运行正文',
+  ].join('\n');
+  const items = search.splitMarkdown(md, { key: 'tutorials', zh: '使用教程', en: 'Tutorials' }, 'zh');
+  assert.equal(items.length, 4);
+  assert.equal(items.map((i) => i.title).join(' | '),
+    '枫击 | 枫击 · 一、安装 | 一、安装 · 前置条件 | 枫击 · 二、运行');
+  assert.match(items[2].href, /^\.\/docs\.html\?h=.+#tutorials$/);
+  assert.equal(items[0].page, '使用教程');
+  assert.equal(items[0].group, 'docs');
+});
+
+test('search: splitMarkdown 跳过代码围栏里的伪标题', () => {
+  const md = ['## 真标题', '', '正文', '', '```bash', '# 这是注释不是标题', '```', '', '收尾'].join('\n');
+  const items = search.splitMarkdown(md, { key: 'faq', zh: '常见问题', en: 'FAQ' }, 'zh');
+  assert.equal(items.length, 1, '代码块里的 # 不应切出新的小节');
+  assert.match(items[0].body, /收尾/);
+});
+
+test('search: rank 标题命中优先于正文命中，并支持空格分词的 AND 语义', () => {
+  const idx = search.buildIndex([
+    { title: '发版手册', body: 'cloudflared 隧道托管', page: '站点' },
+    { title: '常见问题', body: '发版失败怎么办', page: '站点' },
+  ]);
+  const single = search.rank(idx, '发版');
+  assert.equal(single.length, 2);
+  assert.equal(single[0].item.title, '发版手册', '标题命中应排在正文命中之前');
+
+  const both = search.rank(idx, '发版 隧道');
+  assert.equal(both[0].item.title, '发版手册', '同时命中两个词的条目应排最前');
+});
+
+test('search: rank 大小写与全角空格都能归一', () => {
+  const idx = search.buildIndex([{ title: 'WebSocket 联机', body: '30Hz 同步', page: '站点' }]);
+  assert.equal(search.rank(idx, 'websocket').length, 1);
+  assert.equal(search.rank(idx, 'ＷＥＢ').length, 0, '全角字母不做隐式转换');
+  assert.equal(search.rank(idx, '  websocket  ').length, 1, '首尾空格不应影响');
+});
+
+test('search: mark 先转义再高亮，杜绝注入', () => {
+  assert.equal(search.mark('<img src=x> 发版', '发版'), '&lt;img src=x&gt; <mark>发版</mark>');
+  const html = search.mark('a<b>c', '<b>');
+  assert.ok(!html.includes('<b>'), '不能输出原始标签');
+  assert.equal(search.mark('无命中', 'xyz'), '无命中');
+});
+
+test('search: excerpt 围绕命中截窗并加省略号', () => {
+  const body = '前'.repeat(300) + '目标关键词' + '后'.repeat(300);
+  const out = search.excerpt(body, '目标关键词', 80);
+  assert.ok(out.includes('目标关键词'));
+  assert.ok(out.startsWith('…') && out.endsWith('…'));
+  assert.ok(out.length <= 84);
+  assert.equal(search.excerpt('短正文', 'x', 80), '短正文');
+});
+
+test('search: 词典中英键完全对齐', () => {
+  const d = search.dict;
+  assert.deepEqual(Object.keys(d.zh).sort(), Object.keys(d.en).sort());
+});
+
+test('search: 每条静态入口都有英文对照（SEED_EN 与 SEED 等长）', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'docs', 'search.js'), 'utf8');
+  const enBlock = src.split('var SEED_EN = [')[1].split('];')[0];
+  const enRows = (enBlock.match(/^\s*"[^"]+\|[^"]+\|/gm) || []).length;
+  assert.ok(search.seed.length >= 20, '静态入口过少: ' + search.seed.length);
+  assert.equal(enRows, search.seed.length, 'SEED_EN 条目数必须与 SEED 一致');
+  for (const row of enBlock.match(/^\s*"[^"]+\|[^"]+\|/gm) || []) {
+    assert.equal(row.split('|').length, 3, '英文条目必须是 标题|描述|关键词 三段: ' + row.trim());
+  }
+});
+
+test('search: 三个页面都接入了搜索骨架与脚本', () => {
+  for (const page of ['index.html', 'docs.html', 'sponsor.html']) {
+    const html = fs.readFileSync(path.join(ROOT, 'docs', page), 'utf8');
+    for (const id of ['searchBtn', 'searchOverlay', 'searchInput', 'searchResults', 'searchEmpty', 'searchClose']) {
+      assert.ok(html.includes('id="' + id + '"'), page + ' 缺少 id=' + id);
+    }
+    assert.match(html, /<script src="\.\/search\.js"><\/script>/, page + ' 未引入 search.js');
+    assert.ok(html.includes('class="sr-only" id="searchTitle"'), page + ' 搜索框缺少可访问标题');
+  }
+});
+
+test('search: 用真实站内文档构建索引，能命中发版 / EADDRINUSE / 隧道', () => {
+  const items = [];
+  for (const meta of search.docsMeta) {
+    const raw = fs.readFileSync(path.join(ROOT, 'docs', 'content', meta.file), 'utf8');
+    items.push(...search.splitMarkdown(search.sliceLang(raw, 'zh'), meta, 'zh'));
+  }
+  const idx = search.buildIndex(items);
+  assert.ok(idx.length >= 40, '文档分节过少: ' + idx.length);
+
+  for (const q of ['发版', 'EADDRINUSE', '隧道']) {
+    const hits = search.rank(idx, q);
+    assert.ok(hits.length > 0, '搜不到: ' + q);
+    // 结果必须指向文档页，且带小节深链
+    assert.match(hits[0].item.href, /^\.\/docs\.html\?h=.+#/);
+  }
+  const rel = search.rank(idx, 'EADDRINUSE')[0].item;
+  assert.equal(rel.group, 'docs');
+  assert.ok(rel.page.length > 0, '结果必须带来源文档名');
+});
+
+test('search: 静态入口能命中武器与皮肤名', () => {
+  const idx = search.buildIndex(search.seed.map((s) => ({
+    href: s.href, ext: !!s.ext, group: 'site', page: '站点',
+    title: s.zh.t, body: s.zh.d, keys: s.zh.k,
+  })));
+  for (const q of ['M24', '霰弹枪', 'harbor', '皮肤']) {
+    assert.ok(search.rank(idx, q).length > 0, '静态入口搜不到: ' + q);
+  }
+});

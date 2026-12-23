@@ -1,0 +1,329 @@
+/* ------------------------------------------------------------------
+   访问统计验收：/stats 端点 + 游戏内两处统计行（CDP，零第三方依赖）
+   覆盖：
+     · GET /stats 字段齐全（pv / today / day / online），连续请求真实自增
+     · 允许跨域（官网在 strike.* 读 blacksite.* 的计数，缺 CORS 会被拦）
+     · 大厅顶栏那条：引擎就绪后渲染出来（落地页，不必进战斗），样式生效（左侧分隔线）
+     · 战斗 HUD 那条：三个数字与端点同源一致，且与大厅文案一字不差（同一次取数）
+     · 切英文两处标签都跟随，切回中文同样跟随
+     · 端点不可用时两处都收起，不挂空壳、不编数字
+   注意：开机期间 buildMaterials / buildWorld 是长同步任务，fetch 回调要等主线程放行，
+   数字必然晚于引擎就绪出现；因此先等「部署」按钮可用，再断言大厅那行（软渲染下要 90 秒）。
+   用法：node scripts/verify-stats-hud.mjs [--shots]
+------------------------------------------------------------------ */
+
+import fs from 'node:fs';
+import net from 'node:net';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+
+const EDGE = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
+const CACHE = path.resolve(process.cwd(), '..', '.verify-cache');
+const SHOTS = path.join(CACHE, 'stats-shots');
+const WANT_SHOTS = process.argv.includes('--shots');
+fs.mkdirSync(SHOTS, { recursive: true });
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let pass = 0, fail = 0;
+const check = (name, ok, detail) => {
+  if (ok) { pass++; console.log('PASS  ' + name + (detail ? ' — ' + detail : '')); }
+  else { fail++; console.log('FAIL  ' + name + (detail ? ' — ' + detail : '')); }
+};
+
+/* 端口交给系统挑一个空闲的再释放：Windows 有 Hyper-V 保留段，写死容易 EACCES */
+async function freePort() {
+  const s = net.createServer();
+  await new Promise((res, rej) => { s.once('error', rej); s.listen(0, '127.0.0.1', res); });
+  const p = s.address().port;
+  await new Promise(r => s.close(r));
+  return p;
+}
+
+const PORT = await freePort();
+const BASE = 'http://127.0.0.1:' + PORT;
+const srv = spawn(process.execPath, ['server/standalone.mjs'], {
+  cwd: process.cwd(), env: { ...process.env, PORT: String(PORT) }, stdio: 'ignore'
+});
+
+let ready = false;
+for (let i = 0; i < 80; i++) {
+  try { if ((await fetch(BASE + '/health')).ok) { ready = true; break; } } catch (_) {}
+  await sleep(200);
+}
+if (!ready) { console.error('本地服务未启动'); srv.kill(); process.exit(1); }
+
+async function makeBrowser(tag) {
+  let edge = null, tab = null, cdpPort = 0;
+  for (let attempt = 0; attempt < 3 && !tab; attempt++) {
+    cdpPort = 9800 + Math.floor(Math.random() * 300);
+    const dir = CACHE + '/cdp-stats-' + tag + '-' + Date.now() + '-' + attempt;
+    edge = spawn(EDGE, [
+      '--headless=new', '--no-first-run', '--no-default-browser-check',
+      '--remote-debugging-port=' + cdpPort, '--remote-allow-origins=*',
+      '--user-data-dir=' + dir,
+      '--disable-gpu-sandbox', '--use-gl=angle', '--use-angle=swiftshader',
+      '--enable-unsafe-swiftshader', '--hide-scrollbars',
+      '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows',
+      '--disable-background-timer-throttling',
+      '--window-size=1280,800', '--disable-features=Translate', 'about:blank'
+    ], { stdio: 'ignore', detached: false });
+
+    for (let i = 0; i < 60 && !tab; i++) {
+      try {
+        const r = await fetch('http://127.0.0.1:' + cdpPort + '/json/list');
+        tab = (await r.json()).find(x => x.type === 'page');
+        if (tab) break;
+      } catch (_) {}
+      await sleep(250);
+    }
+    if (!tab) { try { edge.kill(); } catch (_) {} }
+  }
+  if (!tab) throw new Error('CDP 未就绪（三次重试都失败）');
+
+  const ws = new WebSocket(tab.webSocketDebuggerUrl);
+  await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
+  let seq = 0;
+  const pending = new Map();
+  const errors = [];
+  ws.onmessage = e => {
+    const m = JSON.parse(e.data);
+    if (m.id && pending.has(m.id)) {
+      const p = pending.get(m.id); pending.delete(m.id);
+      m.error ? p.reject(new Error(JSON.stringify(m.error))) : p.resolve(m.result);
+      return;
+    }
+    if (m.method === 'Runtime.exceptionThrown')
+      errors.push('EXCEPTION: ' + (m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text));
+    if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error')
+      errors.push('CONSOLE error: ' + m.params.args.map(a => a.value || a.description || '').join(' '));
+  };
+  /* 120s：软渲染下游戏渲染循环很吃主线程，导航指令偶尔要排很久才被处理 */
+  const send = (method, params) => new Promise((resolve, reject) => {
+    const id = ++seq;
+    pending.set(id, { resolve, reject });
+    ws.send(JSON.stringify({ id, method, params: params || {} }));
+    setTimeout(() => { if (pending.has(id)) { pending.delete(id); reject(new Error('CDP timeout ' + method)); } }, 120000);
+  });
+  await send('Runtime.enable'); await send('Page.enable'); await send('Page.bringToFront');
+
+  const evaluate = async expr => {
+    const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true, userGesture: true });
+    if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
+    return r.result.value;
+  };
+  const shot = async name => {
+    if (!WANT_SHOTS) return;
+    const r = await send('Page.captureScreenshot', { format: 'png' });
+    fs.writeFileSync(path.join(SHOTS, name + '.png'), Buffer.from(r.data, 'base64'));
+  };
+  return { edge, ws, send, evaluate, shot, errors, navigate: url => send('Page.navigate', { url }) };
+}
+
+async function waitFor(br, expr, pred, timeoutMs) {
+  const end = Date.now() + (timeoutMs || 15000);
+  let last = null;
+  while (Date.now() < end) {
+    try { last = await br.evaluate(expr); if (pred(last)) return { ok: true, value: last }; } catch (_) {}
+    await sleep(200);
+  }
+  return { ok: false, value: last };
+}
+
+/* 统计行的状态：文案、是否隐藏、三个数字（从文本里抠出来，证明真的渲染了）。
+   大厅顶栏（落地页可见）与战斗 HUD（#hud 默认 opacity:0，只有开局才亮）各一条，
+   同一个模板按 id 取，两处都要验——只验战斗那条等于漏掉用户第一眼看到的位置 */
+const lineExpr = id => `(function(){
+  var n = document.getElementById("${id}");
+  if (!n) return null;
+  var txt = (n.textContent || "").replace(/\\s+/g, " ").trim();
+  var nums = txt.match(/[0-9][0-9,]*/g) || [];
+  var cs = getComputedStyle(n);
+  return { hidden: n.hidden, text: txt, nums: nums, title: n.title || "",
+    sep: cs.borderLeftWidth, pad: cs.paddingLeft };
+})()`;
+const LINE = lineExpr('statLine');
+const LOBBY = lineExpr('lobbyStatLine');
+
+/* ================= 1. 端点契约 ================= */
+const s1res = await fetch(BASE + '/stats').catch(() => null);
+const s1 = s1res ? await s1res.json().catch(() => null) : null;
+check('GET /stats 返回 200', !!s1res && s1res.ok === true);
+check('/stats 字段齐全（pv / today / day / online）',
+  !!(s1 && typeof s1.pv === 'number' && typeof s1.today === 'number'
+    && typeof s1.day === 'string' && typeof s1.online === 'number'),
+  s1 ? JSON.stringify({ pv: s1.pv, today: s1.today, online: s1.online }) : '');
+check('/stats 允许跨域（官网跨域名读计数）',
+  !!s1res && s1res.headers.get('access-control-allow-origin') === '*',
+  s1res ? String(s1res.headers.get('access-control-allow-origin')) : '');
+
+const s2 = await fetch(BASE + '/stats').then(r => r.json()).catch(() => null);
+check('连续请求真实自增（不是写死数字）',
+  !!(s1 && s2 && s2.pv === s1.pv + 1 && s2.today === s1.today + 1),
+  s1 && s2 ? s1.pv + ' → ' + s2.pv : '');
+
+let A;
+try {
+  A = await makeBrowser('stats');
+  await A.navigate(BASE + '/');
+
+  /* 一次等到底：「引擎就绪」与「大厅数字出现」放在同一次轮询里。
+     开机期间 buildMaterials / buildWorld 是长同步任务，一次 evaluate 可能被堵几十秒，
+     分两段串行等待就会被单次长阻塞整段拖死（负载高时必现） */
+  const ready = await waitFor(A, `(function(){
+    var b = document.getElementById("deploybtn");
+    var n = document.getElementById("lobbyStatLine");
+    return {
+      d: b ? b.disabled : null,
+      st: window.__section07 && window.__section07.state,
+      lbHidden: n ? n.hidden : null,
+      lbText: n ? (n.textContent || "").replace(/\\s+/g, " ").trim() : ""
+    };
+  })()`, x => x && (x.d === false || x.st === 'ready') && x.lbHidden === false, 300000);
+  check('游戏本体初始化完成（大厅可用）', ready.ok,
+    ready.ok ? 'state ' + ready.value.st + ' / deploy.disabled ' + ready.value.d : '超时');
+  if (!ready.ok) {
+    const diag = await A.evaluate(`(function(){
+      var n = document.getElementById("lobbyStatLine");
+      return {
+        exists: !!n,
+        html: n ? n.outerHTML.slice(0, 200) : null,
+        reqs: performance.getEntriesByType("resource")
+          .filter(function (e) { return e.name.indexOf("stats") >= 0; })
+          .map(function (e) { return e.name.split("/").pop() + ":" + Math.round(e.duration); })
+      };
+    })()`);
+    console.log('DIAG', JSON.stringify(diag));
+  }
+
+  /* ================= 2. 大厅顶栏统计（落地页就是这一屏，不必进战斗） ================= */
+  const lb = await waitFor(A, LOBBY, x => x && x.hidden === false && x.nums.length >= 3, 60000);
+  check('大厅顶栏显示站内统计（落地不用进战斗就能看到）',
+    lb.ok || (ready.ok && /\d/.test(ready.value.lbText)),
+    lb.ok ? lb.value.text : (ready.ok ? ready.value.lbText : '超时'));
+  check('大厅统计行三个数字都渲染出来',
+    (lb.ok && lb.value.nums.length >= 3) || (ready.ok && ready.value.lbText.split('·').length >= 3),
+    lb.ok ? lb.value.nums.join(' / ') : (ready.ok ? ready.value.lbText : ''));
+  /* 样式也得在：桌面态必须有左侧分隔，否则和 Lv./Elo 糊成一句 */
+  check('大厅统计行样式生效（左侧分隔线 + 缩进）',
+    lb.ok && lb.value.sep !== '0px' && parseFloat(lb.value.pad) > 0,
+    lb.ok ? 'border-left ' + lb.value.sep + ' / padding-left ' + lb.value.pad : '');
+  /* 有文本 ≠ 看得见：大厅是滚动容器，窗口又矮，行被推到视口外就白写了 */
+  const vis = await A.evaluate(`(function(){
+    var n = document.getElementById("lobbyStatLine");
+    if (!n) return null;
+    var r = n.getBoundingClientRect();
+    var cs = getComputedStyle(n);
+    var sc = document.getElementById("bootscreen");
+    return {
+      top: Math.round(r.top), bottom: Math.round(r.bottom),
+      left: Math.round(r.left), right: Math.round(r.right),
+      w: Math.round(r.width), h: Math.round(r.height),
+      vw: innerWidth, vh: innerHeight,
+      display: cs.display, visibility: cs.visibility, opacity: cs.opacity,
+      scrollTop: sc ? sc.scrollTop : null,
+      scrollH: sc ? sc.scrollHeight : null
+    };
+  })()`);
+  check('大厅统计行真的在视口内（有文本 ≠ 看得见）',
+    !!vis && vis.w > 0 && vis.h > 0 && vis.top >= 0 && vis.bottom <= vis.vh
+      && vis.display !== 'none' && vis.visibility !== 'hidden' && Number(vis.opacity) > 0.5,
+    vis ? JSON.stringify(vis) : '取不到几何');
+  await A.shot('02-lobby-stats');
+
+  /* ================= 3. 战斗 HUD 渲染 ================= */
+  let r = await waitFor(A, LINE, x => x && x.hidden === false && x.nums.length >= 3, 30000);
+  if (!r.ok) {
+    const diag = await A.evaluate(`(function(){
+      var n = document.getElementById("statLine");
+      return {
+        exists: !!n,
+        html: n ? n.outerHTML.slice(0, 200) : null,
+        hudOn: (document.getElementById("hud") || {}).className,
+        reqs: performance.getEntriesByType("resource")
+          .filter(function (e) { return e.name.indexOf("stats") >= 0; })
+          .map(function (e) { return e.name.split("/").pop() + ":" + Math.round(e.duration); })
+      };
+    })()`);
+    console.log('DIAG', JSON.stringify(diag));
+  }
+  check('游戏 HUD 显示站内统计（不是空壳）', r.ok, r.ok ? r.value.text : '超时');
+  check('HUD 里三个数字都渲染出来', r.ok && r.value.nums.length >= 3,
+    r.ok ? r.value.nums.join(' / ') : '');
+
+  /* 数字必须来自端点：取端点最新值再比对，前端编造对不上 */
+  const now = await fetch(BASE + '/stats').then(res => res.json()).catch(() => null);
+  const hudNums = ((r.value && r.value.nums) || []).map(x => Number(String(x).replace(/,/g, '')));
+  check('HUD 数字与 /stats 同源一致',
+    !!(now && hudNums.length >= 3 && hudNums[0] > 0 && hudNums[0] <= now.pv),
+    now ? 'HUD ' + hudNums[0] + ' / 端点 ' + now.pv : '端点取不到');
+  check('HUD 带说明性 title（悬停可读口径）', !!(r.value && r.value.title),
+    r.value ? r.value.title.slice(0, 48) : '');
+  /* 两处是同一份 state 渲染出来的，文案必须一字不差；不一致说明拉了两遍数，
+     而 /stats 每请求一次就 +1，两遍数等于把 PV 顶高一次 */
+  const lobbyText = lb.ok ? lb.value.text : (ready.ok ? ready.value.lbText : '');
+  check('大厅与战斗 HUD 文案完全一致（同一次取数）',
+    !!(lobbyText && r.ok && lobbyText === r.value.text),
+    lobbyText && r.ok ? lobbyText : '缺数据');
+  await A.shot('01-game-hud');
+
+  /* ================= 4. 语言切换（游戏默认中文，点一次切英文，再点回中文） ================= */
+  const clickLang = () => A.evaluate(`(function(){
+    var btn = document.getElementById("toggleLang");
+    if (!btn) return false;
+    btn.click();
+    return true;
+  })()`);
+  const hasBtn = await clickLang();
+  r = await waitFor(A, LINE, x => x && x.hidden === false && /VISITS|TODAY|ONLINE/i.test(x.text || ''), 8000);
+  check('切英文后 HUD 标签跟随（VISITS / TODAY / ONLINE）', hasBtn === true && r.ok,
+    r.ok ? r.value.text : (hasBtn ? '仍是中文' : '没有语言按钮'));
+  /* 大厅那条也走一次，别只给战斗 HUD 加了监听 */
+  const lbEn = await waitFor(A, LOBBY, x => x && x.hidden === false && /VISITS|TODAY|ONLINE/i.test(x.text || ''), 8000);
+  check('切英文后大厅顶栏同样跟随', lbEn.ok, lbEn.ok ? lbEn.value.text : '仍是中文');
+  await clickLang();
+  r = await waitFor(A, LINE, x => x && x.hidden === false && /访问|今日|在线/.test(x.text || ''), 8000);
+  check('切回中文后 HUD 标签同样跟随', r.ok, r.ok ? r.value.text : '仍是英文');
+
+  /* ================= 5. 端点不可用：整行收起，不挂空壳 ================= */
+  /* 用运行时改写端点来复现，而不是重载整页——重载要再等一遍开机（软渲染下 1 分钟起），
+     判定还会误把「首屏还没加载完」当成「拿不到就收起」 */
+  const readLines = `(function(){
+    var ids = ["lobbyStatLine", "statLine"], out = [];
+    for (var i = 0; i < ids.length; i++) {
+      var n = document.getElementById(ids[i]);
+      out.push({ id: ids[i], hidden: n ? n.hidden : null, text: n ? (n.textContent || "").trim() : null });
+    }
+    return out;
+  })()`;
+  const deg = await A.evaluate(`(async function(){
+    window.MAPLESTRIKE_STATS_URL = "/__stats_missing__";
+    await window.MapleGameStats.load(true);
+    return ${readLines};
+  })()`);
+  check('端点不可用时两处统计行都收起（不显示占位、不编数字）',
+    Array.isArray(deg) && deg.length === 2 && deg.every(x => x.hidden === true && !x.text),
+    JSON.stringify(deg));
+
+  /* 端点回来还得能自己恢复：只测「收得起」不测「再展得开」，很容易漏掉状态没重置 */
+  const back = await A.evaluate(`(async function(){
+    delete window.MAPLESTRIKE_STATS_URL;
+    await window.MapleGameStats.load(true);
+    return ${readLines};
+  })()`);
+  check('端点恢复后两处重新显示（状态没有卡死）',
+    Array.isArray(back) && back.length === 2
+      && back.every(x => x.hidden === false && /\d/.test(x.text || '')),
+    JSON.stringify(back));
+
+  check('全流程零控制台错误', A.errors.length === 0, A.errors.slice(0, 2).join(' | ') || '0');
+} catch (err) {
+  check('脚本执行无异常', false, (err && err.stack) || String(err));
+} finally {
+  try { A && A.ws.close(); } catch (_) {}
+  try { A && A.edge.kill(); } catch (_) {}
+  try { srv.kill(); } catch (_) {}
+}
+
+console.log('\n===== 访问统计验收 ' + pass + '/' + (pass + fail) + ' 通过，' + fail + ' 失败 =====');
+if (WANT_SHOTS) console.log('截图：' + SHOTS);
+process.exit(fail ? 1 : 0);

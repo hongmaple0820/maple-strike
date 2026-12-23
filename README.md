@@ -155,6 +155,9 @@ npm run verify:auto       # 全自动 AI 对决
 npm run verify:lobby      # 大厅与房间流转
 npm run verify:spectate   # 观战端渲染
 npm run verify:mobile     # 移动端视口适配
+npm run verify:search     # 官网全站搜索（渲染 / 快捷键 / 文档深链，44 项）
+npm run verify:nav        # 顶部导航分组与窄屏抽屉（1280 / 1024 / 400 三档，44 项）
+npm run verify:stats      # 访问统计：/stats 端点 + 大厅/战斗两处渲染（20 项）
 ```
 
 ### 发版与双托管部署
@@ -176,11 +179,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "<project-root>\release.ps1"
 
 完整发版顺序、开关、故障排查与旧通道绑定规则，见 **[DEPLOY.md](DEPLOY.md)**。
 
+游戏有四种承载方式：Cloudflare Containers、Worker 反代、两者并存的 `both`，以及**本机 + Cloudflare Tunnel**（不需要公网 IP、端口映射或 Workers Paid，配置文件是 `deploy/cloudflared.yml`，操作见 DEPLOY.md 5.2 与 [TUTORIALS.md](TUTORIALS.md) 第 7 节）。
+
 ---
 
 ## 更新路线图与版本记录
 
-当前版本 **v2.0.4**（由 `package.json#version` 绑定，官网用 `[data-version]` 渲染）。
+当前版本 **v2.1.0**（由 `package.json#version` 绑定，官网用 `[data-version]` 渲染）。
 
 - **[ROADMAP.md](ROADMAP.md)** — 更新路线图：已完成 / 进行中 / 计划中 / 评估中四档，含 Containers 真部署、站内文档、武器地图扩展等方向。
 - **[CHANGELOG.md](CHANGELOG.md)** — 版本更新记录：双语逐版本说明，遵循 SemVer 与 Keep a Changelog 格式。

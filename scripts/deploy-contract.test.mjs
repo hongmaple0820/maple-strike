@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkContract, assertVersionSync, extractSiteVersion, assertIndexVersionFallback } from './docs-health.mjs';
+import { readFileSync } from 'node:fs';
+import { checkContract, assertVersionSync, extractSiteVersion, assertIndexVersionFallback, TUNNEL_CONTRACT } from './docs-health.mjs';
 import { parseArgs as parseSiteArgs } from './deploy-site.mjs';
 import { parseArgs as parseGameArgs } from './deploy-game.mjs';
 
@@ -18,6 +19,19 @@ test('契约检查：删掉任一契约即失败（负向）', () => {
 
 test('契约检查：空文本即失败（负向）', () => {
   assert.throws(() => checkContract('empty', '', ['wrangler']), /缺少契约/);
+});
+
+test('隧道托管：配置可复用且不写死凭据，破坏兜底或清空即失败', () => {
+  const conf = readFileSync(new URL('../deploy/cloudflared.yml', import.meta.url), 'utf8');
+  assert.equal(checkContract('tunnel', conf, TUNNEL_CONTRACT).checked, TUNNEL_CONTRACT.length);
+  // 私钥与本机路径绝不能进仓库：省略时 cloudflared 默认读 %USERPROFILE%\.cloudflared\<id>.json
+  assert.equal(/^\s*credentials-file:/m.test(conf), false, 'deploy/cloudflared.yml 不得写死 credentials-file');
+  assert.throws(
+    () => checkContract('tunnel', conf.replace(/http_status:404/, 'http_status:500'), TUNNEL_CONTRACT),
+    /缺少契约/,
+  );
+  assert.throws(() => checkContract('tunnel', conf.replace(/tcpKeepAlive: 30s/, ''), TUNNEL_CONTRACT), /tcpKeepAlive/);
+  assert.throws(() => checkContract('tunnel', '', TUNNEL_CONTRACT), /缺少契约/);
 });
 
 test('官网双端部署：同一域名同时绑两端必须拦截', () => {

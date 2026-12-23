@@ -156,13 +156,16 @@ npm run verify:auto       # 全自动 AI 对决
 npm run verify:lobby      # 大厅与房间流转
 npm run verify:spectate   # 观战端渲染
 npm run verify:mobile     # 移动端视口适配
+npm run verify:search     # 官网全站搜索（渲染 / 快捷键 / 文档深链，44 项）
+npm run verify:nav        # 顶部导航分组与窄屏抽屉（三档视口，44 项）
+npm run verify:stats      # 访问统计：/stats 端点 + 大厅/战斗两处渲染（20 项）
 ```
 
 ---
 
 ## 更新路线图与版本记录
 
-当前版本 **v2.0.4**（由 `package.json#version` 绑定，官网用 `[data-version]` 渲染）。
+当前版本 **v2.1.0**（由 `package.json#version` 绑定，官网用 `[data-version]` 渲染）。
 
 - **[ROADMAP.md](../ROADMAP.md)** — 更新路线图：已完成 / 进行中 / 计划中 / 评估中四档，含 Containers 真部署、站内文档、武器地图扩展等方向。
 - **[CHANGELOG.md](../CHANGELOG.md)** — 版本更新记录：双语逐版本说明，遵循 SemVer 与 Keep a Changelog 格式。

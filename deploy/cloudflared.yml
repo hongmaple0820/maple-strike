@@ -1,0 +1,39 @@
+# 枫击 MapleStrike · Cloudflare Tunnel 配置（本地机器托管）
+# ---------------------------------------------------------------------------
+# 用途：把本机常驻的 node server/standalone.mjs 经 Cloudflare 边缘暴露为
+#       HTTPS/WSS 域名，无需公网 IP、无需端口映射、无需开放入站端口。
+#
+# 使用（<project-root> 换成仓库根，实际执行给绝对路径）：
+#   cloudflared tunnel --config "<project-root>\deploy\cloudflared.yml" run maple-strike
+#
+# 首次接入：
+#   cloudflared tunnel login
+#   cloudflared tunnel create maple-strike          # 记下输出的隧道 ID
+#   cloudflared tunnel route dns maple-strike blacksite-game.hongmaple.top
+#
+# 说明：
+#   1. 故意不写 credentials-file：cloudflared 默认读
+#      %USERPROFILE%\.cloudflared\<隧道ID>.json。凭据含私钥，绝不进仓库；
+#      若你的凭据放在别处，再自行补一行绝对路径。
+#   2. WebSocket（/ws/duel/*、/ws/spectate/*）由 cloudflared 自动透传 Upgrade，
+#      无需额外配置，30Hz 帧同步直接走同一条连接。
+#   3. 切换主域时改 hostname 即可；同一主机名不能同时被 Worker 自定义域占用，
+#      需先在 Cloudflare 删除对应 Worker custom domain。
+#   4. ingress 末尾必须留 404 兜底，避免隧道被当成万能反代。
+# ---------------------------------------------------------------------------
+tunnel: dec7e968-a0f9-49ff-b029-dc54f8fa709f
+
+ingress:
+  # 验证用子域：与现有 Worker 反代并存，互不影响
+  - hostname: blacksite-game.hongmaple.top
+    service: http://127.0.0.1:3107
+    originRequest:
+      connectTimeout: 30s
+      # 长连接别被边缘提前掐断（对局 WebSocket 靠它保活）
+      tcpKeepAlive: 30s
+
+  # 想直接接管主域时，把上面那段 hostname 改成 blacksite.hongmaple.top，
+  # 并先在 Cloudflare 删除同名 Worker custom domain（改完必须重启隧道进程）。
+
+  # 兜底：其余 Host 一律 404
+  - service: http_status:404

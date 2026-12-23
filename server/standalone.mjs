@@ -18,9 +18,21 @@ import net from 'node:net';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { liveSocketCount } from './ws.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC_PORT = Number(process.env.PORT || 3107);
+
+/* 本地 / 隧道模式的访问计数：进程内累计，重启即归零。
+   线上容器模式由 Worker + KV 持久化，这里的数字只用于本地预览与在线人数。 */
+const visitStats = { day: '', pv: 0, today: 0 };
+function bumpVisitStats() {
+  const day = new Date().toISOString().slice(0, 10);
+  if (visitStats.day !== day) { visitStats.day = day; visitStats.today = 0; }
+  visitStats.pv += 1;
+  visitStats.today += 1;
+  return { pv: visitStats.pv, today: visitStats.today, day };
+}
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -137,6 +149,28 @@ const server = http.createServer((req, res) => {
       'X-Content-Type-Options': 'nosniff',
     });
     res.end(JSON.stringify({ ok: true, app: 'maple-strike', time: new Date().toISOString() }));
+    return;
+  }
+  if (p === '/stats') {
+    // 与 Worker 的 /stats 同形：官网与游戏 HUD 共用一套字段，取不到就降级而不是伪造
+    const v = bumpVisitStats();
+    res.writeHead(200, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'Access-Control-Allow-Origin': '*',
+      'X-Content-Type-Options': 'nosniff',
+    });
+    res.end(JSON.stringify({
+      ok: true,
+      degraded: true,
+      source: 'memory',
+      pv: v.pv,
+      today: v.today,
+      day: v.day,
+      online: liveSocketCount(),
+      updated: new Date().toISOString(),
+      app: 'maple-strike',
+    }));
     return;
   }
   if (isGatewayPath(p)) return proxyToGateway(req, res);

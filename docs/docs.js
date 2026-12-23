@@ -201,6 +201,7 @@
       cache[currentDoc] = text;
       body.innerHTML = renderMarkdown(sliceLang(text, lang));
       renderToc();
+      jumpToHeading();
     };
 
     if (cache[currentDoc]) { done(cache[currentDoc]); return; }
@@ -216,6 +217,26 @@
         body.innerHTML = "";
         setStatus("站内文档加载失败（" + err.message + "），可点击右上角「GitHub 原文」直接阅读。", true);
       });
+  }
+
+  /* 全站搜索的深链：?h=<标题片段>#<文档key> → 滚到该小节并高亮一次 */
+  function jumpToHeading() {
+    var want = "";
+    try {
+      if (typeof URLSearchParams === "function" && location.search) {
+        want = new URLSearchParams(location.search).get("h") || "";
+      }
+    } catch (_) {}
+    if (!want) return;
+    var needle = String(want).toLowerCase();
+    var hs = el("docBody").querySelectorAll("h2, h3, h4");
+    for (var i = 0; i < hs.length; i++) {
+      if (hs[i].textContent.toLowerCase().indexOf(needle) >= 0) {
+        hs[i].classList.add("doc-hit");
+        hs[i].scrollIntoView({ behavior: "smooth", block: "start" });
+        return;
+      }
+    }
   }
 
   function renderToc() {
@@ -247,6 +268,18 @@
     /* 页顶轮播横幅自带词典，这里只同步语言 */
     if (window.MapleBanner && typeof window.MapleBanner.setLang === "function") {
       window.MapleBanner.setLang(lang);
+    }
+    /* 全站搜索的占位文案与索引同样跟随语言 */
+    if (window.MapleSearch && typeof window.MapleSearch.setLang === "function") {
+      window.MapleSearch.setLang(lang);
+    }
+    /* 顶部导航的标签与分组文案同样跟随语言 */
+    if (window.MapleNav && typeof window.MapleNav.setLang === "function") {
+      window.MapleNav.setLang(lang);
+    }
+    /* 页头统计 HUD 的标签同样跟随语言 */
+    if (window.MapleStats && typeof window.MapleStats.setLang === "function") {
+      window.MapleStats.setLang(lang);
     }
   }
 

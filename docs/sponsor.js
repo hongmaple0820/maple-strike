@@ -270,6 +270,18 @@
     if (window.MapleBanner && typeof window.MapleBanner.setLang === "function") {
       window.MapleBanner.setLang(lang);
     }
+    /* 全站搜索的占位文案与索引同样跟随语言 */
+    if (window.MapleSearch && typeof window.MapleSearch.setLang === "function") {
+      window.MapleSearch.setLang(lang);
+    }
+    /* 顶部导航的标签与分组文案同样跟随语言 */
+    if (window.MapleNav && typeof window.MapleNav.setLang === "function") {
+      window.MapleNav.setLang(lang);
+    }
+    /* 页头统计 HUD 的标签同样跟随语言 */
+    if (window.MapleStats && typeof window.MapleStats.setLang === "function") {
+      window.MapleStats.setLang(lang);
+    }
   }
 
   function renderVersion() {

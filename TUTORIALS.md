@@ -65,7 +65,7 @@ npm run verify:auto         # AI 自动对局
 **注意事项**
 
 - 验收脚本会自行拉起临时服务，请不要同时手动占用同一端口
-- 浏览器端脚本（`verify:spectate` / `verify:lobby` / `verify:clearwin` / `verify:mobile`）对机器性能敏感，CI 里跑与本地跑结果应一致；本地偶发超时可重跑
+- 浏览器端脚本（`verify:spectate` / `verify:lobby` / `verify:clearwin` / `verify:mobile` / `verify:search` / `verify:nav` / `verify:stats`）对机器性能敏感，CI 里跑与本地跑结果应一致；本地偶发超时可重跑
 - 提交 PR 前至少跑通 `verify:fastpath` 与 `verify:protocol`
 
 ---
@@ -202,6 +202,48 @@ node scripts/deploy-game.mjs --mode both
 
 ---
 
+## 7. 用 Cloudflare Tunnel 从本机托管游戏
+
+**前置条件**
+
+- 本机能跑起来：`node server/standalone.mjs` 后 `http://localhost:3107/health` 返回 `{"ok":true,...}`
+- `cloudflared` 已安装（`cloudflared --version` 有输出）；`hongmaple.top` 的 Zone 在当前 Cloudflare 账号里
+- 首次需要一次浏览器授权
+
+**命令**
+
+```bash
+cd <project-root>
+
+# 一次性：授权 → 建隧道（记下输出的隧道 ID）→ 写 DNS
+cloudflared tunnel login
+cloudflared tunnel create maple-strike
+cloudflared tunnel route dns maple-strike blacksite-game.hongmaple.top
+
+# 常驻一：游戏服务
+node server/standalone.mjs
+
+# 常驻二：隧道（另开一个窗口）
+cloudflared tunnel --config "<project-root>/deploy/cloudflared.yml" run maple-strike
+```
+
+**预期结果**
+
+- 隧道日志出现 4 行 `Registered tunnel connection`（`location=nrt05` 之类），只有 `Starting tunnel` 不算通
+- `https://blacksite-game.hongmaple.top/health` 返回 `{"ok":true,...}`
+- `https://blacksite-game.hongmaple.top/src/boot-screen.js` 返回 **200**——这一步才能证明是最新构建，而不是旧源站
+- 浏览器打开域名能出大厅；速配后 `/ws/duel/<id>` 拿到 101 Switching Protocols，画面 30Hz 同步
+
+**注意事项**
+
+- 本机端口不对外暴露：隧道是**出站**连接，不需要公网 IP、端口映射，也不用放行入站端口
+- 关掉窗口即断连，外网立刻 502；要长期可用就装成 Windows 服务或任务计划（见 `DEPLOY.md` 5.2）
+- 同一主机名不能同时被 Worker 自定义域和隧道占用；切主域前先在 Cloudflare 删掉 Worker 的 Domains & Routes
+- `%USERPROFILE%\.cloudflared\<隧道ID>.json` 含私钥，**绝不进仓库**；仓库里的 `deploy/cloudflared.yml` 故意不写 `credentials-file`
+- 主域改走隧道后 `GET /stats` 就没了（PV 计数在 Worker 的 KV 里）；需要访问量就保留一个 Worker 域名专做统计
+
+---
+
 ## English
 
 Every section lists the same four elements: **Prerequisites / Commands / Expected result / Caveats**.
@@ -225,7 +267,7 @@ Every section lists the same four elements: **Prerequisites / Commands / Expecte
 
 **Expected result** — every command exits `0` with a pass count. Any failed assertion exits non-zero and names the failing case so CI and local runs agree.
 
-**Caveats** — the scripts spawn their own temporary servers, so do not occupy the same port. Browser suites (`verify:spectate`, `verify:lobby`, `verify:clearwin`, `verify:mobile`) are sensitive to machine load; occasional local timeouts can simply be re-run. Run at least `verify:fastpath` and `verify:protocol` before opening a PR.
+**Caveats** — the scripts spawn their own temporary servers, so do not occupy the same port. Browser suites (`verify:spectate`, `verify:lobby`, `verify:clearwin`, `verify:mobile`, `verify:search`, `verify:nav`, `verify:stats`) are sensitive to machine load; occasional local timeouts can simply be re-run. Run at least `verify:fastpath` and `verify:protocol` before opening a PR.
 
 ### 3. Connect an external AI agent
 
@@ -266,3 +308,13 @@ Every section lists the same four elements: **Prerequisites / Commands / Expecte
 **Expected result** — proxy mode: both `blacksite.hongmaple.top` and `blacksite-proxy.hongmaple.top` return 200 on `/health` and `/agent`. Both mode: the log reports the containers failure and the automatic fallback, and both domains still return 200. After upgrading to Workers Paid, re-running `--mode both` moves the primary domain onto the container and logs a containers success.
 
 **Caveats** — Worker custom domains must be bare hostnames, never `domain/*`. A `managed by Workers` DNS message means the record is already owned by the custom domain and needs no manual change. The Dockerfile must sit at the **repository root**, because wrangler uses its directory as the build context.
+
+### 7. Host the game from your own machine with Cloudflare Tunnel
+
+**Prerequisites** — the game runs locally (`http://localhost:3107/health` returns `{"ok":true,...}`); `cloudflared --version` works; the `hongmaple.top` zone belongs to your Cloudflare account; one browser login for the first setup.
+
+**Commands** — one-off: `cloudflared tunnel login`, `cloudflared tunnel create maple-strike` (note the tunnel ID), `cloudflared tunnel route dns maple-strike blacksite-game.hongmaple.top`. Then keep two processes alive: `node server/standalone.mjs`, and `cloudflared tunnel --config "<project-root>/deploy/cloudflared.yml" run maple-strike`.
+
+**Expected result** — four `Registered tunnel connection` lines in the tunnel log (a lone `Starting tunnel` is not enough); `https://blacksite-game.hongmaple.top/health` returns `{"ok":true,...}`; `https://blacksite-game.hongmaple.top/src/boot-screen.js` returns **200**, which is what proves the build is current rather than the old origin; a real match then negotiates `/ws/duel/<id>` with 101 Switching Protocols and 30 Hz sync.
+
+**Caveats** — the tunnel dials **outbound**, so no public IP, port forwarding or inbound firewall rule is needed and local ports stay unexposed. Closing the window kills the tunnel and the edge starts returning 502; for anything long-lived install it as a Windows service or a scheduled task (see `DEPLOY.md` 5.2). A hostname cannot be owned by a Worker custom domain and a tunnel at the same time — remove the Worker's Domains & Routes first. `%USERPROFILE%\.cloudflared\<tunnel-id>.json` holds the private key and must never be committed; the shipped `deploy/cloudflared.yml` deliberately omits `credentials-file`. Moving the primary domain onto the tunnel also drops `GET /stats`, because the PV counter lives in the Worker's KV namespace.

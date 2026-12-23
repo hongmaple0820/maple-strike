@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="./site.css" />
   <!-- 51.LA 站点统计（同步引入，放在 </head> 前优先加载） -->
   <script charset="UTF-8" id="LA_COLLECT" src="//sdk.51.la/js-sdk-pro.min.js"></script>
-  <script>LA.init({id:"LPRaWvgkgVDYVccb",ck:"LPRaWvgkgVDYVccb",autoTrack:true,hashMode:true})</script>
+  <script>if(window.LA&&typeof LA.init==="function"){LA.init({id:"LPRaWvgkgVDYVccb",ck:"LPRaWvgkgVDYVccb",autoTrack:true,hashMode:true})}</script>
 </head>
 <body id="top">
   <div class="topbar" id="topbar" hidden>
@@ -22,37 +22,104 @@
     </div>
   </div>
 
+  <!-- 全站搜索：空壳骨架，文案与索引由 search.js 注入 -->
+  <div class="search-overlay" id="searchOverlay" hidden>
+    <div class="search-panel" role="dialog" aria-modal="true" aria-labelledby="searchTitle">
+      <div class="search-bar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.6-3.6" /></svg>
+        <h2 class="sr-only" id="searchTitle">全站搜索</h2>
+        <input id="searchInput" type="search" autocomplete="off" spellcheck="false" placeholder="搜索文档、玩法、武器、版本…" aria-label="全站搜索" />
+        <button class="search-close" id="searchClose" type="button" aria-label="关闭搜索">Esc</button>
+      </div>
+      <div class="search-meta"><span id="searchHint"></span><span id="searchCount"></span></div>
+      <ul class="search-results" id="searchResults" role="listbox" aria-label="搜索结果"></ul>
+      <p class="search-empty" id="searchEmpty" hidden></p>
+      <div class="search-foot" id="searchFoot"></div>
+    </div>
+  </div>
+
   <header class="site-header">
     <div class="header-inner">
       <a class="brand" href="#top">
         <img class="brand-mark" src="./assets/logo.svg" alt="MapleStrike logo" />
         <span>MapleStrike</span>
-        <span class="ver" data-version>v2.0.4</span>
+        <span class="ver" data-version>v2.1.0</span>
       </a>
 
-      <nav class="nav">
-        <a href="#features" data-i18n="navFeatures">Features</a>
-        <a href="#arsenal" data-i18n="navArsenal">Arsenal</a>
-        <a href="#install" data-i18n="navInstall">Quick Start</a>
-        <a href="#protocol" data-i18n="navProtocol">Protocol</a>
-        <a href="#roadmap" data-i18n="navRoadmap">Roadmap</a>
-        <a href="#changelog" data-i18n="navChangelog">Changelog</a>
-        <a href="#community" data-i18n="navCommunity">Community</a>
-        <a href="./sponsor.html" data-i18n="navPartners">Partners</a>
-        <a href="#license" data-i18n="navLicense">License</a>
-        <a href="#sponsor" data-i18n="navSponsor">Support</a>
+      <nav class="nav" id="siteNav" aria-label="主导航">
+        <div class="nav-group">
+          <button class="nav-btn" id="ngProduct" type="button" aria-expanded="false" aria-haspopup="true" aria-controls="nmProduct">
+            <span data-nav="product">产品</span>
+            <svg class="nav-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+          </button>
+          <div class="nav-menu" id="nmProduct">
+            <a href="#features"><span data-nav="features">核心特性</span></a>
+            <a href="#arsenal"><span data-nav="arsenal">军械地图</span></a>
+            <a href="#install"><span data-nav="install">快速启动</span></a>
+          </div>
+        </div>
+        <div class="nav-group">
+          <button class="nav-btn" id="ngTech" type="button" aria-expanded="false" aria-haspopup="true" aria-controls="nmTech">
+            <span data-nav="tech">技术</span>
+            <svg class="nav-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+          </button>
+          <div class="nav-menu" id="nmTech">
+            <a href="#protocol"><span data-nav="protocol">协议与按键</span></a>
+            <a href="#community"><span data-nav="community">社区反馈</span></a>
+          </div>
+        </div>
+        <div class="nav-group">
+          <button class="nav-btn" id="ngReleases" type="button" aria-expanded="false" aria-haspopup="true" aria-controls="nmReleases">
+            <span data-nav="releases">版本</span>
+            <svg class="nav-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+          </button>
+          <div class="nav-menu" id="nmReleases">
+            <a href="#roadmap"><span data-nav="roadmap">更新路线图</span></a>
+            <a href="#changelog"><span data-nav="changelog">更新记录</span></a>
+          </div>
+        </div>
+        <div class="nav-group">
+          <button class="nav-btn" id="ngResources" type="button" aria-expanded="false" aria-haspopup="true" aria-controls="nmResources">
+            <span data-nav="resources">资源</span>
+            <svg class="nav-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+          </button>
+          <div class="nav-menu" id="nmResources">
+            <a href="./docs.html"><span data-nav="docsCenter">文档中心</span></a>
+            <a href="./sponsor.html"><span data-nav="partners">生态伙伴</span></a>
+            <a href="#sponsor"><span data-nav="support">支持项目</span></a>
+            <a href="#license"><span data-nav="license">开源协议</span></a>
+            <a href="https://github.com/hongmaple0820/maple-strike" target="_blank" rel="noopener"><span data-nav="repo">GitHub 仓库</span></a>
+          </div>
+        </div>
       </nav>
 
       <div class="controls">
+        <span class="hud-stats" id="siteHud" hidden>
+          <span class="hs-item"><b class="mono" data-hs="pv">—</b><i data-hs-lab="pv">PV</i></span>
+          <span class="hs-more">
+            <span class="hs-dot" aria-hidden="true">·</span>
+            <span class="hs-item"><b class="mono" data-hs="today">—</b><i data-hs-lab="today">今日</i></span>
+            <span class="hs-dot" aria-hidden="true">·</span>
+            <span class="hs-item"><b class="mono" data-hs="online">—</b><i data-hs-lab="online">在线</i></span>
+          </span>
+        </span>
+        <button class="btn-icon search-btn" id="searchBtn" type="button" aria-label="搜索全站" title="搜索全站">
+          <svg class="sb-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.6-3.6" /></svg>
+          <span class="sb-txt">搜索</span><kbd class="sb-kbd">/</kbd>
+        </button>
         <button class="btn-icon" id="langToggle" type="button" aria-label="Switch language">中文</button>
         <button class="btn-icon" id="themeToggle" type="button" aria-label="Toggle theme">
           <span class="theme-dark">☀</span><span class="theme-light">☾</span>
         </button>
-        <a class="btn btn-ghost" href="./docs.html" data-i18n="navDocs">Docs</a>
         <a class="btn btn-ghost" href="https://github.com/hongmaple0820/maple-strike" target="_blank" rel="noopener">GitHub</a>
+        <button class="btn-icon nav-toggle" id="navToggle" type="button" aria-expanded="false" aria-controls="siteNav" aria-label="打开导航" title="打开导航">
+          <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+        </button>
       </div>
     </div>
   </header>
+
+  <div class="nav-scrim" id="navScrim" hidden></div>
 
   <main>
     <section class="hero">
@@ -194,7 +261,7 @@
       <div class="wrap">
         <header class="section-head">
           <h2 data-i18n="communityTitle">Community &amp; live numbers</h2>
-          <p data-i18n="communitySub">Discussions, stars, downloads and page views are all read from real endpoints — nothing here is mocked.</p>
+          <p data-i18n="communitySub">Discussions, stars and downloads are read from real endpoints, and live page views run in the header HUD — nothing here is mocked.</p>
         </header>
         <div class="comm-grid">
           <article class="card">
@@ -210,7 +277,7 @@
           </article>
           <article class="card">
             <h3 data-i18n="commStatsTitle">Live numbers</h3>
-            <p class="stat-note" style="margin:6px 0 12px" data-i18n="commStatsSub">Page views come from a self-hosted Cloudflare Worker + KV counter; the rest from the GitHub public API.</p>
+            <p class="stat-note" style="margin:6px 0 12px" data-i18n="commStatsSub">Repository numbers below come from the GitHub public API. Page views (total / today / online) live in the header HUD on every page.</p>
             <ul class="stat-row" id="statRow"></ul>
             <p class="stat-note" id="statNote" style="display:none"></p>
           </article>
@@ -307,7 +374,7 @@
     <div class="wrap footer-inner">
       <span data-i18n="footerLeft">MapleStrike · Section 07 — Community License v1.0 · Author: 鸿枫 (hongmaple)</span>
       <span>
-        <span data-i18n="footerVersion">Version</span> <strong data-version>v2.0.4</strong>
+        <span data-i18n="footerVersion">Version</span> <strong data-version>v2.1.0</strong>
         · <a href="https://github.com/hongmaple0820/maple-strike/blob/master/LICENSE" target="_blank" rel="noopener">LICENSE</a>
         · <a href="https://github.com/hongmaple0820/maple-strike/blob/master/CONTRIBUTING.md" target="_blank" rel="noopener">CONTRIBUTING</a>
         · <a href="./docs.html" data-i18n="navDocs">Docs</a>
@@ -318,6 +385,9 @@
   </footer>
 
   <script src="./releases.js"></script>
+  <script src="./search.js"></script>
+  <script src="./nav.js"></script>
+  <script src="./stats-hud.js"></script>
   <script src="./site.js"></script>
   <script src="./community.js"></script>
   <script src="./banner.js"></script>

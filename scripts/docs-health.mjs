@@ -12,6 +12,15 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 const exists = (rel) => fs.existsSync(path.join(ROOT, rel));
 
+/** 本地机器托管（Cloudflare Tunnel）配置的硬契约：隧道 ID、ingress、保活、404 兜底 */
+export const TUNNEL_CONTRACT = [
+  '^tunnel: [0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
+  'hostname: blacksite-game\\.hongmaple\\.top',
+  'service: http://127\\.0\\.0\\.1:3107',
+  'tcpKeepAlive: 30s',
+  'http_status:404',
+];
+
 export function checkContract(label, text, patterns) {
   const missing = patterns.filter((p) => !new RegExp(p, 'm').test(String(text || '')));
   if (missing.length) {
@@ -141,16 +150,18 @@ export function collectChecks() {
   results.push({ label: '版本同步', checked: 4 });
 
   // R8–R10：站内文档中心（Tutorials / FAQ）+ 社区反馈（GitHub Issues）+ 真实访问统计
-  for (const rel of [
+  const DOC_FILES = [
     'TUTORIALS.md', 'FAQ.md',
     'docs/docs.html', 'docs/docs.js', 'docs/community.js',
-    'docs/sponsor.html', 'docs/sponsor.js', 'docs/banner.js',
+    'docs/sponsor.html', 'docs/sponsor.js', 'docs/banner.js', 'docs/search.js', 'docs/nav.js',
+    'docs/stats-hud.js',
     'scripts/sync-docs-content.mjs',
     ...DOC_SOURCES.map((d) => `docs/content/${d.target}`),
-  ]) {
+  ];
+  for (const rel of DOC_FILES) {
     if (!exists(rel)) throw new Error(`缺少文档/社区文件: ${rel}`);
   }
-  results.push({ label: '文档与社区文件清单', checked: 9 + DOC_SOURCES.length });
+  results.push({ label: '文档与社区文件清单', checked: DOC_FILES.length });
 
   assertDocsSynced();
   results.push({ label: '站内文档同步（docs/content 与仓库根一致）', checked: DOC_SOURCES.length });
@@ -187,7 +198,7 @@ export function collectChecks() {
 
   // 访问统计：自建 Worker 计数器 + KV 绑定必须在两份 wrangler 配置里都声明
   results.push(checkContract('game-worker/worker.mjs 统计端点', read('game-worker/worker.mjs'), [
-    '/stats', 'MAPLESTRIKE_STATS', 'Access-Control-Allow-Origin',
+    '/stats', 'MAPLESTRIKE_STATS', 'Access-Control-Allow-Origin', 'resolveOnline', 'online',
   ]));
   for (const rel of ['game-worker/wrangler.proxy.jsonc', 'game-worker/wrangler.containers.jsonc']) {
     checkContract(rel, read(rel), ['kv_namespaces', 'MAPLESTRIKE_STATS']);
@@ -195,10 +206,23 @@ export function collectChecks() {
   results.push({ label: 'KV 计数器绑定', checked: 2 });
 
   const deployMd = read('DEPLOY.md');
-  for (const domain of ['strike.hongmaple.top', 'blacksite.hongmaple.top']) {
+  for (const domain of ['strike.hongmaple.top', 'blacksite.hongmaple.top', 'blacksite-game.hongmaple.top']) {
     if (!deployMd.includes(domain)) throw new Error(`DEPLOY.md 缺少域名说明: ${domain}`);
   }
-  results.push({ label: 'DEPLOY.md 域名', checked: 2 });
+  results.push({ label: 'DEPLOY.md 域名', checked: 3 });
+
+  /* ---------------- 本地机器托管（Cloudflare Tunnel）---------------- */
+  // 配置必须能被别人直接复用：隧道 ID 与 ingress 在，凭据路径不能在
+  // （凭据文件是本机私钥，绝对路径还会把本机用户名写进公开仓库）
+  const tunnelCfg = read('deploy/cloudflared.yml');
+  results.push(checkContract('deploy/cloudflared.yml 隧道托管', tunnelCfg, TUNNEL_CONTRACT));
+  if (/^\s*credentials-file:/m.test(tunnelCfg)) {
+    throw new Error('deploy/cloudflared.yml 写死了 credentials-file：私钥与本机路径不应进仓库');
+  }
+  for (const kw of ['service install', 'Registered tunnel connection', 'deploy/cloudflared.yml']) {
+    if (!deployMd.includes(kw)) throw new Error(`DEPLOY.md 缺少隧道托管说明: ${kw}`);
+  }
+  results.push({ label: '隧道托管文档契约', checked: 3 });
 
   /* ---------------- 生态伙伴（赞助商）---------------- */
   // 硬约束：披露声明、外链 sponsored 标注、接入步骤、边界说明一个都不能少，
@@ -228,11 +252,94 @@ export function collectChecks() {
   }
   results.push({ label: '页顶横幅三页接入', checked: 3 });
 
+  /* ---------------- 全站搜索 ---------------- */
+  // 索引来自静态入口 + 站内 Markdown，改文案/改结构时不能把深链与双语同步弄丢
+  results.push(checkContract('docs/search.js 全站搜索', read('docs/search.js'), [
+    'MapleSearch', 'buildIndex', 'splitMarkdown', 'docs\\.html\\?h=',
+    'maplestrike\\.site\\.lang', 'Escape', 'aria-label', 'content/',
+  ]));
+  for (const rel of ['docs/index.html', 'docs/docs.html', 'docs/sponsor.html']) {
+    checkContract(`${rel} 搜索骨架`, read(rel), [
+      'id="searchBtn"', 'id="searchOverlay"', 'id="searchInput"', 'id="searchResults"',
+      'id="searchEmpty"', 'id="searchClose"', 'search\\.js', 'role="dialog"',
+    ]);
+  }
+  results.push({ label: '全站搜索三页接入', checked: 3 });
+
+  for (const rel of ['docs/site.js', 'docs/docs.js', 'docs/sponsor.js']) {
+    checkContract(`${rel} 搜索语言同步`, read(rel), ['MapleSearch\\.setLang']);
+  }
+  results.push({ label: '搜索语言同步', checked: 3 });
+
+  // 顶部导航：一级分组 + 二级下拉 + 窄屏抽屉，任何一项缺失都会让菜单在小屏彻底消失
+  results.push(checkContract('docs/nav.js 分组与抽屉', read('docs/nav.js'), [
+    'MapleNav', 'setLang', 'aria-expanded', 'nav-menu', 'matchMedia',
+    '\\(min-width: 1081px\\)', '--nav-top', 'Escape', 'is-open',
+  ]));
+  // 首页与文档页用分组下拉，伙伴页链接少（6 条）保持一级平铺
+  for (const rel of ['docs/index.html', 'docs/docs.html']) {
+    checkContract(`${rel} 导航骨架`, read(rel), [
+      'id="siteNav"', 'id="navToggle"', 'id="navScrim"', 'class="nav-group"',
+      'aria-haspopup="true"', 'nav\\.js',
+    ]);
+  }
+  checkContract('docs/sponsor.html 导航骨架', read('docs/sponsor.html'), [
+    'id="siteNav"', 'id="navToggle"', 'id="navScrim"', 'nav\\.js',
+  ]);
+  results.push({ label: '顶部导航三页接入', checked: 3 });
+
+  for (const rel of ['docs/site.js', 'docs/docs.js', 'docs/sponsor.js']) {
+    checkContract(`${rel} 导航语言同步`, read(rel), ['MapleNav\\.setLang']);
+  }
+  results.push({ label: '导航语言同步', checked: 3 });
+
+  // 窄屏不得再出现「导航整块 display:none 却没有替代入口」的老写法
+  const siteCss = read('docs/site.css');
+  const cssNoMedia = siteCss.replace(/@media[^{]*\{[\s\S]*?\n\}/g, '');
+  if (/\.nav\s*\{\s*display:\s*none/.test(cssNoMedia))
+    throw new Error('docs/site.css 里仍有裸的 .nav{display:none}，窄屏会丢掉整个菜单');
+  if (!/\.nav\.is-open\s*\{\s*display:\s*flex/.test(siteCss))
+    throw new Error('docs/site.css 缺少 .nav.is-open 抽屉展开规则，汉堡按钮点了会没反应');
+  results.push({ label: '窄屏导航抽屉样式', checked: 2 });
+
+  // 访问统计 HUD：官网页头一条、游戏 HUD 一行，数字全部来自自建计数器，取不到就收起
+  results.push(checkContract('docs/stats-hud.js 页头统计', read('docs/stats-hud.js'), [
+    'MapleStats', 'siteHud', 'blacksite\\.hongmaple\\.top/stats', 'sessionStorage',
+    'setLang', '1080px', 'online',
+  ]));
+  for (const rel of ['docs/index.html', 'docs/docs.html', 'docs/sponsor.html']) {
+    checkContract(`${rel} 统计 HUD 骨架`, read(rel), [
+      'id="siteHud"', 'data-hs="pv"', 'data-hs="today"', 'data-hs="online"', 'stats-hud\\.js',
+    ]);
+  }
+  results.push({ label: '页头统计三页接入', checked: 3 });
+  for (const rel of ['docs/site.js', 'docs/docs.js', 'docs/sponsor.js']) {
+    checkContract(`${rel} 统计语言同步`, read(rel), ['MapleStats\\.setLang']);
+  }
+  results.push({ label: '统计语言同步', checked: 3 });
+
+  results.push(checkContract('index.html 游戏 HUD 统计', read('index.html'), [
+    'id="statLine"', 'class="statline mono"', 'data-stat-line',
+    'id="lobbyStatLine"', 'class="rankmeta mono statline-lobby"',
+    'statline-lobby{color', 'if\\(window\\.LA&&typeof LA\\.init==="function"\\)',
+  ]));
+  results.push(checkContract('src/site-stats.js 游戏统计', read('src/site-stats.js'), [
+    'STATS_URL', '/stats', 'statsUrl', 'sessionStorage', 'statsLine', 'mountSiteStats',
+    'querySelectorAll\\(.\\[data-stat-line\\].\\)', 'MapleGameStats', 'online',
+  ]));
+  results.push(checkContract('src/main.js 统计接线', read('src/main.js'), [
+    "from './site-stats.js'", 'mountSiteStats\\(\\)', 'renderSiteStats\\(\\)',
+  ]));
+  const zhSrc = read('src/ui/zh.js');
+  if ((zhSrc.match(/statsLine:/g) || []).length !== 2)
+    throw new Error('src/ui/zh.js 的 ZH / EN 词典都要有 statsLine，否则切语言后 HUD 会露出 key');
+  results.push({ label: '游戏统计双语词典', checked: 1 });
+
   results.push(checkContract('docs/site.js 伙伴区块', read('docs/site.js'), [
     'navPartners', 'partnerBadge', 'partnerDisclose', 'MapleBanner\\.setLang',
   ]));
   results.push(checkContract('docs/index.html 伙伴区块', site, [
-    'sponsor\\.html', 'partner-card', 'partnerDisclose', 'navPartners',
+    'sponsor\\.html', 'partner-card', 'partnerDisclose', 'data-nav="partners"',
   ]));
 
   // 三份 README 都要有推荐章节 + 披露 + 链接（多语言仓库，缺一份就不算一致）

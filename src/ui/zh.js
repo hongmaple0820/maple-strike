@@ -23,6 +23,8 @@ export const ZH = Object.freeze({
   ammunition: '弹药',
   fireMode: '全自动 · 850 发/分',
   fps: '{fps} 帧/秒 · {draws} 次绘制 · {quality}',
+  statsLine: '访问 {pv} · 今日 {today} · 在线 {online}',
+  statsTitle: '站点访问统计：累计 PV / 今日 PV / 当前在线会话，来自自建计数器',
   quality: '画质',
   qLow: '低', qHigh: '高', qUltra: '极高',
 
@@ -319,6 +321,8 @@ export const EN = Object.freeze({
   ammunition: 'AMMO',
   fireMode: 'FULL-AUTO · 850 RPM',
   fps: '{fps} FPS · {draws} draws · {quality}',
+  statsLine: 'VISITS {pv} · TODAY {today} · ONLINE {online}',
+  statsTitle: 'Site traffic: total PV / today PV / live sessions, from the self-hosted counter',
   quality: 'Quality',
   qLow: 'LOW', qHigh: 'HIGH', qUltra: 'ULTRA',
   bootRenderer: 'Initializing WebGL renderer…',

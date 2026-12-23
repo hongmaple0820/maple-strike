@@ -127,6 +127,9 @@
   #objective{position:absolute;top:28px;left:50%;transform:translateX(-50%);text-align:center}
   #objective .main{font-size:11px;letter-spacing:.14em;margin-top:4px;color:var(--ink)}
   #objective .sub{font-size:9px;letter-spacing:.14em;color:var(--accent);margin-top:4px}
+  /* HUD 站内统计：访问 / 今日 / 在线。拿不到数据时整行 hidden，不留空壳 */
+  #objective .statline{font-size:9px;letter-spacing:.1em;color:rgba(232,233,230,.42);margin-top:5px}
+  #objective .statline[hidden]{display:none}
 
   /* 动态实时罗盘 + 敌方方位点 */
   #compass{position:absolute;top:0;left:50%;transform:translateX(-50%);width:360px;height:24px;
@@ -240,6 +243,10 @@
   #pausescreen{background:radial-gradient(ellipse at 50% 45%,rgba(6,9,12,.42),rgba(4,6,9,.72));backdrop-filter:blur(3px)}
   .screen.on{display:flex}
   .frame{width:min(920px,92vw);padding:22px 0}
+  /* flex 居中 + overflow:auto 的老坑：内容比容器高时，上沿会被切到视口外且滚不上去
+     （1366×768 这类矮屏上，大厅顶栏的段位 / 等级 / 统计整行都会消失）。
+     用 auto 外边距接管居中——有富余时照旧居中，溢出时 auto 退化为 0，顶栏不再被削 */
+  .screen>.frame{margin:auto}
 
   /* 顶部竞技场导航栏（闭环入口：生涯 / 天梯 / 设置） */
   .topbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;
@@ -248,6 +255,13 @@
   .rankbadge{padding:3px 9px;border:1px solid rgba(224,164,88,.55);background:rgba(224,164,88,.12);
     color:var(--accent);font-weight:600}
   .rankmeta{color:var(--dim)}
+  /* 大厅顶栏的站内统计：与 Lv./Elo 同量级但更低对比，左侧细分隔避免糊成一句 */
+  .statline-lobby{color:rgba(232,233,230,.42);padding-left:10px;border-left:1px solid var(--hair)}
+  .statline-lobby[hidden]{display:none}
+  @media (max-width:560px){
+    /* 窄屏顶栏本来就换行，竖分隔线会悬在行首，直接去掉只留间距 */
+    .statline-lobby{padding-left:0;border-left:0}
+  }
   .navbtns{display:flex;gap:8px;flex-wrap:wrap}
   /* 更新按钮的红点独立成伪元素，避免语言切换覆盖按钮文字时丢失 */
   #openUpdates{position:relative}
@@ -668,7 +682,7 @@
 </script>
 <!-- 51.LA 站点统计（同步引入，放在 </head> 前优先加载） -->
 <script charset="UTF-8" id="LA_COLLECT" src="//sdk.51.la/js-sdk-pro.min.js"></script>
-<script>LA.init({id:"LPRaWvgkgVDYVccb",ck:"LPRaWvgkgVDYVccb",autoTrack:true,hashMode:true})</script>
+<script>if(window.LA&&typeof LA.init==="function"){LA.init({id:"LPRaWvgkgVDYVccb",ck:"LPRaWvgkgVDYVccb",autoTrack:true,hashMode:true})}</script>
 </head>
 <body>
 <!-- 开机加载屏：骨架屏 + 进度 + 阶段清单，可跳过。HTML 里先渲染，早于 three.js 加载即出现 -->
@@ -733,6 +747,7 @@
     <div class="lbl" id="objKicker">任务 // 01</div>
     <div class="main mono" id="objtext">清除敌方哨戒无人机 — 0 / 6</div>
     <div class="sub" id="objsub">枫击 · 第七区 · 服务院 · 18:42</div>
+    <div class="statline mono" id="statLine" data-stat-line hidden></div>
     <div id="bossHud">
       <div class="bhrow"><span id="bossName">★ 指挥官</span><span class="mono" id="bossHpText">300</span></div>
       <div class="bshield"><i id="bossShieldBar"></i></div>
@@ -871,6 +886,7 @@
           <span class="rankbadge" id="lobbyRank">青铜</span>
           <span class="mono" id="lobbyCallsign">特工</span>
           <span class="rankmeta mono" id="lobbyStats">Lv.1 · Elo 1000</span>
+          <span class="rankmeta mono statline-lobby" id="lobbyStatLine" data-stat-line hidden></span>
         </div>
         <div class="navbtns">
           <button id="openArmory">涂装勋章</button>
