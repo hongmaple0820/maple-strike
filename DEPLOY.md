@@ -8,9 +8,9 @@
 | --- | --- | --- |
 | 官网主站 | **https://strike.hongmaple.top/** | Cloudflare Pages 直接部署 + 自定义域名 |
 | 官网镜像 | https://hongmaple0820.github.io/maple-strike/ | GitHub Pages（`docs/`） |
-| 游戏主站 | **https://blacksite.hongmaple.top/** | 期望 Cloudflare Containers；当前实际由 Worker 反代承载（`/health` 返回 `"mode":"proxy"`）。反代源站是旧构建，**不含最新前端**，见 5.2 |
-| 游戏反代备用 | https://blacksite-proxy.hongmaple.top/ | 同一个 Worker 的第二个域名 → 同一旧版源站 |
-| 游戏隧道站点（最新构建） | **https://blacksite-game.hongmaple.top/** | 本机 `node server/standalone.mjs` + Cloudflare Tunnel（隧道 `maple-strike`），见 5.2 |
+| 游戏主站 | **https://blacksite.hongmaple.top/** | 2026-12-24 起由本机 `node server/standalone.mjs` + Cloudflare Tunnel（隧道 `maple-strike`）承载，直接跑最新构建（`/health` 返回 `{"ok":true,"app":"maple-strike"}`，无 `"mode":"proxy"`），见 5.2 |
+| 游戏反代备用 | https://blacksite-proxy.hongmaple.top/ | Worker 自定义域（`mode=proxy`）保留作回退通道，源站是旧构建，不含最新前端 |
+| 游戏隧道子域 | **https://blacksite-game.hongmaple.top/** | 同一隧道 `maple-strike` 的第二个 hostname，与主域同源同构建，保留给旧书签 |
 | 旧版游戏链接（兼容保留） | https://blacksite-07-fps.app.workbuddy.host/?sharecode=NVELN74NY2 | WorkBuddy 应用托管；仍在线但内容停在旧版本，正是上面反代的源站 |
 | 已删除的应用域名 | ~~https://blacksite-07-fps-07637.app.workbuddy.host/~~ | 应用已删除，现返回 403；绑定文件 `wbapp_ET9KGzPXoaZ1Xp4eoZ2HZh` 不可再发布，见第八章 |
 
@@ -100,7 +100,7 @@ CI 工作流：`.github/workflows/ci.yml`（语法、门禁、快路径与协议
 | `proxy` | Node 服务仍在 WorkBuddy 托管源站，Worker 只做反代 | 免费、不改业务代码、WebSocket 透传、秒级回滚 | 源站必须保留；**源站是旧构建时前端也跟着旧** |
 | `containers` | Node 服务打成镜像跑在 Cloudflare Containers | 真正托管在 Cloudflare、源站可下线 | 需 Containers 额度与 Docker；首次冷启动需数分钟 |
 | `both` | Containers 绑主域，反代绑 `blacksite-proxy.hongmaple.top` | 主备并存，可随时切 CNAME 回滚 | 两套 Worker 同时维护；无 Workers Paid 时 Containers 会失败 |
-| `tunnel` | Node 服务跑在**自己的机器**，`cloudflared` 出站连到 Cloudflare 边缘 | 全免费、无公网 IP / 无需端口映射、WebSocket 直通、想上哪个构建就上哪个 | 机器必须常开；`/stats` 的 PV 会丢（计数在 Worker 的 KV 里）；换构建要重启本机服务 |
+| `tunnel` | Node 服务跑在**自己的机器**，`cloudflared` 出站连到 Cloudflare 边缘 | 全免费、无公网 IP / 无需端口映射、WebSocket 直通、想上哪个构建就上哪个 | 机器必须常开；换构建要重启本机服务 |
 
 Worker 源码 `game-worker/worker.mjs` 同时支持 `MODE=proxy` / `MODE=container`；`/health` 作为 readiness 探针（本地 `server/standalone.mjs` 已提供）。切换主备只需把 `blacksite.hongmaple.top` 的 CNAME 改指到备用 Worker 的 workers.dev 子域。
 
@@ -118,7 +118,7 @@ Worker 源码 `game-worker/worker.mjs` 同时支持 `MODE=proxy` / `MODE=contain
 
 ### 5.2 `tunnel` 模式：本地机器托管（Cloudflare Tunnel）
 
-当 Containers 用不了（没开通 Workers Paid / 本机 Docker 没起 / 源站已下线），而主域还在跑旧构建时，最省事的做法是**让本机自己当源站**，用 Cloudflare Tunnel 把流量打进来。这条通道已经跑通并验证过 WebSocket 对局，现用域名是 `blacksite-game.hongmaple.top`。
+当 Containers 用不了（没开通 Workers Paid / 本机 Docker 没起 / 源站已下线），而主域还在跑旧构建时，最省事的做法是**让本机自己当源站**，用 Cloudflare Tunnel 把流量打进来。这条通道已经跑通并验证过 WebSocket 对局：2026-12-24 起主域 `blacksite.hongmaple.top` 与子域 `blacksite-game.hongmaple.top` 都由隧道承载（同一 ingress 两条 hostname，同源 `127.0.0.1:3107`）。
 
 **原理**：`cloudflared` 从本机**主动出站**向 Cloudflare 边缘建立 4 条长连（优先 QUIC，失败自动退 HTTP/2），边缘收到该域名的 HTTPS / WSS 请求后沿这条连接回送到 `127.0.0.1:3107`。所以：
 
@@ -131,6 +131,11 @@ Worker 源码 `game-worker/worker.mjs` 同时支持 `MODE=proxy` / `MODE=contain
 ```yaml
 tunnel: <你的隧道ID>
 ingress:
+  - hostname: blacksite.hongmaple.top
+    service: http://127.0.0.1:3107
+    originRequest:
+      connectTimeout: 30s
+      tcpKeepAlive: 30s
   - hostname: blacksite-game.hongmaple.top
     service: http://127.0.0.1:3107
     originRequest:
@@ -187,19 +192,29 @@ schtasks /Create /TN "MapleStrike Tunnel" /SC ONSTART /RU SYSTEM /RL HIGHEST /F 
 **验收**：
 
 ```powershell
-curl.exe -I https://blacksite-game.hongmaple.top/
-curl.exe https://blacksite-game.hongmaple.top/health          # {"ok":true,...}
-curl.exe -I https://blacksite-game.hongmaple.top/src/boot-screen.js   # 200 才说明是最新构建
+curl.exe -I https://blacksite.hongmaple.top/
+curl.exe https://blacksite.hongmaple.top/health            # {"ok":true,"app":"maple-strike",...}，无 "mode":"proxy" 才是隧道
+curl.exe -I https://blacksite.hongmaple.top/src/boot-screen.js   # 200 才说明是最新构建
+curl.exe https://blacksite-game.hongmaple.top/health       # 同一隧道的备用 hostname
 ```
 
-再开一次对局，`/ws/duel/<id>` 能拿到 101 Switching Protocols、画面 30Hz 同步，即 WebSocket 也通了。
+`/health` 返回带 `"app":"maple-strike"` 且**没有** `"mode":"proxy"`，说明流量走的是隧道 + 本机 `server/standalone.mjs`（最新构建）；仍返回 `"mode":"proxy"` 则说明还停在 Worker 反代（旧构建）。
 
-**接管主域的步骤与代价**（什么时候切、切之前必须做什么）：
+再开一次对局，`/ws/duel/<id>` 能拿到 101 Switching Protocols、画面 30Hz 同步，即 WebSocket 也通了；没房间时 `wss://…/ws/duel/ping-test` 返回 `403 Forbidden`（与 `http://127.0.0.1:3107/ws/duel/ping-test` 一致）也说明 upgrade 已透传到网关。
 
-1. 先在 Cloudflare 删除 `blacksite.hongmaple.top` 的 Worker 自定义域（Workers → 对应 Worker → Settings → Domains & Routes → Remove）。同一主机名不能同时被 Worker 自定义域和隧道占用。
-2. 改 `deploy/cloudflared.yml` 里的 `hostname` 为 `blacksite.hongmaple.top`，重启隧道进程。
-3. `curl.exe -I https://blacksite.hongmaple.top/health` 复核，再跑一次对局确认 WSS。
-4. **已知代价**：`GET /stats` 的 PV 计数由 Worker + KV（`MAPLESTRIKE_STATS`）实现，主域直连隧道后这个端点就没了。方案是保留一个 Worker 域名（如 `stats.hongmaple.top`）只做统计，把 `docs/community.js` 里的统计地址改指过去；不处理则页面降级为「不显示访问量」。
+**主域接管（已于 2026-12-24 执行，步骤留作回退/复现参考）**：
+
+1. 先在 Cloudflare 删除 `blacksite.hongmaple.top` 的 Worker 自定义域（Workers → 对应 Worker → Settings → Domains & Routes → Remove）。同一主机名不能同时被 Worker 自定义域和隧道占用。当时用 API 完成：`DELETE /accounts/{account_id}/workers/domains/{domain_id}`。
+2. 在 `deploy/cloudflared.yml` 的 ingress 里加 `- hostname: blacksite.hongmaple.top` → `http://127.0.0.1:3107`，重启隧道进程。
+3. 幂等写 CNAME：`cloudflared.exe tunnel route dns maple-strike blacksite.hongmaple.top`（需 `%USERPROFILE%\.cloudflared\cert.pem`；直连 API 失败时用 `HTTPS_PROXY=http://127.0.0.1:7897` 指定本机代理再跑）。
+4. 复核：`curl.exe https://blacksite.hongmaple.top/health` 不再带 `"mode":"proxy"`；`/src/boot-screen.js` 200；`wss://…/ws/duel/<id>` 能完成对局。
+5. **已知代价与已解决项**：`GET /stats` 在隧道模式下由 `server/standalone.mjs` 直接提供（纯读，只报在线 WS 会话数）；PV/UV/今日 早就迁到共享计数 Worker（`stats.hongmaple.top`），不依赖主域的 Worker 路由。
+6. **本机代理 TUN 的坑（2026-12-24 实际踩到）**：本机开着 FlClash（TUN 接管默认路由 + Fake-IP DNS）时，`cloudflared` 到 Cloudflare 边缘 `198.41.192.0/24`、`198.41.200.0/24:7844` 的连接会被 TUN 规则劫持，日志表现为 `TLS handshake with edge error: EOF`、外网 502/1033。修法是让这两段绕过 TUN 直连，并固定 `--protocol http2`：
+   ```powershell
+   New-NetRoute -DestinationPrefix '198.41.192.0/24' -InterfaceIndex 11 -NextHop 192.168.1.1 -RouteMetric 1 -PolicyStore PersistentStore
+   New-NetRoute -DestinationPrefix '198.41.200.0/24' -InterfaceIndex 11 -NextHop 192.168.1.1 -RouteMetric 1 -PolicyStore PersistentStore
+   ```
+   （`InterfaceIndex`/`NextHop` 换成当前物理网卡的索引与网关；持久化后重启仍生效。）若不想加系统路由，可在 FlClash 的覆写脚本里把这些网段加入 `tun.route-exclude-address` 并加 `PROCESS-NAME,cloudflared.exe,DIRECT` 规则后在 GUI 里重新应用。
 
 ## 六、验收清单
 
@@ -208,19 +223,18 @@ curl.exe -I https://blacksite-game.hongmaple.top/src/boot-screen.js   # 200 才�
 curl.exe -I https://strike.hongmaple.top/
 curl.exe -I https://hongmaple0820.github.io/maple-strike/
 
-# 游戏主站与备用
+# 游戏主站与备用（主域与隧道子域现在都走隧道最新构建）
 curl.exe https://blacksite.hongmaple.top/health
 curl.exe https://blacksite.hongmaple.top/agent
-curl.exe https://blacksite-proxy.hongmaple.top/health
-
-# 本地隧道站点（本机托管，最新构建走这里）
-curl.exe https://blacksite-game.hongmaple.top/health
+curl.exe https://blacksite.hongmaple.top/stats
+curl.exe -I https://blacksite.hongmaple.top/src/boot-screen.js
 curl.exe -I https://blacksite-game.hongmaple.top/src/boot-screen.js
+curl.exe https://blacksite-proxy.hongmaple.top/health
 ```
 
-要求：官网两个地址均 200；游戏 `/health` 返回 `{"ok":true,...}`，`/agent` 返回 `section07.agent.v1` 协议说明；浏览器首屏出图、大厅速配、`/g/<id>` 观战、`/ws/duel/<id>` 长连均正常；控制台零 JS 报错。
+要求：官网两个地址均 200；游戏 `/health` 返回 `{"ok":true,...}`（主域与隧道子域都应**不带** `"mode":"proxy"`），`/agent` 返回 `section07.agent.v1` 协议说明；浏览器首屏出图、大厅速配、`/g/<id>` 观战、`/ws/duel/<id>` 长连均正常；控制台零 JS 报错。
 
-> 三个游戏域名可能跑着**不同构建**：`/health` 只能证明进程活着，证明「是不是最新前端」要看新资源能否取到（例如 `/src/boot-screen.js` 必须 200）。主域当前是旧构建，别拿它验证新功能。
+> 游戏域名可能跑着**不同构建**：`/health` 只能证明进程活着，证明「是不是最新前端」要看新资源能否取到（例如 `/src/boot-screen.js` 必须 200）。2026-12-24 起主域与隧道子域同源（最新构建）；仅 `blacksite-proxy.hongmaple.top` 仍是 Worker 反代 + 旧源站。
 
 ### 6.1 站内文档与访问统计
 
@@ -231,11 +245,12 @@ curl.exe -I https://strike.hongmaple.top/docs.js
 curl.exe -I https://strike.hongmaple.top/community.js
 curl.exe -I https://strike.hongmaple.top/content/tutorials.md
 
-# 访问统计（每次调用 PV +1，返回真实计数）
+# 访问统计：共享计数 Worker 纯读快照 + 游戏在线只读端点（详见 6.5）
+curl.exe --compressed "https://stats.hongmaple.top/api/stats?site=maple-strike"
 curl.exe https://blacksite.hongmaple.top/stats
 ```
 
-要求：`/docs` 与 `content/*.md` 均 200；`/stats` 返回 `{"ok":true,"pv":N,"today":N,"day":"YYYY-MM-DD"}` 且连续两次调用 `pv` 递增。若返回 `{"ok":false,"degraded":true}`，说明 Worker 未绑定 KV（见故障表）。
+要求：`/docs` 与 `content/*.md` 均 200；共享 Worker 的 `/api/stats?site=maple-strike` 返回 200 且 `site` 正确（`pv / uv / todayPv / todayUv / online / onlineCapped / heartbeat`）；游戏 `/stats` 只读，返回 `{ ok, online }`（WS 会话数），连续两次调用 `online` 不变且不再带 `pv` / `today`。
 
 - **内容源唯一**：仓库根 `TUTORIALS.md` / `FAQ.md` / `ROADMAP.md` / `CHANGELOG.md` 是唯一源，`docs/content/*.md` 是生成物。改内容只改源文件，然后执行下面任一方式同步，**不要手改 `docs/content/`**：
 
@@ -327,11 +342,19 @@ curl.exe -s https://strike.hongmaple.top/sponsor.html | Select-String 'id="navSc
 
 ### 6.5 访问统计 HUD（页头 + 游戏内）
 
-数字只有一个来源：自建的 `GET /stats`。官网三页的页头胶囊、游戏内两处统计行（大厅顶栏 + 战斗 HUD）都读它，页脚与社区区块不再显示统计数字。
+统计来自**自建的多站点共享计数 Worker** `https://stats.hongmaple.top`（一个 Worker + 一个 KV 给多个项目分账，**不是**给静态站加后端，静态站仍是纯静态）；不要另建 Worker，也不要接第三方计数脚本（Vercount / GA / busuanli 等）。两站分开记账：官网 `site=maple-strike`，游戏 `site=maple-strike-game`。
 
 ```powershell
-# 端点是否活着、字段是否齐全（pv / today / day / online）
-curl.exe -s https://blacksite.hongmaple.top/stats
+# 站点白名单（sites 必须含 maple-strike 与 maple-strike-game）
+curl.exe --compressed https://stats.hongmaple.top/api/health
+# 纯读快照（200 且 site 正确，字段含 pv / uv / todayPv / todayUv / online / onlineCapped / heartbeat）
+curl.exe --compressed "https://stats.hongmaple.top/api/stats?site=maple-strike"
+# 未知站点：400 unknown_site，且不写任何 KV 键
+curl.exe --compressed "https://stats.hongmaple.top/api/stats?site=nope"
+# 合法来源回显 ACAO / 非法来源没有 ACAO / 预检 204
+curl.exe -s -D - -o NUL -H "Origin: https://strike.hongmaple.top" "https://stats.hongmaple.top/api/stats?site=maple-strike"
+curl.exe -s -D - -o NUL -H "Origin: https://evil.example" "https://stats.hongmaple.top/api/stats?site=maple-strike"
+curl.exe -s -D - -o NUL -X OPTIONS -H "Origin: http://localhost:8902" "https://stats.hongmaple.top/api/hit?site=maple-strike"
 # 官网的 HUD 骨架与脚本
 curl.exe -s https://strike.hongmaple.top/ | Select-String 'id="siteHud"'
 curl.exe -s https://strike.hongmaple.top/ | Select-String 'stats-hud.js'
@@ -340,19 +363,27 @@ curl.exe -s https://blacksite.hongmaple.top/ | Select-String 'id="lobbyStatLine"
 curl.exe -s https://blacksite.hongmaple.top/ | Select-String 'id="statLine"'
 ```
 
-- **游戏内两处挂载点**：`#lobbyStatLine`（大厅顶栏，落地页就能看到，不必进战斗）与 `#statLine`（战斗 HUD 的任务副标题下）。两者都标 `data-stat-line`，`src/site-stats.js` 用 `querySelectorAll` 批量渲染、**只取一次数**——各拉一遍等于把 PV 顶高一次。改样式时注意 `#hud` 默认 `opacity: 0`，只有开局才亮，所以只在大厅验会误判「没生效」。
-
-- **数据链路**：线上 `Worker + KV` 持久化累计 / 当日 PV；容器模式下 Worker 额外向容器要一次 `online`（容器内 `server/ws.mjs` 的存活连接计数），反代模式则问 `GAME_ORIGIN`；本地与隧道模式由 `server/standalone.mjs` 的 `/stats` 提供**进程内计数**（`source: "memory"`、`degraded: true`，重启归零——这是如实标注，不是缺陷）。
-- **在线人数只算 WebSocket 会话**：对决两席与观战各算一个，纯大厅浏览不算，所以在线为 0 是常态。
-- **`/stats` 每被请求一次就 +1**，两个前端都必须缓存（`sessionStorage` + 60 秒 TTL）。新增页面时照抄这个缓存，否则刷新一次就把 PV 顶高一次。
-- **取不到就收起**：端点 404 / CORS 被拦 / `file://` 预览时，页头胶囊整条 `hidden`、游戏两处统计行都不渲染。任何情况下都不拿 `0` 或占位数字冒充真实值。
-- **响应式**：页头胶囊在 1081–1240px 只留累计 PV，≤1080px 整条搬进导航抽屉（`docs/stats-hud.js` 搬的是同一个 DOM 节点，不复制，避免两份显示走神）。游戏大厅那条在 ≤560px 去掉竖分隔线，只留间距（换行时线会悬在行首）。
-- **本地一键验收**（20 项：端点契约、真实自增、CORS、引擎就绪后大厅那行可见且在视口内、样式生效、战斗 HUD 与端点同源一致、两处文案一致、双语、端点异常时两处收起且恢复后能重新显示）：
+- **端点契约**：`GET /api/stats?site=<id>` **纯读不计数**；`POST /api/hit?site=<id>`（body `{ vid }`）才计一次访问；`POST /api/ping?site=<id>` 只续在线键（短 TTL `on:<site>:<vid>` + 按分钟缓存的 `list`，禁止每次请求裸 `list`）。前端常量：`docs/stats-hud.js` 的 `TELEMETRY_API` / `TELEMETRY_SITE = "maple-strike"`，`src/site-stats.js` 的 `TELEMETRY_SITE = 'maple-strike-game'`；请求超时 12s，且必须校验 `r.ok`、`j.ok === true`、`j.site === TELEMETRY_SITE`，不符按失败显示「—」。KV 键全部带 `<site>` 段（`pv:total:<site>`、`pv:d:<site>:<day>`、`on:<site>:<vid>` …），未知 site 直接 400 且不写任何键。
+- **在线人数两个口径**：官网 HUD 的「在线」取共享 Worker 的 `online`（近 5 分钟有 hit / ping 的访客数，`onlineCapped` 时显示 `1000+`）；游戏 HUD 的「在线」保留 **WebSocket 会话口径**——同源 `GET /stats` 只读端点，`server/standalone.mjs` 用 `liveSocketCount()`，`game-worker/worker.mjs` 容器模式问容器、反代模式问 `GAME_ORIGIN`。对决两席与观战各算一个，纯大厅浏览不算，所以在线为 0 是常态。
+- **读写分离**：`game-worker/worker.mjs` 的 `handleStats` 与 `server/standalone.mjs` 的 `/stats` 都是**纯读**，绝不再每次 GET 自增 PV；旧 `MAPLESTRIKE_STATS` KV（`pv:total`、`pv:<day>`）不再写入，仅保留历史值用于迁移（游戏旧值已搬到共享 KV 的 `pv:total:maple-strike-game` / `pv:d:maple-strike-game:<day>`，改造后数字连续不归零）。
+- **防污染四道闸**：本地预览只读不写（`localhost` / `127.0.0.1` / `file://` 只 GET）；`document.prerendering` 不计数；`navigator.webdriver` 不计数；同标签页会话 `sessionStorage` 只 `hit` 一次，其余走 60 秒缓存；`POST` 失败退化为一次纯 `GET`；都失败显示 `—`，绝不写死数字、也不用 `localStorage` 自增伪造 PV/UV。无头验收看不到 `POST /api/hit`、`POST /api/ping` 属预期。
+- **HUD 形态**：页头两行五格——第一行 `累计 PV · UV · 在线`，第二行 `今日（取 todayUv）· Star`；`tabular-nums` 等宽数字；`data-state="loading" → ready | offline`（加载中整块隐藏，而不是露出占位数字）；在线 0 人时 `data-online="idle"`、指示灯置灰停动画；页脚脚注「自建聚合计数 · 无 Cookie · 不采集个人信息」。Star 数由浏览器实时拉 GitHub 公开 API（`stargazers_count`，10 分钟 `sessionStorage` 缓存，失败显示「—」且不缓存失败）。
+- **游戏内两处挂载点**：`#lobbyStatLine`（大厅顶栏，落地页就能看到，不必进战斗）与 `#statLine`（战斗 HUD 的任务副标题下）。两者都标 `data-stat-line`，`src/site-stats.js` 用 `querySelectorAll` 批量渲染、**只取一次数**。改样式时注意 `#hud` 默认 `opacity: 0`，只有开局才亮，所以只在大厅验会误判「没生效」。开机长阻塞可能把首取数超时掐成「—」，放行后会自动补一次纯读（只补一次）。
+- **运行时覆盖把手**：`window.MAPLESTRIKE_STATS_API`（共享 Worker 基址）、`window.MAPLESTRIKE_STATS_URL`（游戏在线端点）、`window.MAPLESTRIKE_REPO_API`（GitHub 接口）只供验收脚本把端点指向本机桩；线上不定义，走真实端点。
+- **响应式**：页头统计条在 1081–1240px 只留第一行 `PV · UV · 在线`（次行 `今日 · Star` 隐藏），≤1080px 整节点搬进导航抽屉（`docs/stats-hud.js` 搬的是同一个 DOM 节点，不复制，避免两份显示走神）。游戏大厅那条在 ≤560px 去掉竖分隔线，只留间距（换行时线会悬在行首）。
+- **给新项目接入**：在共享 Worker 的 `SITES` 里加一条 `site` 与 `origins` → `npx --yes wrangler@4.160.0 deploy -c "<共享项目路径>/stats-worker/wrangler.toml"` → 前端照抄 `docs/stats-hud.js`（改 `TELEMETRY_SITE`），先读 §6.5 的 `curl` 清单确认 `health` / `stats` / `nope` / CORS 四项都过。Worker 是独立部署的小服务，不随静态站发版。
+- **本地一键验收**（23 项：`/stats` 只读且不再返回 pv/today、引擎就绪后大厅那行可见且在视口内、五格数字、在线保留 WS 口径、`?site=maple-strike-game`、本地无头下 POST 为 0 次、样式生效、战斗 HUD 与大厅文案一致、双语、单端点/双端点降级与恢复、零控制台错误）：
 
   ```powershell
   npm run verify:stats
   # 或直接跑脚本
   node "<project-root>\scripts\verify-stats-hud.mjs"
+  ```
+
+- **契约单测**（10 个正/负向用例，已纳入 `release:test`）：删掉回包 site 校验、去掉 `?site=`、删掉无头闸、第三方脚本回流、`/stats` 被改回自增，都会直接失败。
+
+  ```powershell
+  node --test "<project-root>\scripts\stats-contract.test.mjs"
   ```
 
 ## 七、故障排查
@@ -376,17 +407,20 @@ curl.exe -s https://blacksite.hongmaple.top/ | Select-String 'id="statLine"'
 | 隧道域名 502 / 报 1033 | 隧道进程没在跑，或本机 3107 没起 | 先 `curl http://127.0.0.1:3107/health` 确认本地服务，再重启 `cloudflared ... run maple-strike`，等出现 4 行 `Registered tunnel connection` |
 | 隧道在跑，域名却 404 | `deploy/cloudflared.yml` 的 `hostname` 与访问域名不一致 | 逐字对齐 hostname 后重启隧道。末尾 `http_status:404` 兜底会忠实返回 404，这是设计而非故障 |
 | 隧道日志 `lookup region1.v2.argotunnel.com: i/o timeout` | 本机 DNS（常见于 Fake-IP 代理）解析不到边缘地址 | 属告警：只要 4 条连接已 `Registered` 就可忽略；真连不上时加 `--protocol http2` 并确认代理放行 UDP 7844 |
+| 隧道日志 `TLS handshake with edge error: EOF`、外网 502 / 1033（本机代理开着 TUN 时） | Fake-IP + TUN 把 `198.41.192.0/24`、`198.41.200.0/24:7844` 劫持到代理节点，节点对 7844 断流 | 给这两段加绕过 TUN 的直连路由（见 5.2「本机代理 TUN 的坑」）并让隧道进程用 `--protocol http2`；`--protocol quic` 走 UDP 经节点能短暂注册但频繁 `no recent network activity` 断线，不宜作为生产设置 |
+| 主域 `/health` 仍带 `"mode":"proxy"` | Worker 自定义域或旧 CNAME 还在，流量仍进 Worker 反代 | 确认已删 `blacksite.hongmaple.top` 的 Worker custom domain，且 DNS 的 CNAME 指向 `<隧道ID>.cfargotunnel.com`（`cloudflared tunnel route dns` 幂等重写） |
 | 关窗后外网立刻 502 | 隧道是前台进程，随终端退出 | 装成 Windows 服务或任务计划（见 5.2「开机自启」），别把验证阶段的临时进程当生产 |
 | 切主域报「已被 Workers 自定义域占用」 | 同名 Worker custom domain 还在 | 先删该 Worker 的 Domains & Routes，再改 hostname 重启隧道；两者不能共存 |
-| 主域切到隧道后 `/stats` 404 | PV 计数由 Worker + KV 实现，隧道不提供该端点 | 保留一个 Worker 域名专做统计并改 `docs/community.js` 的地址，或接受访问量降级 |
+| 主域切到隧道后 `/stats` 404 | 隧道只反代本机单端口服务；本机 `server/standalone.mjs` 已提供只读 `/stats` | 确认 `curl http://127.0.0.1:3107/stats` 返回 `{ok:true, online:N}`；PV/UV 走共享 Worker，不依赖该端点 |
 | 旧的 WorkBuddy 链接没更新 | 旧应用 `blacksite-07-fps` 内容停在旧版本；`-07637` 那个应用已被删除（403） | 见第八章：不要试图靠绑定文件「修」旧应用，新构建走 Containers 或隧道 |
 | 页顶横幅完全不出现 | 浏览器里这条横幅被关闭过（记忆 7 天），或 `banner.js` 未加载 | 控制台执行 `localStorage.removeItem('maplestrike.banner.dismissed')` 后刷新；确认页面引了 `./banner.js` |
 | 横幅文案不随语言切换 | `site.js` / `docs.js` / `sponsor.js` 没调用 `MapleBanner.setLang` | 三个 `applyLang` 里都要带 `window.MapleBanner.setLang(lang)`，门禁 `docs/site.js 伙伴区块` 会拦截缺失 |
 | `/sponsor.html` 404 | 新文件未提交（本仓库 `.git/info/exclude` 含 `/*`，需 `git add -f`） | `git add -f docs/sponsor.html docs/sponsor.js docs/banner.js` 后重新部署 |
 | 伙伴页外链被判违规 | 推广链接漏写 `rel="noopener sponsored"`，或删掉了 `pDisclose` 披露 | 单测 `sponsor.html 的推广链接都带 sponsored 标注` 会失败；补齐标注与披露再发 |
-| `/stats` 返回 `degraded:true` | Worker 未绑定 KV 命名空间 | 确认 `game-worker/wrangler.proxy.jsonc` 与 `wrangler.containers.jsonc` 都含 `kv_namespaces` 且 id 正确，重跑 `deploy-game` |
-| `/stats` 的 `pv` 不涨 | 请求走了 CDN 缓存 | 前端已加 `cache: "no-store"`；直接 `curl` 核验时加 `-H "Cache-Control: no-cache"` |
+| `/api/stats?site=nope` 返回 200 或 500 | 站点 id 没登记进共享 Worker 的 `SITES` 白名单 | 在 `stats-worker/src/index.js` 的 `SITES` 补 `site` 与 `origins`，`npx --yes wrangler@4.160.0 deploy -c "<共享项目路径>/stats-worker/wrangler.toml"` 后复查 400 `unknown_site` |
+| 共享 Worker 的 `pv` 不涨 | 1) 请求走了 CDN 缓存；2) 本地预览 / 无头 / 预渲染命中防污染闸；3) 同标签页会话已 hit 过（60 秒缓存）；4) 浏览器被拦在 CORS 外（ACAO 未回显） | 先 `curl -X POST -H "Content-Type: application/json" -d '{"vid":"t"}' "https://stats.hongmaple.top/api/hit?site=<id>"` 看服务端是否自增；再核对 `Origin` 是否在 `SITES[site].origins` 里；前端必须带 `?site=<id>` 且校验回包 |
 | 矮屏（如 1366×768）上大厅顶栏的段位 / 等级 / 统计整行消失 | `overflow-y:auto` 容器里靠 `align-items:center` 居中，内容比容器高时上沿被切到视口外且**滚不上去** | 已修：`.screen > .frame { margin: auto }` 接管居中（溢出时 auto 退化为 0）。别再只靠 `align-items:center`，那是这个坑的成因 |
+| 游戏统计行全是「—」但网络里请求成功 | 开机长任务独占主线程，12 秒超时定时器把已回包的首取数中止 | 已修：主线程放行后自动补一次纯读；仍不恢复时看 `window.MapleGameStats.get()` 与 CORS 回显 |
 | 游戏里统计行看不见，但控制台里文本明明有 | `#hud` 默认 `opacity:0`，只有开局才亮；落地页看到的是大厅 | 大厅那条是 `#lobbyStatLine`，战斗那条是 `#statLine`，两处都要挂 `data-stat-line`；验收 `verify:stats` 会分别断言 |
 | 站内文档页空白 | `docs/content/*.md` 未同步或路径错 | `npm run docs:sync-check` 查漂移；页面会给出降级说明与 GitHub 原文入口 |
 | 搜索只出站点条目、搜不到文档内容 | 首次唤起时 `content/*.md` 拉取失败（`file://` 预览会被拦，或文件没同步） | 用 `http://` 或线上地址访问；`npm run docs:sync-check` 确认 `docs/content/` 已同步 |
@@ -395,9 +429,9 @@ curl.exe -s https://blacksite.hongmaple.top/ | Select-String 'id="statLine"'
 | 窗口缩窄后顶部菜单整块消失 | `docs/site.css` 里还留着裸的 `.nav{display:none}`（旧写法），且没有汉堡按钮兜底 | 门禁「窄屏导航抽屉样式」会直接拦：确认存在 `.nav.is-open{display:flex}`，且三页都有 `#navToggle`；跑 `npm run verify:nav` 定位 |
 | 点汉堡按钮抽屉不弹 / 一弹就关 | 两处陷阱：①`#navToggle` 被后面的 `.btn-icon{display:inline-flex}` 特异性压过（须写 `.btn-icon.nav-toggle`）；②`document` 上的「点外部关闭」把刚打开的抽屉在事件冒泡里立刻关掉（须对 `toggle` / `scrim` 早退） | 先看控制台 `aria-expanded` 是否翻转，再看 `getComputedStyle(nav).display`；`npm run verify:nav` 会给出 `toggleExpanded` / `drawer` 实测值 |
 | 抽屉被页头遮住、或顶部留一条缝 | 页头 `.site-header` 带 `backdrop-filter`，会给 `position:fixed` 子元素造**包含块**，`top:var(--nav-top)` 因此相对页头而非视口 | 抽屉必须写 `top:100%`（自动贴页头下沿）；`--nav-top` 只给遮罩与 `max-height` 用，由 `nav.js` 按 `header.getBoundingClientRect().bottom` 实时写入，不要写死 65px |
-| 页头统计胶囊一直不出现 | `/stats` 404、被拦截，或跨域缺 `Access-Control-Allow-Origin` | `curl <游戏域名>/stats` 看是否为 200 + JSON；三页都要引 `./stats-hud.js`；端点失败时前端按设计整条收起，控制台会留一句 `[stats-hud] /stats 不可用` |
-| 页头 HUD 的「在线」恒为 0 | 没有进行中的 WebSocket 会话（对决 / 观战），或反代模式问不到源站 | 开一局对决再看；反代模式需 `GAME_ORIGIN` 可访问且其 `/stats` 返回 `online` |
-| 刷新几次 PV 就涨几次 | 前端缓存被绕过（`sessionStorage` 被清、TTL 改小、或某页自己又 fetch 一遍） | 每页只允许一次 `/stats` 读取，三页共享 `maplestrike.stats.hud` 缓存；`docs/community.js` 必须复用 `MapleStats.load()` |
+| 页头 HUD 一直不出现或全是「—」 | 共享 Worker 不可达、站点 id 没登记、或跨域缺 `Access-Control-Allow-Origin` | `curl --compressed "https://stats.hongmaple.top/api/stats?site=maple-strike"` 看 200 且 `site` 正确；三页都要引 `./stats-hud.js`；读不到时前端按设计显示「—」（`data-state=offline`），控制台会留一句 `[stats-hud] 统计端点不可用` |
+| 页头 HUD 的「在线」恒为 0 | 官网的「在线」来自共享 Worker 近 5 分钟有 hit/ping 的访客数；游戏内「在线」保留 WebSocket 会话口径 | 官网刚打开还没打点时会短暂为 0，打点 / 心跳后变 1；游戏那条要开一局对决或观战才算，纯大厅浏览为 0 是常态 |
+| 刷新几次 PV 就涨几次 | 前端缓存被绕过（`sessionStorage` 被清、TTL 改小、或某页自己又 hit 一遍） | 首页 / 文档 / 伙伴三页共享 `docs/stats-hud.js` 的 60 秒缓存与 `maple-strike:hit` 会话标记；`docs/community.js` 必须复用 `MapleStats.load()`；`GET /api/stats` 本身不计数 |
 | 断点两侧行为不一致（桌面仍是抽屉 / 窄屏仍是下拉） | `nav.js` 的 `matchMedia("(min-width: 1081px)")` 与 `site.css` 的 `@media (max-width: 1080px)` 必须**同步改** | 两个数字是一对（1080 / 1081），改一处必改另一处；`npm run verify:nav` 在 1280 / 1024 / 400 三档视口各跑一遍 |
 | 社区讨论列表不显示 | GitHub 公开 API 限流（60 次/小时/IP） | 属预期降级，页面已给入口按钮；不要在浏览器里反复刷新 |
 | `docs:health` 报 `DOCS_OUT_OF_SYNC` | 改了根目录 md 但没同步 `docs/content` | `npm run docs:sync` 后一并提交 |
@@ -436,6 +470,8 @@ curl.exe -s https://blacksite.hongmaple.top/ | Select-String 'id="statLine"'
 
 | 日期 | 内容 |
 | --- | --- |
+| 2026-12-24 · 2.2.0 | 主域 `blacksite.hongmaple.top` 从 Worker 自定义域切到本机 Cloudflare Tunnel：删 Worker custom domain、`deploy/cloudflared.yml` 加主域 ingress（与 `blacksite-game.hongmaple.top` 同源）、`cloudflared tunnel route dns` 写 CNAME；修隧道在 FlClash TUN 下 `TLS handshake EOF`：给 `198.41.192.0/24`、`198.41.200.0/24` 加持久化直连路由并把任务固定 `--protocol http2`（QUIC 经节点不稳定）；5.2 补「主域接管」「本机代理 TUN 的坑」、地址表、验收清单、故障表同步；三个站点入口恢复保留 51.LA 统计（与自建 HUD 并行） |
+| 2026-12-23 · 2.2.0 | 访问统计迁到自建多站点共享计数 Worker（`stats.hongmaple.top`，官网 `maple-strike` / 游戏 `maple-strike-game` 分账）：重写 6.5（端点契约、读写分离、四道防污染闸、五格 HUD、Star 实时拉取、运行时覆盖把手、新项目接入三步、21 项验收与 10 个契约单测）；游戏 `/stats` 改纯读（`game-worker` 与 `standalone`）；旧 KV 计数迁到共享 KV；`cf-auth.mjs` 同时识别 wrangler 的 `.wrangler/config/default.toml`；6.1 与故障表订正统计条目 |
 | 2026-12-22 | 新增 `tunnel` 承载方式（5.2）：`deploy/cloudflared.yml`（不写死本机凭据路径，默认读 `%USERPROFILE%\.cloudflared\<隧道ID>.json`）、首次接入、双进程常驻、Windows 服务/任务计划自启、主域接管步骤与 `/stats` 取舍；订正地址表（主域已回退到 Worker 反代且源站为旧构建、新增隧道站点、标注已删除的应用域名）；第八章由「兼容保留」改为「已废弃」并说明 `SITES_APP_NOT_FOUND`；前置条件补 `cloudflared`，验收与故障表补隧道条目 |
 | 2026-12-21 · 2.0.3 | 新增站内文档中心（`docs/docs.html` + 零依赖 Markdown 阅读器）、双语 `TUTORIALS.md` / `FAQ.md`、社区反馈区块（真实 GitHub Issues）、`GET /stats` + Cloudflare KV 访问统计；补「站内文档与访问统计」验收与故障条目、`docs:sync` 同步机制 |
 | 2026-12-21 | 按 R12 落地 CI-First 发版、双托管官网、游戏 Containers + Worker 反代、Secrets 一键初始化与门禁；补齐 `both` 模式 Containers 失败/无 Docker 自动回退、裸域名 custom domain、`containers[].image`、`/health` 期望串匹配等修正；新增 `cf-auth.mjs` 凭据解析与自动续期、Cloudflare API 429 退避重试、Pages 项目仅 404 才创建、官网路线图与更新记录及版本绑定门禁 |

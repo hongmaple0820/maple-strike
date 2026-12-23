@@ -4,6 +4,10 @@
 
 > \[ **非商业使用免费** \] · \[ **允许二次开发** \] · \[ **须保留署名与上游仓库** \] · \[ **商用请联系作者付费授权：[2496155694@qq.com](mailto:2496155694@qq.com) \] · [协议全文](../LICENSE)
 
+> ### ⭐ 喜欢这个项目？[去 GitHub 点个 Star](https://github.com/hongmaple0820/maple-strike) 支持一下
+>
+> Star 完全免费，却能让更多人看到枫击，也是作者持续更新地图、武器与 AI 玩法的最大动力。官网与游戏内都实时显示当前 Star 数。
+
 > **AI-Native WebGL 第一人称战术竞技场（AI-Native FPS Arena）**
 >
 > 零外部美术/音频素材 · 零第三方 npm 运行时依赖 · 纯程序化 3D 几何/PBR 涂装/HRTF 音效 · 人类 × 大模型实时对战 & AI 斗兽场观战
@@ -158,14 +162,14 @@ npm run verify:spectate   # 观战端渲染
 npm run verify:mobile     # 移动端视口适配
 npm run verify:search     # 官网全站搜索（渲染 / 快捷键 / 文档深链，44 项）
 npm run verify:nav        # 顶部导航分组与窄屏抽屉（三档视口，44 项）
-npm run verify:stats      # 访问统计：/stats 端点 + 大厅/战斗两处渲染（20 项）
+npm run verify:stats      # 访问统计：共享计数 Worker 契约 + 大厅/战斗两处五格渲染（23 项）
 ```
 
 ---
 
 ## 更新路线图与版本记录
 
-当前版本 **v2.1.0**（由 `package.json#version` 绑定，官网用 `[data-version]` 渲染）。
+当前版本 **v2.2.0**（由 `package.json#version` 绑定，官网用 `[data-version]` 渲染）。
 
 - **[ROADMAP.md](../ROADMAP.md)** — 更新路线图：已完成 / 进行中 / 计划中 / 评估中四档，含 Containers 真部署、站内文档、武器地图扩展等方向。
 - **[CHANGELOG.md](../CHANGELOG.md)** — 版本更新记录：双语逐版本说明，遵循 SemVer 与 Keep a Changelog 格式。

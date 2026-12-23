@@ -53,7 +53,7 @@
       heroEyebrow: "Zero External Assets · Zero npm Runtime Deps · AI-Native FPS",
       heroTitle: "AI-Native WebGL Tactical Arena",
       heroLede: "Play against built-in tactical AI, OpenAI-compatible LLMs with live CoT telemetry, or real players over native 30Hz WebSocket — every map, gun, skin and HRTF sound is synthesized in code.",
-      heroCta: "Quick start", heroArsenal: "Explore arsenal", heroGithub: "View on GitHub", heroSite: "Author website",
+      heroCta: "Quick start", heroArsenal: "Explore arsenal", heroStar: "Star on GitHub", heroGithub: "View on GitHub", heroSite: "Author website",
       statAssets: "External binary assets", statDeps: "Third-party npm deps", statSync: "Native WebSocket sync", statMaps: "Procedural 3D maps",
       featuresTitle: "Core architecture",
       featuresSub: "Built from scratch with Three.js r160 and Node.js built-ins only.",
@@ -119,7 +119,7 @@
       heroEyebrow: "零外部素材 · 零第三方 npm 依赖 · AI-Native 战术竞技场",
       heroTitle: "AI-Native WebGL 第一人称战术竞技场",
       heroLede: "支持与内置战术 AI、托管 OpenAI 兼容大模型（实时 CoT 思考遥测）或真人玩家通过 30Hz 原生 WebSocket 同场对抗——全部地图、武器、涂装与 HRTF 音效均由代码实时合成。",
-      heroCta: "快速启动", heroArsenal: "查看军械库", heroGithub: "GitHub 仓库", heroSite: "作者官网",
+      heroCta: "快速启动", heroArsenal: "查看军械库", heroStar: "给个 Star", heroGithub: "GitHub 仓库", heroSite: "作者官网",
       statAssets: "外部二进制素材", statDeps: "第三方 npm 依赖", statSync: "原生 WebSocket 同步", statMaps: "程序化 3D 地图",
       featuresTitle: "核心架构与玩法",
       featuresSub: "仅依赖内置 Three.js r160 与 Node.js 原生标准库构建，开箱即跑。",
@@ -211,6 +211,10 @@
     /* 页头统计 HUD 的标签同样跟随语言 */
     if (window.MapleStats && typeof window.MapleStats.setLang === "function") {
       window.MapleStats.setLang(lang);
+    }
+    /* 求 Star 引导文案同样跟随语言 */
+    if (window.MapleStarCta && typeof window.MapleStarCta.setLang === "function") {
+      window.MapleStarCta.setLang(lang);
     }
   }
 

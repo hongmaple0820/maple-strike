@@ -281,6 +281,10 @@
     if (window.MapleStats && typeof window.MapleStats.setLang === "function") {
       window.MapleStats.setLang(lang);
     }
+    /* 求 Star 引导文案同样跟随语言 */
+    if (window.MapleStarCta && typeof window.MapleStarCta.setLang === "function") {
+      window.MapleStarCta.setLang(lang);
+    }
   }
 
   /* ---------- 初始化 ---------- */

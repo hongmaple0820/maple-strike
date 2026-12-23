@@ -38,10 +38,20 @@ const MIME = {
 };
 const srv = http.createServer((req, res) => {
   let rel = decodeURIComponent((req.url || '/').split('?')[0]);
-  /* 统计端点桩：只用于验证「拿到数字后怎么渲染」，数字固定、不写任何真实计数 */
-  if (rel === '/stats') {
+  /* 共享计数 Worker 桩：只用于验证「拿到数字后怎么渲染」，数字固定、不写任何真实计数。
+     stats-hud.js 在验收时通过全局 MAPLESTRIKE_STATS_API 把请求指到本机桩（见 makeBrowser），
+     本地预览本身也只读不写 */
+  if (rel === '/api/stats' || rel === '/api/hit' || rel === '/api/ping') {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-    res.end(JSON.stringify({ ok: true, pv: 12345, today: 89, online: 3, app: 'maple-strike' }));
+    res.end(JSON.stringify({
+      ok: true, site: 'maple-strike', pv: 12345, uv: 6789, todayPv: 234, todayUv: 89,
+      online: 3, onlineCapped: false, heartbeat: 60, day: '2026-12-23', ts: Date.now()
+    }));
+    return;
+  }
+  if (rel === '/gh-repo.json') {
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify({ stargazers_count: 42 }));
     return;
   }
   if (rel === '/' || rel === '') rel = '/index.html';
@@ -125,6 +135,11 @@ async function makeBrowser(tag) {
     setTimeout(() => { if (pending.has(id)) { pending.delete(id); reject(new Error('CDP timeout ' + method)); } }, 60000);
   });
   await send('Runtime.enable'); await send('Page.enable'); await send('Page.bringToFront');
+  /* 把统计端点 / GitHub 仓库接口指到本机桩，别在验收里打真实计数 Worker 与 GitHub 公开 API */
+  await send('Page.addScriptToEvaluateOnNewDocument', {
+    source: 'window.MAPLESTRIKE_STATS_API = location.origin;'
+      + ' window.MAPLESTRIKE_REPO_API = location.origin + "/gh-repo.json";'
+  });
 
   const evaluate = async expr => {
     const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true, userGesture: true });
@@ -186,7 +201,7 @@ const SNAP = '(function(){'
 
 const noOverflow = x => x && x.overflow <= 1;
 
-/* 页头统计 HUD 快照：是否可见、三个数字、当前被搬到了哪里 */
+/* 页头统计 HUD 快照：是否可见、四格 + Star、状态机与在线灯、当前被搬到了哪里 */
 const HUD = `(function(){
   var h = document.getElementById("siteHud");
   if (!h) return null;
@@ -195,7 +210,8 @@ const HUD = `(function(){
     return n ? n.textContent : "";
   };
   return {
-    hidden: h.hidden, pv: g("pv"), today: g("today"), online: g("online"),
+    hidden: h.hidden, pv: g("pv"), uv: g("uv"), today: g("today"), online: g("online"), stars: g("stars"),
+    state: h.getAttribute("data-state"), onlineAttr: h.getAttribute("data-online"),
     inDrawer: !!(h.closest && h.closest("#siteNav")),
     isDrawer: h.classList.contains("is-drawer"),
     visible: h.offsetParent !== null,
@@ -219,10 +235,12 @@ try {
   await A.shot('01-desktop-1280');
 
   /* 页头统计 HUD：拿到桩数据后必须按真实返回值渲染，不能是占位 */
-  let hud = await waitFor(A, HUD, x => x && !x.hidden && x.pv === '12,345', 12000);
-  check('页头统计 HUD 渲染累计 / 今日 / 在线',
-    hud.ok && hud.value.today === '89' && hud.value.online === '3',
-    hud.ok ? 'PV ' + hud.value.pv + ' · 今日 ' + hud.value.today + ' · 在线 ' + hud.value.online : '超时');
+  let hud = await waitFor(A, HUD, x => x && !x.hidden && x.pv === '12,345' && x.stars === '42', 12000);
+  check('页头统计 HUD 渲染 PV / UV / 在线 / 今日 / Star',
+    hud.ok && hud.value.uv === '6,789' && hud.value.today === '89' && hud.value.online === '3'
+      && hud.value.stars === '42' && hud.value.state === 'ready' && hud.value.onlineAttr === 'live',
+    hud.ok ? 'PV ' + hud.value.pv + ' · UV ' + hud.value.uv + ' · 在线 ' + hud.value.online
+      + ' · 今日 ' + hud.value.today + ' · Star ' + hud.value.stars + ' · ' + hud.value.state + '/' + hud.value.onlineAttr : '超时');
   check('桌面端统计 HUD 贴页头而不是抽屉', hud.ok && hud.value.visible === true && hud.value.inDrawer === false);
 
   await A.evaluate('document.getElementById("ngProduct").click()');
@@ -259,7 +277,7 @@ try {
     x => x && /^zh/.test(x.l) && x.t === '产品', 6000);
   check('切中文后分组标签跟随（Product → 产品）', r.ok, r.ok ? r.value.t : JSON.stringify(r.value));
   hud = await A.evaluate(HUD);
-  check('切中文后统计标签跟随', hud && hud.labels.join('/') === '累计 PV/今日/在线',
+  check('切中文后统计标签跟随', hud && hud.labels.join('/') === '累计 PV/UV/在线/今日/Star',
     hud ? hud.labels.join('/') : '未取到');
   await A.evaluate('document.getElementById("langToggle").click()');
   r = await waitFor(A, '(function(){ return { l: document.documentElement.lang,'
@@ -267,7 +285,7 @@ try {
     x => x && x.l === 'en' && x.t === 'Product', 6000);
   check('切回英文后分组标签同样跟随', r.ok, r.ok ? r.value.t : JSON.stringify(r.value));
   hud = await A.evaluate(HUD);
-  check('切回英文后统计标签同样跟随', hud && hud.labels.join('/') === 'Total PV/Today/Online',
+  check('切回英文后统计标签同样跟随', hud && hud.labels.join('/') === 'Total PV/UV/Online/Today/Star',
     hud ? hud.labels.join('/') : '未取到');
 
   /* ================= 3. 中屏 1024：不再隐藏，改抽屉 ================= */
@@ -288,9 +306,10 @@ try {
   check('抽屉里所有入口可见（一个不少）', r.ok && r.value.visLinks === r.value.links && r.value.links >= 12,
     r.ok ? r.value.visLinks + '/' + r.value.links : '');
   hud = await A.evaluate(HUD);
-  check('1024px：统计整条搬进抽屉且三项齐全',
-    hud && hud.inDrawer === true && hud.isDrawer === true && hud.visible === true && hud.online === '3',
-    hud ? 'inDrawer ' + hud.inDrawer + ' · 在线 ' + hud.online : '未取到');
+  check('1024px：统计整条搬进抽屉且四格 + Star 齐全',
+    hud && hud.inDrawer === true && hud.isDrawer === true && hud.visible === true
+      && hud.online === '3' && hud.uv === '6,789' && hud.stars === '42',
+    hud ? 'inDrawer ' + hud.inDrawer + ' · 在线 ' + hud.online + ' · UV ' + hud.uv + ' · Star ' + hud.stars : '未取到');
   await A.shot('04-tablet-drawer');
 
   /* 用站内锚点而不是 ./docs.html：点外链会跳走，后续断言就跑到另一页上了 */

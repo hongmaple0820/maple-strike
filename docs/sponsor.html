@@ -9,8 +9,7 @@
   <link rel="stylesheet" href="./site.css" />
   <!-- 51.LA 站点统计 -->
   <script charset="UTF-8" id="LA_COLLECT" src="//sdk.51.la/js-sdk-pro.min.js"></script>
-  <script>if(window.LA&&typeof LA.init==="function"){LA.init({id:"LPRaWvgkgVDYVccb",ck:"LPRaWvgkgVDYVccb",autoTrack:true,hashMode:true})}</script>
-</head>
+  <script>if(window.LA&&typeof LA.init==="function"){LA.init({id:/LPRaWvgkgVDYVccb/,ck:/LPRaWvgkgVDYVccb/,autoTrack:true,hashMode:true})}</script>/n</head>
 <body id="top">
   <div class="topbar" id="topbar" hidden>
     <div class="wrap topbar-inner">
@@ -43,7 +42,7 @@
       <a class="brand" href="./index.html">
         <img class="brand-mark" src="./assets/logo.svg" alt="MapleStrike logo" />
         <span>MapleStrike</span>
-        <span class="ver" data-version>v2.1.0</span>
+        <span class="ver" data-version>v2.2.0</span>
       </a>
       <nav class="nav" id="siteNav" aria-label="主导航">
         <a href="./index.html"><span data-nav="home">首页</span></a>
@@ -54,13 +53,18 @@
         <a class="nav-cta" href="https://blacksite.hongmaple.top/" target="_blank" rel="noopener"><span data-nav="play">立即试玩</span> ↗</a>
       </nav>
       <div class="controls">
-        <span class="hud-stats" id="siteHud" hidden>
-          <span class="hs-item"><b class="mono" data-hs="pv">—</b><i data-hs-lab="pv">PV</i></span>
-          <span class="hs-more">
+        <span class="hud-stats" id="siteHud" data-state="loading" data-online="idle" hidden>
+          <span class="hs-row">
+            <span class="hs-item" data-hs-item="pv"><b class="mono" data-hs="pv">—</b><i data-hs-lab="pv">PV</i></span>
+            <span class="hs-dot hs-dot-uv" aria-hidden="true">·</span>
+            <span class="hs-item" data-hs-item="uv"><b class="mono" data-hs="uv">—</b><i data-hs-lab="uv">UV</i></span>
             <span class="hs-dot" aria-hidden="true">·</span>
-            <span class="hs-item"><b class="mono" data-hs="today">—</b><i data-hs-lab="today">今日</i></span>
+            <span class="hs-item" data-hs-item="online"><span class="hs-lamp" aria-hidden="true"></span><b class="mono" data-hs="online">—</b><i data-hs-lab="online">在线</i></span>
+          </span>
+          <span class="hs-row hs-row-sub">
+            <span class="hs-item" data-hs-item="today"><b class="mono" data-hs="today">—</b><i data-hs-lab="today">今日</i></span>
             <span class="hs-dot" aria-hidden="true">·</span>
-            <span class="hs-item"><b class="mono" data-hs="online">—</b><i data-hs-lab="online">在线</i></span>
+            <span class="hs-item" data-hs-item="stars"><b class="mono" data-hs="stars">—</b><i data-hs-lab="stars">Star</i></span>
           </span>
         </span>
         <button class="btn-icon search-btn" id="searchBtn" type="button" aria-label="搜索全站" title="搜索全站">
@@ -71,7 +75,7 @@
         <button class="btn-icon" id="themeToggle" type="button" aria-label="Toggle theme">
           <span class="theme-dark">☀</span><span class="theme-light">☾</span>
         </button>
-        <a class="btn btn-ghost" href="https://github.com/hongmaple0820/maple-strike" target="_blank" rel="noopener">GitHub</a>
+        <a class="btn btn-ghost btn-star-ghost" href="https://github.com/hongmaple0820/maple-strike" target="_blank" rel="noopener" title="去 GitHub 给项目点个 Star">★ Star</a>
         <button class="btn-icon nav-toggle" id="navToggle" type="button" aria-expanded="false" aria-controls="siteNav" aria-label="打开导航" title="打开导航">
           <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
         </button>
@@ -82,6 +86,7 @@
   <div class="nav-scrim" id="navScrim" hidden></div>
 
   <main>
+    <div class="wrap star-strip" id="starStrip" hidden></div>
     <section class="hero">
       <div class="glow" aria-hidden="true"></div>
       <div class="wrap hero-inner">
@@ -229,7 +234,7 @@ Model    : &lt;控制台模型列表里的名字&gt;
           <p data-i18n="pSupportSub">比起付费，这几件事对开源项目更有用。</p>
         </header>
         <div class="grid-3">
-          <article class="card"><span class="tag" data-i18n="pSup1Tag">Star</span><h3 data-i18n="pSup1T">给个 Star</h3><p data-i18n="pSup1D">最省力也最有效的支持，能让更多人看到这个项目。</p><p class="doc-links" style="margin-top:12px"><a href="https://github.com/hongmaple0820/maple-strike" target="_blank" rel="noopener">GitHub</a></p></article>
+          <article class="card"><span class="tag" data-i18n="pSup1Tag">Star</span><h3 data-i18n="pSup1T">给个 Star</h3><p data-i18n="pSup1D">最省力也最有效的支持，能让更多人看到这个项目。</p><p class="doc-links" style="margin-top:12px"><a class="btn btn-star btn-star-sm" href="https://github.com/hongmaple0820/maple-strike" target="_blank" rel="noopener"><span aria-hidden="true">★</span> Star on GitHub <span class="star-count mono" data-star-count>—</span></a></p></article>
           <article class="card"><span class="tag" data-i18n="pSup2Tag">Issue</span><h3 data-i18n="pSup2T">提一个真实问题</h3><p data-i18n="pSup2D">带复现步骤的 Bug 报告比任何推广都有价值。</p><p class="doc-links" style="margin-top:12px"><a href="https://github.com/hongmaple0820/maple-strike/issues/new/choose" target="_blank" rel="noopener" data-i18n="pSup2L">发起讨论</a></p></article>
           <article class="card"><span class="tag" data-i18n="pSup3Tag">Docs</span><h3 data-i18n="pSup3T">补一段文档</h3><p data-i18n="pSup3D">教程与 FAQ 都随发版同步，缺哪一步都可以直接提 PR。</p><p class="doc-links" style="margin-top:12px"><a href="./docs.html" data-i18n="pSup3L">打开文档中心</a></p></article>
         </div>
@@ -244,19 +249,21 @@ Model    : &lt;控制台模型列表里的名字&gt;
     <div class="wrap footer-inner">
       <span data-i18n="pFooter">枫击 MapleStrike · 第七区 — Community License v1.0 · 作者：鸿枫 (hongmaple)</span>
       <span>
-        <span data-version>v2.1.0</span>
+        <span data-version>v2.2.0</span>
         · <a href="./index.html" data-i18n="navHome">首页</a>
         · <a href="./docs.html" data-i18n="navDocs">文档中心</a>
         · <a href="https://github.com/hongmaple0820/maple-strike/blob/master/LICENSE" target="_blank" rel="noopener">LICENSE</a>
         · <a href="https://github.com/hongmaple0820/maple-strike/blob/master/CHANGELOG.md" target="_blank" rel="noopener">CHANGELOG</a>
       </span>
     </div>
+    <div class="wrap footer-note"><span data-stats-note></span></div>
   </footer>
 
   <script src="./releases.js"></script>
   <script src="./search.js"></script>
   <script src="./nav.js"></script>
   <script src="./stats-hud.js"></script>
+  <script src="./star-cta.js"></script>
   <script src="./sponsor.js"></script>
   <script src="./banner.js"></script>
 </body>

@@ -7,10 +7,9 @@
   <meta name="description" content="AI-Native WebGL FPS Arena with zero external binary assets, zero third-party npm runtime dependencies, 30Hz native WebSocket netcode, LLM CoT telemetry, and 2v2 AI Wingman." />
   <link rel="icon" href="./assets/logo.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="./site.css" />
-  <!-- 51.LA 站点统计（同步引入，放在 </head> 前优先加载） -->
+  <!-- 51.LA 站点统计 -->
   <script charset="UTF-8" id="LA_COLLECT" src="//sdk.51.la/js-sdk-pro.min.js"></script>
-  <script>if(window.LA&&typeof LA.init==="function"){LA.init({id:"LPRaWvgkgVDYVccb",ck:"LPRaWvgkgVDYVccb",autoTrack:true,hashMode:true})}</script>
-</head>
+  <script>if(window.LA&&typeof LA.init==="function"){LA.init({id:/LPRaWvgkgVDYVccb/,ck:/LPRaWvgkgVDYVccb/,autoTrack:true,hashMode:true})}</script>/n</head>
 <body id="top">
   <div class="topbar" id="topbar" hidden>
     <div class="wrap topbar-inner">
@@ -43,7 +42,7 @@
       <a class="brand" href="#top">
         <img class="brand-mark" src="./assets/logo.svg" alt="MapleStrike logo" />
         <span>MapleStrike</span>
-        <span class="ver" data-version>v2.1.0</span>
+        <span class="ver" data-version>v2.2.0</span>
       </a>
 
       <nav class="nav" id="siteNav" aria-label="主导航">
@@ -94,13 +93,18 @@
       </nav>
 
       <div class="controls">
-        <span class="hud-stats" id="siteHud" hidden>
-          <span class="hs-item"><b class="mono" data-hs="pv">—</b><i data-hs-lab="pv">PV</i></span>
-          <span class="hs-more">
+        <span class="hud-stats" id="siteHud" data-state="loading" data-online="idle" hidden>
+          <span class="hs-row">
+            <span class="hs-item" data-hs-item="pv"><b class="mono" data-hs="pv">—</b><i data-hs-lab="pv">PV</i></span>
+            <span class="hs-dot hs-dot-uv" aria-hidden="true">·</span>
+            <span class="hs-item" data-hs-item="uv"><b class="mono" data-hs="uv">—</b><i data-hs-lab="uv">UV</i></span>
             <span class="hs-dot" aria-hidden="true">·</span>
-            <span class="hs-item"><b class="mono" data-hs="today">—</b><i data-hs-lab="today">今日</i></span>
+            <span class="hs-item" data-hs-item="online"><span class="hs-lamp" aria-hidden="true"></span><b class="mono" data-hs="online">—</b><i data-hs-lab="online">在线</i></span>
+          </span>
+          <span class="hs-row hs-row-sub">
+            <span class="hs-item" data-hs-item="today"><b class="mono" data-hs="today">—</b><i data-hs-lab="today">今日</i></span>
             <span class="hs-dot" aria-hidden="true">·</span>
-            <span class="hs-item"><b class="mono" data-hs="online">—</b><i data-hs-lab="online">在线</i></span>
+            <span class="hs-item" data-hs-item="stars"><b class="mono" data-hs="stars">—</b><i data-hs-lab="stars">Star</i></span>
           </span>
         </span>
         <button class="btn-icon search-btn" id="searchBtn" type="button" aria-label="搜索全站" title="搜索全站">
@@ -111,7 +115,7 @@
         <button class="btn-icon" id="themeToggle" type="button" aria-label="Toggle theme">
           <span class="theme-dark">☀</span><span class="theme-light">☾</span>
         </button>
-        <a class="btn btn-ghost" href="https://github.com/hongmaple0820/maple-strike" target="_blank" rel="noopener">GitHub</a>
+        <a class="btn btn-ghost btn-star-ghost" href="https://github.com/hongmaple0820/maple-strike" target="_blank" rel="noopener" title="去 GitHub 给项目点个 Star">★ Star</a>
         <button class="btn-icon nav-toggle" id="navToggle" type="button" aria-expanded="false" aria-controls="siteNav" aria-label="打开导航" title="打开导航">
           <svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
         </button>
@@ -132,11 +136,15 @@
         </p>
         <div class="hero-actions">
           <a class="btn btn-primary" href="https://blacksite.hongmaple.top/" target="_blank" rel="noopener">Play online · 立即试玩</a>
+          <a class="btn btn-star" id="heroStar" href="https://github.com/hongmaple0820/maple-strike" target="_blank" rel="noopener">
+            <span aria-hidden="true">★</span><span data-i18n="heroStar">Star on GitHub</span>
+            <span class="star-count mono" data-star-count>—</span>
+          </a>
           <a class="btn" href="#install" data-i18n="heroCta">Quick start</a>
           <a class="btn" href="#arsenal" data-i18n="heroArsenal">Explore arsenal</a>
-          <a class="btn" href="https://github.com/hongmaple0820/maple-strike" target="_blank" rel="noopener" data-i18n="heroGithub">View on GitHub</a>
           <a class="btn btn-ghost" href="https://scale-os.hongmaple.top/" target="_blank" rel="noopener" data-i18n="heroSite">Author website</a>
         </div>
+        <div class="star-ramp" id="starRamp" hidden></div>
         <ul class="hero-stats">
           <li><strong>0</strong><span data-i18n="statAssets">External binary assets</span></li>
           <li><strong>0</strong><span data-i18n="statDeps">Third-party npm deps</span></li>
@@ -374,7 +382,7 @@
     <div class="wrap footer-inner">
       <span data-i18n="footerLeft">MapleStrike · Section 07 — Community License v1.0 · Author: 鸿枫 (hongmaple)</span>
       <span>
-        <span data-i18n="footerVersion">Version</span> <strong data-version>v2.1.0</strong>
+        <span data-i18n="footerVersion">Version</span> <strong data-version>v2.2.0</strong>
         · <a href="https://github.com/hongmaple0820/maple-strike/blob/master/LICENSE" target="_blank" rel="noopener">LICENSE</a>
         · <a href="https://github.com/hongmaple0820/maple-strike/blob/master/CONTRIBUTING.md" target="_blank" rel="noopener">CONTRIBUTING</a>
         · <a href="./docs.html" data-i18n="navDocs">Docs</a>
@@ -382,12 +390,14 @@
         · <a href="https://github.com/hongmaple0820/maple-strike/blob/master/ROADMAP.md" target="_blank" rel="noopener">ROADMAP</a>
       </span>
     </div>
+    <div class="wrap footer-note"><span data-stats-note></span></div>
   </footer>
 
   <script src="./releases.js"></script>
   <script src="./search.js"></script>
   <script src="./nav.js"></script>
   <script src="./stats-hud.js"></script>
+  <script src="./star-cta.js"></script>
   <script src="./site.js"></script>
   <script src="./community.js"></script>
   <script src="./banner.js"></script>

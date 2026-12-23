@@ -30,7 +30,7 @@ test('隧道托管：配置可复用且不写死凭据，破坏兜底或清空�
     () => checkContract('tunnel', conf.replace(/http_status:404/, 'http_status:500'), TUNNEL_CONTRACT),
     /缺少契约/,
   );
-  assert.throws(() => checkContract('tunnel', conf.replace(/tcpKeepAlive: 30s/, ''), TUNNEL_CONTRACT), /tcpKeepAlive/);
+  assert.throws(() => checkContract('tunnel', conf.replace(/tcpKeepAlive: 30s/g, ''), TUNNEL_CONTRACT), /tcpKeepAlive/);
   assert.throws(() => checkContract('tunnel', '', TUNNEL_CONTRACT), /缺少契约/);
 });
 

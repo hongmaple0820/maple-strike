@@ -1,18 +1,21 @@
 /* ------------------------------------------------------------------
-   访问统计验收：/stats 端点 + 游戏内两处统计行（CDP，零第三方依赖）
+   访问统计验收：游戏内两处统计行 + 共享计数 Worker 契约（CDP，零第三方依赖）
    覆盖：
-     · GET /stats 字段齐全（pv / today / day / online），连续请求真实自增
-     · 允许跨域（官网在 strike.* 读 blacksite.* 的计数，缺 CORS 会被拦）
-     · 大厅顶栏那条：引擎就绪后渲染出来（落地页，不必进战斗），样式生效（左侧分隔线）
-     · 战斗 HUD 那条：三个数字与端点同源一致，且与大厅文案一字不差（同一次取数）
+     · 游戏内两处（大厅顶栏 / 战斗 HUD）：引擎就绪后渲染出 PV · UV · 今日 · 在线 · ★，
+       文案一字不差（同一次取数），大厅那条真的在视口内（不是有文本 ≠ 看得见）
+     · 在线保留 WS 会话口径：桩里共享 Worker 的 online=1，页面显示的仍是本机 /stats 的 0
+     · 本地预览只读不写 + 无头不计数：桩收到过 GET，但 POST /api/hit、/api/ping 必须是 0 次
+     · 请求一律带 ?site=maple-strike-game（分账）；/stats 在线端点只读（GET 不自增、不回 PV）
      · 切英文两处标签都跟随，切回中文同样跟随
-     · 端点不可用时两处都收起，不挂空壳、不编数字
+     · 共享端点不可用：PV / UV / 今日 显示「—」，在线与 Star 仍真实；两个端点都不可用：
+       data-state=offline、四列全「—」但照实显示（不编数字）；端点恢复后重新出数
    注意：开机期间 buildMaterials / buildWorld 是长同步任务，fetch 回调要等主线程放行，
    数字必然晚于引擎就绪出现；因此先等「部署」按钮可用，再断言大厅那行（软渲染下要 90 秒）。
    用法：node scripts/verify-stats-hud.mjs [--shots]
 ------------------------------------------------------------------ */
 
 import fs from 'node:fs';
+import http from 'node:http';
 import net from 'node:net';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -39,6 +42,50 @@ async function freePort() {
   return p;
 }
 
+/* ---------- 共享计数 Worker 桩（只验证前端渲染契约，数字固定、不碰真实计数） ---------- */
+const FIXTURE = {
+  ok: true, site: 'maple-strike-game', pv: 4321, uv: 321, todayPv: 35, todayUv: 9,
+  online: 1, onlineCapped: false, heartbeat: 60, day: '2026-12-23', ts: Date.now()
+};
+const stubLog = [];
+/* 桩和游戏页面不同端口，属于跨域请求：必须像真实 Worker 一样回 CORS 头，否则 fetch 会被浏览器拦掉 */
+const STUB_CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type',
+  'Vary': 'Origin'
+};
+const stubSrv = http.createServer((req, res) => {
+  const u = new URL(req.url, 'http://127.0.0.1');
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204, STUB_CORS);
+    res.end();
+    return;
+  }
+  const isApi = u.pathname === '/api/stats' || u.pathname === '/api/hit' || u.pathname === '/api/ping';
+  stubLog.push({ method: req.method, path: u.pathname, site: u.searchParams.get('site') || '' });
+  if (isApi) {
+    if (u.searchParams.get('site') !== 'maple-strike-game') {
+      res.writeHead(400, { ...STUB_CORS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify({ ok: false, error: 'unknown_site' }));
+      return;
+    }
+    res.writeHead(200, { ...STUB_CORS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify(FIXTURE));
+    return;
+  }
+  if (u.pathname === '/repo') {
+    res.writeHead(200, { ...STUB_CORS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify({ stargazers_count: 88 }));
+    return;
+  }
+  res.writeHead(404, { ...STUB_CORS, 'Content-Type': 'application/json; charset=utf-8' });
+  res.end(JSON.stringify({ ok: false, error: 'not_found' }));
+});
+const stubPort = await freePort();
+await new Promise(r => stubSrv.listen(stubPort, '127.0.0.1', r));
+const STUB = 'http://127.0.0.1:' + stubPort;
+
 const PORT = await freePort();
 const BASE = 'http://127.0.0.1:' + PORT;
 const srv = spawn(process.execPath, ['server/standalone.mjs'], {
@@ -50,7 +97,7 @@ for (let i = 0; i < 80; i++) {
   try { if ((await fetch(BASE + '/health')).ok) { ready = true; break; } } catch (_) {}
   await sleep(200);
 }
-if (!ready) { console.error('本地服务未启动'); srv.kill(); process.exit(1); }
+if (!ready) { console.error('本地服务未启动'); srv.kill(); stubSrv.close(); process.exit(1); }
 
 async function makeBrowser(tag) {
   let edge = null, tab = null, cdpPort = 0;
@@ -105,6 +152,11 @@ async function makeBrowser(tag) {
     setTimeout(() => { if (pending.has(id)) { pending.delete(id); reject(new Error('CDP timeout ' + method)); } }, 120000);
   });
   await send('Runtime.enable'); await send('Page.enable'); await send('Page.bringToFront');
+  /* 把共享计数 Worker 与 GitHub 仓库接口指到本机桩（不然验收会打真实计数 Worker） */
+  await send('Page.addScriptToEvaluateOnNewDocument', {
+    source: 'window.MAPLESTRIKE_STATS_API = ' + JSON.stringify(STUB) + ';'
+      + ' window.MAPLESTRIKE_REPO_API = ' + JSON.stringify(STUB + '/repo') + ';'
+  });
 
   const evaluate = async expr => {
     const r = await send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true, userGesture: true });
@@ -129,7 +181,7 @@ async function waitFor(br, expr, pred, timeoutMs) {
   return { ok: false, value: last };
 }
 
-/* 统计行的状态：文案、是否隐藏、三个数字（从文本里抠出来，证明真的渲染了）。
+/* 统计行的状态：文案、是否隐藏、数字、状态机。
    大厅顶栏（落地页可见）与战斗 HUD（#hud 默认 opacity:0，只有开局才亮）各一条，
    同一个模板按 id 取，两处都要验——只验战斗那条等于漏掉用户第一眼看到的位置 */
 const lineExpr = id => `(function(){
@@ -139,27 +191,35 @@ const lineExpr = id => `(function(){
   var nums = txt.match(/[0-9][0-9,]*/g) || [];
   var cs = getComputedStyle(n);
   return { hidden: n.hidden, text: txt, nums: nums, title: n.title || "",
+    state: n.getAttribute("data-state") || "",
     sep: cs.borderLeftWidth, pad: cs.paddingLeft };
 })()`;
 const LINE = lineExpr('statLine');
 const LOBBY = lineExpr('lobbyStatLine');
+const BOTH = `(function(){
+  var ids = ["lobbyStatLine", "statLine"], out = {};
+  for (var i = 0; i < ids.length; i++) {
+    var n = document.getElementById(ids[i]);
+    if (!n) { out[ids[i]] = null; continue; }
+    out[ids[i]] = {
+      hidden: n.hidden,
+      text: (n.textContent || "").trim(),
+      state: n.getAttribute("data-state") || ""
+    };
+  }
+  return out;
+})()`;
 
-/* ================= 1. 端点契约 ================= */
+/* ================= 1. 在线端点（WS 会话口径）纯读、不自增、不报 PV ================= */
 const s1res = await fetch(BASE + '/stats').catch(() => null);
 const s1 = s1res ? await s1res.json().catch(() => null) : null;
-check('GET /stats 返回 200', !!s1res && s1res.ok === true);
-check('/stats 字段齐全（pv / today / day / online）',
-  !!(s1 && typeof s1.pv === 'number' && typeof s1.today === 'number'
-    && typeof s1.day === 'string' && typeof s1.online === 'number'),
-  s1 ? JSON.stringify({ pv: s1.pv, today: s1.today, online: s1.online }) : '');
-check('/stats 允许跨域（官网跨域名读计数）',
-  !!s1res && s1res.headers.get('access-control-allow-origin') === '*',
-  s1res ? String(s1res.headers.get('access-control-allow-origin')) : '');
-
 const s2 = await fetch(BASE + '/stats').then(r => r.json()).catch(() => null);
-check('连续请求真实自增（不是写死数字）',
-  !!(s1 && s2 && s2.pv === s1.pv + 1 && s2.today === s1.today + 1),
-  s1 && s2 ? s1.pv + ' → ' + s2.pv : '');
+check('GET /stats 返回 200 且带真实在线数',
+  !!s1res && s1res.ok === true && !!(s1 && typeof s1.online === 'number'),
+  s1 ? JSON.stringify({ online: s1.online }) : '');
+check('GET /stats 只读：连续两次 online 不变、且不再返回 pv/today（读写分离）',
+  !!(s1 && s2 && s1.online === s2.online && s1.pv === undefined && s1.today === undefined && s2.pv === undefined),
+  s1 && s2 ? 'online ' + s1.online + ' → ' + s2.online + ' / pv ' + String(s1.pv) : '');
 
 let A;
 try {
@@ -169,40 +229,46 @@ try {
   /* 一次等到底：「引擎就绪」与「大厅数字出现」放在同一次轮询里。
      开机期间 buildMaterials / buildWorld 是长同步任务，一次 evaluate 可能被堵几十秒，
      分两段串行等待就会被单次长阻塞整段拖死（负载高时必现） */
-  const ready = await waitFor(A, `(function(){
+  const settled = await waitFor(A, `(function(){
     var b = document.getElementById("deploybtn");
     var n = document.getElementById("lobbyStatLine");
     return {
       d: b ? b.disabled : null,
       st: window.__section07 && window.__section07.state,
       lbHidden: n ? n.hidden : null,
-      lbText: n ? (n.textContent || "").replace(/\\s+/g, " ").trim() : ""
+      lbText: n ? (n.textContent || "").replace(/\\s+/g, " ").trim() : "",
+      lbState: n ? (n.getAttribute("data-state") || "") : ""
     };
   })()`, x => x && (x.d === false || x.st === 'ready') && x.lbHidden === false, 300000);
-  check('游戏本体初始化完成（大厅可用）', ready.ok,
-    ready.ok ? 'state ' + ready.value.st + ' / deploy.disabled ' + ready.value.d : '超时');
-  if (!ready.ok) {
+  check('游戏本体初始化完成（大厅可用）', settled.ok,
+    settled.ok ? 'state ' + settled.value.st + ' / deploy.disabled ' + settled.value.d : '超时');
+  if (!settled.ok) {
     const diag = await A.evaluate(`(function(){
       var n = document.getElementById("lobbyStatLine");
       return {
         exists: !!n,
         html: n ? n.outerHTML.slice(0, 200) : null,
+        api: window.MapleGameStats && window.MapleGameStats.api && window.MapleGameStats.api(),
         reqs: performance.getEntriesByType("resource")
-          .filter(function (e) { return e.name.indexOf("stats") >= 0; })
-          .map(function (e) { return e.name.split("/").pop() + ":" + Math.round(e.duration); })
+          .filter(function (e) { return e.name.indexOf("stats") >= 0 || e.name.indexOf("__") >= 0; })
+          .map(function (e) { return e.name.split("/").slice(-2).join("/") + ":" + Math.round(e.duration); })
       };
     })()`);
     console.log('DIAG', JSON.stringify(diag));
   }
 
   /* ================= 2. 大厅顶栏统计（落地页就是这一屏，不必进战斗） ================= */
-  const lb = await waitFor(A, LOBBY, x => x && x.hidden === false && x.nums.length >= 3, 60000);
-  check('大厅顶栏显示站内统计（落地不用进战斗就能看到）',
-    lb.ok || (ready.ok && /\d/.test(ready.value.lbText)),
-    lb.ok ? lb.value.text : (ready.ok ? ready.value.lbText : '超时'));
-  check('大厅统计行三个数字都渲染出来',
-    (lb.ok && lb.value.nums.length >= 3) || (ready.ok && ready.value.lbText.split('·').length >= 3),
-    lb.ok ? lb.value.nums.join(' / ') : (ready.ok ? ready.value.lbText : ''));
+  const lb = await waitFor(A, LOBBY, x => x && x.hidden === false && x.state === 'ready', 60000);
+  check('大厅顶栏显示站内统计（落地不用进战斗就能看到）', lb.ok, lb.ok ? lb.value.text : '超时');
+  check('大厅统计行五格齐全（PV / UV / 今日 / 在线 / ★）',
+    lb.ok && lb.value.nums.length >= 5
+      && lb.value.nums[0] === '4,321' && lb.value.nums[1] === '321'
+      && lb.value.nums[2] === '9' && lb.value.nums[4] === '88',
+    lb.ok ? lb.value.nums.join(' / ') : '');
+  /* 在线保留 WS 会话口径：桩里共享 Worker 的 online=1，页面必须显示本机 /stats 的 0 */
+  check('在线人数保留 WS 会话口径（桩 online=1，页面显示本机 /stats 的 0）',
+    lb.ok && lb.value.nums[3] === '0',
+    lb.ok ? '在线 ' + lb.value.nums[3] : '');
   /* 样式也得在：桌面态必须有左侧分隔，否则和 Lv./Elo 糊成一句 */
   check('大厅统计行样式生效（左侧分隔线 + 缩进）',
     lb.ok && lb.value.sep !== '0px' && parseFloat(lb.value.pad) > 0,
@@ -231,42 +297,57 @@ try {
   await A.shot('02-lobby-stats');
 
   /* ================= 3. 战斗 HUD 渲染 ================= */
-  let r = await waitFor(A, LINE, x => x && x.hidden === false && x.nums.length >= 3, 30000);
-  if (!r.ok) {
-    const diag = await A.evaluate(`(function(){
-      var n = document.getElementById("statLine");
-      return {
-        exists: !!n,
-        html: n ? n.outerHTML.slice(0, 200) : null,
-        hudOn: (document.getElementById("hud") || {}).className,
-        reqs: performance.getEntriesByType("resource")
-          .filter(function (e) { return e.name.indexOf("stats") >= 0; })
-          .map(function (e) { return e.name.split("/").pop() + ":" + Math.round(e.duration); })
-      };
-    })()`);
-    console.log('DIAG', JSON.stringify(diag));
-  }
+  let r = await waitFor(A, LINE, x => x && x.hidden === false && x.state === 'ready' && x.nums.length >= 5, 30000);
   check('游戏 HUD 显示站内统计（不是空壳）', r.ok, r.ok ? r.value.text : '超时');
-  check('HUD 里三个数字都渲染出来', r.ok && r.value.nums.length >= 3,
-    r.ok ? r.value.nums.join(' / ') : '');
-
-  /* 数字必须来自端点：取端点最新值再比对，前端编造对不上 */
-  const now = await fetch(BASE + '/stats').then(res => res.json()).catch(() => null);
-  const hudNums = ((r.value && r.value.nums) || []).map(x => Number(String(x).replace(/,/g, '')));
-  check('HUD 数字与 /stats 同源一致',
-    !!(now && hudNums.length >= 3 && hudNums[0] > 0 && hudNums[0] <= now.pv),
-    now ? 'HUD ' + hudNums[0] + ' / 端点 ' + now.pv : '端点取不到');
-  check('HUD 带说明性 title（悬停可读口径）', !!(r.value && r.value.title),
-    r.value ? r.value.title.slice(0, 48) : '');
-  /* 两处是同一份 state 渲染出来的，文案必须一字不差；不一致说明拉了两遍数，
-     而 /stats 每请求一次就 +1，两遍数等于把 PV 顶高一次 */
-  const lobbyText = lb.ok ? lb.value.text : (ready.ok ? ready.value.lbText : '');
+  /* 两处是同一份 state 渲染出来的，文案必须一字不差；不一致说明拉了两遍数 */
+  const lobbyText = lb.ok ? lb.value.text : (settled.ok ? settled.value.lbText : '');
   check('大厅与战斗 HUD 文案完全一致（同一次取数）',
     !!(lobbyText && r.ok && lobbyText === r.value.text),
     lobbyText && r.ok ? lobbyText : '缺数据');
+  check('HUD 带说明性 title（悬停可读口径）', !!(r.value && r.value.title),
+    r.value ? r.value.title.slice(0, 48) : '');
   await A.shot('01-game-hud');
 
-  /* ================= 4. 语言切换（游戏默认中文，点一次切英文，再点回中文） ================= */
+  /* ================= 4. 请求契约：带 ?site=、本地只读不写 ================= */
+  const hits = stubLog.filter(x => x.method === 'POST' && x.path === '/api/hit').length;
+  const pings = stubLog.filter(x => x.method === 'POST' && x.path === '/api/ping').length;
+  const gets = stubLog.filter(x => x.method === 'GET' && x.path === '/api/stats').length;
+  const wrongSite = stubLog.filter(x => x.path.indexOf('/api/') === 0 && x.site !== 'maple-strike-game').length;
+  check('共享 Worker 收到纯读 GET 且带 ?site=maple-strike-game', gets >= 1 && wrongSite === 0,
+    'GET ' + gets + ' 次 · 错站 ' + wrongSite + ' 次');
+  check('本地预览 + 无头下不计数：POST /api/hit 与 POST /api/ping 均为 0 次',
+    hits === 0 && pings === 0, 'hit ' + hits + ' · ping ' + pings);
+  const meta = await A.evaluate('(function(){ var g = window.MapleGameStats;'
+    + ' return g ? { site: g.site, api: g.api(), url: g.url() } : null; })()');
+  check('前端 site id 与在线端点指向正确',
+    !!meta && meta.site === 'maple-strike-game' && meta.url === '/stats' && meta.api === STUB,
+    meta ? JSON.stringify(meta) : '取不到把柄');
+
+  /* ================= 4.5 求 Star 入口（大厅顶栏金色按钮 + 关于弹窗引导块） ================= */
+  const starUi = await A.evaluate(`(function(){
+    var a = document.getElementById("openStar");
+    var c = a ? a.querySelector("[data-star-count]") : null;
+    return a ? { href: a.href || "", text: (a.textContent || "").replace(/\\s+/g, " ").trim(),
+      count: c ? (c.textContent || "").trim() : null, visible: a.offsetParent !== null } : null;
+  })()`);
+  check('大厅顶栏求 Star 按钮可见且带实时星数（88）', !!starUi && starUi.visible === true
+    && /github\.com\/[^/]+\/maple-strike/.test(starUi.href) && starUi.count === '88',
+    starUi ? (starUi.text + ' → ' + starUi.href) : '找不到 #openStar');
+  await A.evaluate('document.getElementById("openAbout").click()');
+  const aboutStar = await waitFor(A, `(function(){
+    var m = document.getElementById("aboutModal");
+    var b = document.getElementById("aboutStarBtn");
+    var t = document.getElementById("aboutStarTitle");
+    var c = b ? b.querySelector("[data-star-count]") : null;
+    return m ? { open: m.classList.contains("on"), href: b ? (b.href || "") : "",
+      title: t ? (t.textContent || "").trim() : "", count: c ? (c.textContent || "").trim() : null } : null;
+  })()`, x => x && x.open === true && x.count === '88', 8000);
+  check('关于弹窗求 Star 引导块：标题词条 + 实时星数 + 仓库链接',
+    aboutStar.ok && /github\.com\/[^/]+\/maple-strike/.test(aboutStar.value.href) && (aboutStar.value.title || '').length > 4,
+    aboutStar.ok ? (aboutStar.value.title + ' · ' + aboutStar.value.count) : JSON.stringify(aboutStar.value));
+  await A.evaluate(`(function(){ var b = document.querySelector('#aboutModal [data-close="aboutModal"]'); if (b) b.click(); })()`);
+
+  /* ================= 5. 语言切换（游戏默认中文，点一次切英文，再点回中文） ================= */
   const clickLang = () => A.evaluate(`(function(){
     var btn = document.getElementById("toggleLang");
     if (!btn) return false;
@@ -275,7 +356,8 @@ try {
   })()`);
   const hasBtn = await clickLang();
   r = await waitFor(A, LINE, x => x && x.hidden === false && /VISITS|TODAY|ONLINE/i.test(x.text || ''), 8000);
-  check('切英文后 HUD 标签跟随（VISITS / TODAY / ONLINE）', hasBtn === true && r.ok,
+  check('切英文后 HUD 标签跟随（VISITS / UNIQUE / TODAY / ONLINE）',
+    hasBtn === true && r.ok && /UNIQUE/.test(r.value.text),
     r.ok ? r.value.text : (hasBtn ? '仍是中文' : '没有语言按钮'));
   /* 大厅那条也走一次，别只给战斗 HUD 加了监听 */
   const lbEn = await waitFor(A, LOBBY, x => x && x.hidden === false && /VISITS|TODAY|ONLINE/i.test(x.text || ''), 8000);
@@ -284,36 +366,46 @@ try {
   r = await waitFor(A, LINE, x => x && x.hidden === false && /访问|今日|在线/.test(x.text || ''), 8000);
   check('切回中文后 HUD 标签同样跟随', r.ok, r.ok ? r.value.text : '仍是英文');
 
-  /* ================= 5. 端点不可用：整行收起，不挂空壳 ================= */
+  /* ================= 6. 降级：拿不到的显示「—」，绝不编数字 ================= */
   /* 用运行时改写端点来复现，而不是重载整页——重载要再等一遍开机（软渲染下 1 分钟起），
-     判定还会误把「首屏还没加载完」当成「拿不到就收起」 */
-  const readLines = `(function(){
-    var ids = ["lobbyStatLine", "statLine"], out = [];
-    for (var i = 0; i < ids.length; i++) {
-      var n = document.getElementById(ids[i]);
-      out.push({ id: ids[i], hidden: n ? n.hidden : null, text: n ? (n.textContent || "").trim() : null });
-    }
-    return out;
-  })()`;
-  const deg = await A.evaluate(`(async function(){
-    window.MAPLESTRIKE_STATS_URL = "/__stats_missing__";
+     判定还会误把「首屏还没加载完」当成「拿不到就收起了」 */
+  const degSnap = await A.evaluate(`(async function(){
+    window.MAPLESTRIKE_STATS_API = "/__stats_missing__";
     await window.MapleGameStats.load(true);
-    return ${readLines};
+    return ${BOTH};
   })()`);
-  check('端点不可用时两处统计行都收起（不显示占位、不编数字）',
-    Array.isArray(deg) && deg.length === 2 && deg.every(x => x.hidden === true && !x.text),
-    JSON.stringify(deg));
+  const degOk = degSnap && ['lobbyStatLine', 'statLine'].every(k => {
+    const x = degSnap[k];
+    return x && x.hidden === false && /访问 — · 访客 — · 今日 — · 在线 0 · ★ 88/.test(x.text);
+  });
+  check('共享端点不可用：PV / UV / 今日 显示「—」，在线与 Star 仍真实',
+    !!degOk, JSON.stringify(degSnap));
 
-  /* 端点回来还得能自己恢复：只测「收得起」不测「再展得开」，很容易漏掉状态没重置 */
+  const offSnap = await A.evaluate(`(async function(){
+    window.MAPLESTRIKE_STATS_URL = "/__online_missing__";
+    await window.MapleGameStats.load(true);
+    return ${BOTH};
+  })()`);
+  const offOk = offSnap && ['lobbyStatLine', 'statLine'].every(k => {
+    const x = offSnap[k];
+    return x && x.hidden === false && x.state === 'offline' && /访问 — · 访客 — · 今日 — · 在线 — · ★ 88/.test(x.text);
+  });
+  check('两个端点都不可用：data-state=offline、四列全「—」照实显示（不编数字）',
+    !!offOk, JSON.stringify(offSnap));
+
+  /* 端点回来还得能自己恢复：只测「降级」不测「恢复」，很容易漏掉状态没重置。
+     恢复时把地址指回本机桩而不是删掉全局——删掉就回落到线上真实计数域名了 */
   const back = await A.evaluate(`(async function(){
+    window.MAPLESTRIKE_STATS_API = ${JSON.stringify(STUB)};
     delete window.MAPLESTRIKE_STATS_URL;
     await window.MapleGameStats.load(true);
-    return ${readLines};
+    return ${BOTH};
   })()`);
-  check('端点恢复后两处重新显示（状态没有卡死）',
-    Array.isArray(back) && back.length === 2
-      && back.every(x => x.hidden === false && /\d/.test(x.text || '')),
-    JSON.stringify(back));
+  const backOk = back && ['lobbyStatLine', 'statLine'].every(k => {
+    const x = back[k];
+    return x && x.hidden === false && x.state === 'ready' && /4,321 · 访客 321 · 今日 9 · 在线 0 · ★ 88/.test(x.text);
+  });
+  check('端点恢复后两处重新出数（状态没有卡死）', !!backOk, JSON.stringify(back));
 
   check('全流程零控制台错误', A.errors.length === 0, A.errors.slice(0, 2).join(' | ') || '0');
 } catch (err) {
@@ -322,6 +414,7 @@ try {
   try { A && A.ws.close(); } catch (_) {}
   try { A && A.edge.kill(); } catch (_) {}
   try { srv.kill(); } catch (_) {}
+  try { stubSrv.close(); } catch (_) {}
 }
 
 console.log('\n===== 访问统计验收 ' + pass + '/' + (pass + fail) + ' 通过，' + fail + ' 失败 =====');

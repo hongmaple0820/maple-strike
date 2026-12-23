@@ -26,6 +26,8 @@ html[data-theme="dark"] {
   --code-bg: #070c12;
   --shadow: 0 18px 40px rgba(0, 0, 0, .45);
   --glow: radial-gradient(60% 55% at 50% 0%, rgba(224, 122, 56, .18), transparent 72%);
+  --star: #f6c453;
+  --star-ink: #1b1300;
 }
 
 html[data-theme="light"] {
@@ -44,6 +46,8 @@ html[data-theme="light"] {
   --code-bg: #0e1726;
   --shadow: 0 14px 34px rgba(20, 40, 70, .10);
   --glow: radial-gradient(60% 55% at 50% 0%, rgba(201, 93, 29, .12), transparent 72%);
+  --star: #a86b00;
+  --star-ink: #ffffff;
 }
 
 * { box-sizing: border-box; }
@@ -156,16 +160,17 @@ pre code { background: none; border: 0; padding: 0; color: inherit; font-size: i
 
 .controls { display: flex; align-items: center; gap: 8px; flex: none; }
 
-/* 页头访问统计 HUD：等宽数字 + 细分隔点，做成一颗紧凑胶囊，不跟按钮抢视觉 */
+/* 页头第一方访问统计 HUD：两行紧凑胶囊（第一行 PV · UV · 在线，第二行 今日 · Star），
+   等宽数字 tabular-nums；在线指示灯 data-online="idle" 时置灰停动画，不装热闹 */
 .hud-stats {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 5px 10px; border: 1px solid var(--border); border-radius: 999px;
+  display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  padding: 4px 11px; border: 1px solid var(--border); border-radius: 10px;
   background: color-mix(in srgb, var(--panel) 70%, transparent);
-  font-size: 11.5px; color: var(--muted); white-space: nowrap;
+  font-size: 11px; line-height: 1.35; color: var(--muted); white-space: nowrap;
 }
 .hud-stats[hidden] { display: none; }
+.hud-stats .hs-row { display: inline-flex; align-items: center; gap: 5px; }
 .hud-stats .hs-item { display: inline-flex; align-items: baseline; gap: 4px; }
-.hud-stats .hs-more { display: inline-flex; align-items: center; gap: 6px; }
 .hud-stats b {
   font-family: var(--mono); font-size: 12px; font-weight: 600;
   color: var(--text); letter-spacing: -.01em; font-variant-numeric: tabular-nums;
@@ -175,9 +180,26 @@ pre code { background: none; border: 0; padding: 0; color: inherit; font-size: i
   color: var(--muted); text-transform: uppercase;
 }
 .hud-stats .hs-dot { color: var(--border-strong); }
-/* 中等宽度（1081–1240）页头已经很挤，只留累计 PV，其余等进抽屉再看 */
+/* 在线指示灯：真有在线人数才亮，loading / offline / 0 人一律置灰并停掉呼吸动画 */
+.hud-stats .hs-lamp {
+  width: 6px; height: 6px; border-radius: 50%; align-self: center;
+  background: var(--accent);
+  animation: hsPulse 1.8s ease-in-out infinite;
+}
+.hud-stats[data-state="loading"] .hs-lamp,
+.hud-stats[data-state="offline"] .hs-lamp,
+.hud-stats[data-online="idle"] .hs-lamp {
+  background: var(--border-strong); opacity: .65; animation: none;
+}
+@keyframes hsPulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) {
+  .hud-stats .hs-lamp { animation: none; }
+}
+/* 中等宽度（1081–1240）页头已经很挤：只留 PV + 在线，UV / 今日 / Star 等进抽屉再看 */
 @media (max-width: 1240px) and (min-width: 1081px) {
-  .hud-stats .hs-more { display: none; }
+  .hud-stats .hs-row-sub,
+  .hud-stats .hs-dot-uv,
+  .hud-stats [data-hs-item="uv"] { display: none; }
 }
 
 /* Buttons */
@@ -290,6 +312,8 @@ tr:last-child td { border-bottom: 0; }
   border-top: 1px solid var(--border); padding: 34px 0; color: var(--muted); font-size: 13.5px;
 }
 .footer-inner { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: center; }
+/* 统计脚注：自建聚合计数 · 无 Cookie · 不采集个人信息（文案由 stats-hud.js 按语言填） */
+.footer-note { margin-top: 10px; font-size: 12px; color: var(--muted); opacity: .82; }
 
 @media (max-width: 1080px) {
   .btn-icon.nav-toggle { display: inline-flex; }
@@ -332,13 +356,12 @@ tr:last-child td { border-bottom: 0; }
   }
   /* 页头放不下的统计胶囊整条搬进抽屉底部：数字仍在页头能到的地方，不是被删掉 */
   .hud-stats.is-drawer {
-    display: flex; justify-content: center; flex-wrap: wrap; gap: 10px;
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
     margin: 14px 0 0; padding: 11px 12px; border-radius: var(--radius-sm);
     background: var(--panel-2); font-size: 12px;
   }
-  .hud-stats.is-drawer .hs-more { display: inline-flex; }
+  .hud-stats.is-drawer .hs-row { gap: 8px; }
   .hud-stats.is-drawer b { font-size: 13px; }
-  .hud-stats.is-drawer .hs-dot { display: none; }
   .hud-stats.is-drawer .hs-item { gap: 5px; }
 }
 
@@ -724,4 +747,115 @@ tr:last-child td { border-bottom: 0; }
 @media (max-width: 1080px) {
   .nav a.is-here::after { display: none; }
   .nav a.is-here { color: var(--accent); }
+}
+
+/* ==========================================================================
+   求 Star 引导（star-cta.js）：金色星标按钮 + hero 引导卡 + 页顶细条 + 角落浮层
+   - .btn-star 是主引导色（--star 金色），只用在一个动作上：去 GitHub 点 Star
+   - 引导卡与浮层默认 hidden / 由脚本注入，脚本没跑起来时不占位
+   ========================================================================== */
+.star-count {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 26px; padding: 1px 7px; border-radius: 999px;
+  font-family: var(--mono); font-size: 12px; font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  background: color-mix(in srgb, var(--star) 22%, transparent);
+  color: var(--star);
+  border: 1px solid color-mix(in srgb, var(--star) 40%, transparent);
+}
+.btn-star {
+  background: linear-gradient(135deg, var(--star), color-mix(in srgb, var(--star) 74%, #ff9d2e));
+  color: var(--star-ink); border-color: transparent; font-weight: 700;
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--star) 28%, transparent);
+}
+.btn-star:hover { filter: brightness(1.06); border-color: transparent; color: var(--star-ink); }
+.btn-star .star-count {
+  background: color-mix(in srgb, var(--star-ink) 14%, transparent);
+  color: inherit; border-color: color-mix(in srgb, var(--star-ink) 24%, transparent);
+}
+.btn-star-lg { padding: 12px 20px; font-size: 15px; }
+.btn-star-sm { padding: 7px 12px; font-size: 13px; }
+.btn-star-ghost {
+  background: color-mix(in srgb, var(--star) 12%, transparent);
+  border-color: color-mix(in srgb, var(--star) 45%, transparent);
+  color: var(--star);
+}
+.btn-star-ghost:hover { border-color: var(--star); color: var(--star); }
+
+/* hero 引导卡：放在 hero-actions 与 hero-stats 之间 */
+.star-ramp {
+  display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap;
+  margin: 0 0 30px; padding: 16px 20px;
+  border: 1px solid color-mix(in srgb, var(--star) 38%, transparent);
+  border-radius: var(--radius);
+  background:
+    radial-gradient(120% 160% at 0% 0%, color-mix(in srgb, var(--star) 16%, transparent), transparent 60%),
+    var(--panel);
+  box-shadow: var(--shadow);
+}
+.star-ramp[hidden] { display: none; }
+.sr-main { display: flex; align-items: center; gap: 14px; min-width: 0; flex: 1 1 340px; }
+.sr-star {
+  flex: none; width: 42px; height: 42px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 22px; color: var(--star);
+  background: color-mix(in srgb, var(--star) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--star) 34%, transparent);
+}
+.sr-copy { min-width: 0; }
+.sr-title { margin: 0 0 2px; font-size: 16.5px; font-weight: 700; }
+.sr-sub { margin: 0; font-size: 13.5px; color: var(--text-soft); line-height: 1.55; }
+.sr-act { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.sr-count { margin: 0; font-size: 12px; color: var(--muted); }
+.sr-count b { color: var(--star); font-size: 13px; }
+
+/* docs / sponsor 页顶细条 */
+.star-strip {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  margin-top: 18px; padding: 10px 16px;
+  border: 1px solid color-mix(in srgb, var(--star) 34%, transparent);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--star) 8%, var(--panel));
+  font-size: 13.5px;
+}
+.star-strip[hidden] { display: none; }
+.ss-ico { color: var(--star); font-size: 16px; }
+.ss-text { flex: 1 1 220px; color: var(--text-soft); }
+
+/* 右下角滚动浮层：滚过 hero 才出现，× 关闭后 7 天不再弹出 */
+.star-dock {
+  position: fixed; right: 20px; bottom: 20px; z-index: 60;
+  display: flex; align-items: center; gap: 12px;
+  max-width: min(420px, calc(100vw - 40px));
+  padding: 12px 14px 12px 16px;
+  border-radius: var(--radius);
+  border: 1px solid color-mix(in srgb, var(--star) 42%, transparent);
+  background: color-mix(in srgb, var(--panel) 94%, var(--star));
+  box-shadow: var(--shadow);
+  transform: translateY(16px); opacity: 0; pointer-events: none;
+  transition: transform .22s ease, opacity .22s ease;
+}
+.star-dock.is-on { transform: none; opacity: 1; pointer-events: auto; }
+.sd-ico { color: var(--star); font-size: 20px; }
+.sd-copy { display: flex; flex-direction: column; min-width: 0; line-height: 1.4; }
+.star-dock .btn-star { flex: none; white-space: nowrap; }
+.sd-copy strong { font-size: 14px; }
+.sd-copy span { font-size: 12px; color: var(--muted); }
+.sd-close {
+  border: 0; background: transparent; color: var(--muted); cursor: pointer;
+  font-size: 18px; line-height: 1; padding: 2px 4px; border-radius: 6px;
+}
+.sd-close:hover { color: var(--text); }
+
+/* 页头 HUD 的 Star 格：可点击跳仓库 */
+.hud-stats .hs-item[data-hs-item="stars"] { cursor: pointer; }
+.hud-stats .hs-item[data-hs-item="stars"]:hover b { color: var(--star); }
+
+@media (max-width: 720px) {
+  .star-dock { display: none; }
+  .sr-act { align-items: flex-start; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .star-dock { transition: none; }
 }

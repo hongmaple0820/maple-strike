@@ -10,12 +10,48 @@
   "use strict";
 
   window.MAPLESTRIKE_RELEASES = {
-    version: "2.1.0",
-    updated: "2026-12-22",
+    version: "2.2.0",
+    updated: "2026-12-23",
     changelogUrl: "https://github.com/hongmaple0820/maple-strike/blob/master/CHANGELOG.md",
     roadmapUrl: "https://github.com/hongmaple0820/maple-strike/blob/master/ROADMAP.md",
 
     changelog: [
+      {
+        version: "2.2.0",
+        date: "2026-12-23",
+        titleZh: "自建多站点共享访问统计与五格 HUD",
+        titleEn: "Self-hosted multi-site traffic counter & five-cell HUD",
+        itemsZh: [
+          "官网与游戏一起接入自建多站点共享计数 Worker（stats.hongmaple.top）：一个 Worker + 一个 KV 分账，官网 site=maple-strike、游戏 site=maple-strike-game，KV 键全部带站点段，未知站点 400 且不写任何键。",
+          "读写分离：GET /api/stats 纯读不计数；POST /api/hit 才计一次访问；POST /api/ping 只续在线键（短 TTL + 按分钟缓存的 list）。game-worker 与本地服务的 /stats 改为纯读，只报 WebSocket 会话在线数。",
+          "游戏旧计数迁到共享 KV（累计 37、当日 2），改造后数字连续不归零。",
+          "页头 HUD 升级为五格：第一行累计 PV · UV · 在线，第二行今日（todayUv）· Star；游戏内大厅与战斗两处统计行同步补上访客 UV 与 ★ Star。",
+          "Star 数由浏览器实时拉 GitHub 公开 API，10 分钟缓存，失败显示「—」。",
+          "防污染四道闸：本地预览只读不写、预渲染不计数、无头（navigator.webdriver）不计数、同标签页只 hit 一次其余 60 秒缓存；POST 失败退化一次纯 GET；都失败显示「—」，绝不编数字。",
+          "HUD 状态机：loading → ready | offline；在线 0 人时指示灯置灰停动画；tabular-nums 等宽数字；在线封顶显示 1000+；脚注「自建聚合计数 · 无 Cookie · 不采集个人信息」。",
+          "修复游戏开机长阻塞把首次统计取数超时掐成「—」的问题：主线程放行后自动补读一次纯读。",
+          "修复部署脚本读不到 wrangler 4 登录态（.wrangler/config/default.toml）导致凭据报错的问题。",
+          "verify:stats 扩到 23 项；docs:health 新增统计 HUD / 游戏统计 / 第一方禁回流 / 只读端点 / 求 Star 引导等契约；新增 13 个正负向契约单测并纳入 release:test。",
+          "保留官网三页与游戏入口上既有的 51.LA 统计（用户要求），与自建第一方计数 HUD 并行、互不混用；第一方检查改为只拦新接入的其他第三方计数端点。",
+          "游戏主域 blacksite.hongmaple.top 切到本机 Cloudflare Tunnel（最新构建，与 blacksite-game 子域同源）：/health 不再带 mode=proxy，/stats 由本机只读提供；修隧道在代理 TUN 下的 TLS EOF（Cloudflare 边缘段直连路由 + http2）。",
+          "求 Star 引导做显眼：官网 hero 金色主 CTA 与引导卡（实时星数）、文档页 / 伙伴页页顶细条、滚过首屏后的角落浮层（可关闭 7 天）、页头金色 ★ Star 与 HUD Star 格可点；游戏大厅顶栏金色 ★ Star 按钮与关于弹窗引导块；数字统一实时读取，取不到显示「—」，绝不写死。"
+        ],
+        itemsEn: [
+          "The website and the game now share one self-hosted multi-site counter Worker (stats.hongmaple.top): one Worker plus one KV split by site — site=maple-strike for the site, site=maple-strike-game for the game — with site-prefixed keys and a 400 for unknown sites that writes nothing.",
+          "Reads and writes are separated: GET /api/stats is read-only, POST /api/hit counts a visit, POST /api/ping only renews presence (short TTL keys plus a per-minute cached list). /stats on the game worker and local server is now read-only and reports live WebSocket sessions only.",
+          "Legacy game counts were migrated into the shared KV (37 total, 2 today) so numbers stay continuous instead of resetting to zero.",
+          "The header HUD now has five cells: total PV, UV and online on the first row; today (todayUv) and Star on the second. Both in-game stat rows (lobby and combat) also gained unique visitors and GitHub stars.",
+          "Stars are fetched live from the public GitHub API in the browser, cached for ten minutes and shown as an em dash when unavailable.",
+          "Four anti-pollution gates: local previews are read-only, prerendering does not count, headless browsers (navigator.webdriver) do not count, and a tab session only hits once with a 60-second cache afterwards. A failed POST falls back to one plain GET; when everything fails the HUD shows an em dash rather than inventing a number.",
+          "HUD state machine: loading to ready or offline; the online lamp greys out and stops animating at zero; tabular figures; online capped at 1000+; footnote 'self-hosted aggregate counting, no cookies, no personal data'.",
+          "Fixed the game's first stats fetch being aborted into an em dash by the boot-time main-thread stall: one read-only retry runs once the thread is free.",
+          "Fixed the deploy scripts failing to find wrangler 4's login state (.wrangler/config/default.toml).",
+          "verify:stats grew to 23 checks; docs:health gains contracts for the HUD, game stats, the first-party-only rule, read-only endpoints and the star call-to-action; thirteen positive and negative contract tests join release:test.",
+          "Kept the existing 51.LA analytics on the three site pages and the game entry page alongside the self-hosted first-party HUD; the first-party check now only blocks newly added third-party counters.",
+          "Moved the game's main domain blacksite.hongmaple.top onto the local Cloudflare Tunnel (latest build, same origin as blacksite-game): /health no longer returns mode=proxy and /stats is served read-only locally; fixed TLS handshake EOF for the tunnel under a TUN proxy by adding direct routes for the Cloudflare edge ranges and pinning http2.",
+          "Star call-to-action made prominent: a gold hero CTA and guidance card with the live count on the site, a top strip on docs and partner pages, a dismissible corner dock after scrolling, gold header and clickable HUD star cells; the game lobby gets a gold star button and the about modal a star block. Counts come from the live GitHub API and show an em dash when unavailable, never hardcoded."
+        ]
+      },
       {
         version: "2.1.0",
         date: "2026-12-22",

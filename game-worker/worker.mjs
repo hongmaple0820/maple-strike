@@ -162,40 +162,18 @@ async function resolveOnline(request, env) {
   }
 }
 
-/** 站点访问计数：KV 里存总 PV 与当天 PV，按日切 key 便于做趋势 */
+/** 在线人数（WS 会话口径）：纯读端点。
+    PV / UV / 今日 已迁到自建多站点共享计数 Worker（stats.hongmaple.top，site=maple-strike-game 分账），
+    这里不再每次 GET 自增 PV——读写分离，GET 只读不计数。
+    旧 KV 绑定 MAPLESTRIKE_STATS 保留用于历史数值迁移，不再写入。 */
 async function handleStats(request, env) {
   if (request.method === 'OPTIONS') {
     return new Response(null, { status: 204, headers: CORS_HEADERS });
   }
-  const store = env.MAPLESTRIKE_STATS;
-  if (!store) {
-    // 降级态：未绑定 KV 时如实告知，前端显示「统计未就绪」而不是伪造数字
-    return new Response(JSON.stringify({
-      ok: false, degraded: true, reason: 'KV binding MAPLESTRIKE_STATS missing',
-      pv: null, today: null, day: null, online: null,
-    }, null, 2), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...CORS_HEADERS },
-    });
-  }
-
-  const now = new Date();
-  const day = now.toISOString().slice(0, 10);
-  const dayKey = `pv:${day}`;
-  const bump = async (key) => {
-    const cur = Number(await store.get(key)) || 0;
-    const next = cur + 1;
-    await store.put(key, String(next));
-    return next;
-  };
-
-  const pv = await bump('pv:total');
-  const today = await bump(dayKey);
   const online = await resolveOnline(request, env);
-
   return new Response(JSON.stringify({
-    ok: true, degraded: false, pv, today, day, online,
-    updated: now.toISOString(),
+    ok: true, online,
+    updated: new Date().toISOString(),
     app: 'maple-strike',
   }, null, 2), {
     status: 200,

@@ -4,6 +4,10 @@
 
 > \[ **Free for noncommercial use** \] · \[ **Derivative works allowed** \] · \[ **Attribution & upstream link required** \] · \[ **Commercial use: contact the author for a paid license — [2496155694@qq.com](mailto:2496155694@qq.com) \] · [Full license](../LICENSE)
 
+> ### ⭐ Enjoying this project? [Star it on GitHub](https://github.com/hongmaple0820/maple-strike)
+>
+> Stars are free, help more people discover MapleStrike, and are the biggest motivation to keep shipping new maps, weapons and AI modes. The live star count is shown on the website and inside the game.
+
 > **AI-Native WebGL First-Person Tactical Arena**
 >
 > Zero External Art/Audio Assets · Zero Third-Party npm Runtime Dependencies · Procedural 3D Geometry, PBR Skins & HRTF Audio · Human vs. LLM Combat & Public AI Spectator Plaza
@@ -158,14 +162,14 @@ npm run verify:spectate   # Spectator view rendering
 npm run verify:mobile     # Mobile viewport adaptation
 npm run verify:search     # Site-wide search (render / shortcuts / doc deep links, 44 checks)
 npm run verify:nav        # Header navigation groups & drawer (1280 / 1024 / 400, 44 checks)
-npm run verify:stats      # Visit stats: /stats endpoint + both in-game rows (20 checks)
+npm run verify:stats      # Visit stats: shared counter Worker contract + both in-game rows (23 checks)
 ```
 
 ---
 
 ## Roadmap & Changelog
 
-Current version **v2.1.0** (bound to `package.json#version`; the website renders it through `[data-version]`).
+Current version **v2.2.0** (bound to `package.json#version`; the website renders it through `[data-version]`).
 
 - **[ROADMAP.md](../ROADMAP.md)** — where the project is heading: shipped / in progress / planned / under evaluation, including real Containers deployment, in-site docs and weapon & map expansion.
 - **[CHANGELOG.md](../CHANGELOG.md)** — bilingual version-by-version release notes following SemVer and Keep a Changelog.

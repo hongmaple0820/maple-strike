@@ -1,6 +1,6 @@
 {
   "name": "maple-strike",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "private": true,
   "license": "SEE LICENSE IN LICENSE",
   "author": "鸿枫 (hongmaple) <2496155694@qq.com> (https://scale-os.hongmaple.top/)",
@@ -40,7 +40,7 @@
     "secrets:dry": "node scripts/setup-secrets.mjs --dry-run",
     "release": "node scripts/release.mjs",
     "release:dry": "node scripts/release.mjs --dry-run",
-    "release:test": "node --test --test-reporter=spec scripts/release.test.mjs scripts/deploy-contract.test.mjs scripts/docs-render.test.mjs",
+    "release:test": "node --test --test-reporter=spec scripts/release.test.mjs scripts/deploy-contract.test.mjs scripts/docs-render.test.mjs scripts/stats-contract.test.mjs",
     "auth:check": "node scripts/cf-auth.mjs"
   }
 }

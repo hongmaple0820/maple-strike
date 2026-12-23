@@ -9,6 +9,34 @@
 
 ---
 
+## [2.2.0] — 2026-12-23
+
+### 新增 / Added
+
+- **接入自建多站点共享计数 Worker**：官网与游戏一起迁到 `https://stats.hongmaple.top`（一个 Worker + 一个 KV 给多个项目分账），不再各自维护计数。两站独立记账——官网 `site=maple-strike`，游戏 `site=maple-strike-game`，KV 键全部带站点段，未知站点直接 400 `unknown_site` 且不写任何键。
+- **读写分离**：`GET /api/stats?site=` 纯读不计数；`POST /api/hit?site=`（body `{ vid }`）才计一次访问；`POST /api/ping?site=` 只续在线键（短 TTL + 按分钟缓存的 `list`，禁止每次请求裸 `list`）。`game-worker/worker.mjs` 与 `server/standalone.mjs` 的 `/stats` 改为**纯读**，只报 WS 会话在线数，不再每次 GET 顶高 PV；旧 `MAPLESTRIKE_STATS` KV 保留用于历史数值迁移。游戏旧计数已迁到共享 KV（`pv:total:maple-strike-game` 37、当日 2），改造后数字连续不归零。
+- **页头 HUD 升级为五格**：第一行 `累计 PV · UV · 在线`，第二行 `今日（todayUv）· Star`；游戏内两处统计行同步补上 `访客 UV` 与 `★ Star`。Star 数由浏览器实时拉 GitHub 公开 API（10 分钟 `sessionStorage` 缓存，失败显示 `—`）。
+- **防污染四道闸**：本地预览只读不写；`document.prerendering` 不计数；`navigator.webdriver` 不计数；同标签页会话 `sessionStorage` 只 `hit` 一次、其余走 60 秒缓存；`POST` 失败退化一次纯 `GET`；都失败显示 `—`（`data-state="offline"`），绝不编数字。旧第三方统计标记不再参与页面展示，全站只走第一方计数。
+- **HUD 状态机与无障碍**：`data-state="loading" → ready | offline`、`data-online="live | idle"`（0 人在线时指示灯置灰停动画）、`tabular-nums` 等宽数字、`onlineCapped` 时显示 `1000+`、脚注「自建聚合计数 · 无 Cookie · 不采集个人信息」；`prefers-reduced-motion` 下停动画。
+- **运行时端点覆盖把手**：`window.MAPLESTRIKE_STATS_API` / `MAPLESTRIKE_STATS_URL` / `MAPLESTRIKE_REPO_API` 只供验收脚本把端点指向本机桩（线上不定义），验收过程绝不打真实计数端点、也不会把无头流量灌进 PV。
+- **游戏取数补读**：开机时 `buildMaterials / buildWorld` 长任务独占主线程，12 秒超时定时器可能在放行瞬间先于响应回调触发、把已到手的回包中止成 `—`；放行后补一次纯读（只补一次，真离线仍照实显示 `—`）。
+- **求 Star 引导做显眼**：官网首页 hero 新增金色主 CTA「★ 给个 Star · 实时星数」，hero 下方新增金色引导卡（`#starRamp`，「已有 N 人 Star」+ 去 GitHub 点亮 Star）、文档页 / 伙伴页页顶求 Star 细条（`#starStrip`）、滚过 hero 后右下角浮层（`#starDock`，`×` 关闭后 7 天不再弹）；页头 GitHub 按钮改为金色「★ Star」；页头 HUD 的 Star 格可点击直接跳仓库；游戏大厅顶栏新增金色「★ Star 支持」按钮、关于弹窗新增求 Star 引导块。全部数字复用同一次 GitHub 公开 API 请求（`maplestats:stars` 广播 / `renderStarBadges()`），取不到显示 `—`，绝不写死；`docs/star-cta.js` 零依赖、自带双语词典，三页 `applyLang` 同步 `MapleStarCta.setLang`。
+- **`npm run verify:stats` 扩到 23 项**：本机桩模拟共享 Worker 与 GitHub 接口，覆盖五格数字、在线保留 WS 口径、`?site=maple-strike-game`、无头/本地 POST 为 0 次、双语标签、单端点/双端点降级与恢复、零控制台错误，以及大厅星标按钮与关于弹窗求 Star 引导块。
+- **契约门禁**：`docs:health` 新增 `docs/stats-hud.js` 22 项、`src/site-stats.js` 20 项、三页 HUD 骨架、`docs/site.css` HUD 样式、第一方禁第三方回流检查、求 Star 引导（`docs/star-cta.js` 8 项契约 + 三页接入 + 语言同步 + 星数占位只能是「—」），以及 `game-worker` / `standalone` `/stats` 只读断言；新增 `scripts/stats-contract.test.mjs`（13 个正/负向用例，已加入 `release:test`）。
+
+### 修复 / Fixed
+
+- **部署脚本读不到 wrangler 新版登录态**：`scripts/cf-auth.mjs` 原先只认 cf CLI 的 `cloudflare/config/default.json`，在 `wrangler whoami` 可用时仍报「刷新令牌失败 HTTP 400」。现在同时识别 wrangler 4 的 `.wrangler/config/default.toml`（含 TOML 读写），挑未过期的一份使用，两份过期时逐份尝试续期。
+
+### 变更 / Changed
+
+- **保留既有第三方统计 51.LA**：官网三页与游戏入口页原有的 `sdk.51.la` 统计按用户要求保留，与自建第一方计数 HUD 并行（HUD 数字仍只来自自建共享计数 Worker，互不混用）；`docs:health` 的第一方检查改为只拦新接入的其他第三方计数端点（Vercount / GA / busuanzi / 百度 / cnzz），单测同步放行 51.LA。
+- **游戏主域切到本机隧道（最新构建）**：`blacksite.hongmaple.top` 从 Worker 自定义域（旧源站反代）切到本机 `server/standalone.mjs` + Cloudflare Tunnel，与 `blacksite-game.hongmaple.top` 同源；`/health` 不再返回 `"mode":"proxy"`，`/stats` 由本机只读提供。修复隧道在 FlClash TUN 代理下的 `TLS handshake with edge error: EOF`：为 `198.41.192.0/24`、`198.41.200.0/24` 加持久化直连路由并把隧道任务固定 `--protocol http2`（QUIC 经代理 UDP 频繁断线）。`DEPLOY.md` 地址表、5.2、验收与故障表同步。
+- `docs/site.css` 页头统计条重排为两行五格，窄屏（≤1080px）整节点搬进抽屉时保持五格齐全；页脚新增统计脚注。
+- `docs/community.js` 复用页头 HUD 的快照（`MapleStats.load()`），不再自己请求计数端点。
+
+---
+
 ## [2.1.0] — 2026-12-22
 
 ### 新增 / Added

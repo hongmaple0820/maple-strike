@@ -31,6 +31,99 @@ export function checkContract(label, text, patterns) {
   return { label, checked: patterns.length };
 }
 
+/**
+ * 官网页头统计 HUD 契约（docs/stats-hud.js）：
+ * 第一方多站点共享计数 Worker（site=maple-strike）+ 读写分离 + 防污染闸 + 状态机 + 脚注。
+ * 每条都写到代码级锚点（签名 / 条件），别写成注释里也会出现的宽泛词，否则门禁形同虚设。
+ */
+export const STATS_HUD_CONTRACT = [
+  'MapleStats', 'siteHud',
+  'TELEMETRY_API = "https://stats\\.hongmaple\\.top"', 'TELEMETRY_SITE = "maple-strike"',
+  '/api/stats', '/api/hit', '/api/ping',
+  '"\\?site=" \\+ encodeURIComponent\\(TELEMETRY_SITE\\)',
+  'if \\(j\\.site !== TELEMETRY_SITE\\) return null',
+  'credentials: "omit"', 'AbortController', '12000',
+  'if \\(document\\.prerendering\\) return false', 'if \\(navigator\\.webdriver\\) return false',
+  'sessionStorage', 'setLang', '1080px',
+  'data-state', 'data-online', 'onlineCapped', 'heartbeat',
+  '自建聚合计数 · 无 Cookie · 不采集个人信息',
+];
+
+/** 游戏内统计契约（src/site-stats.js）：PV/UV/今日 走共享 Worker，在线保留 WS 会话口径 */
+export const STATS_GAME_CONTRACT = [
+  "TELEMETRY_API = 'https://stats.hongmaple.top'", "TELEMETRY_SITE = 'maple-strike-game'",
+  "'/stats'", 'statsUrl', '/api/stats', '/api/hit', '/api/ping',
+  "'\\?site=' \\+ encodeURIComponent\\(TELEMETRY_SITE\\)",
+  'if \\(j\\.site !== TELEMETRY_SITE\\) return null',
+  "credentials: 'omit'", 'AbortController', '12000',
+  'if \\(document\\.prerendering\\) return false', 'if \\(navigator\\.webdriver\\) return false',
+  'sessionStorage', 'statsLine', 'mountSiteStats',
+  'querySelectorAll\\(.\\[data-stat-line\\].\\)', 'MapleGameStats', 'online',
+];
+
+/**
+ * 求 Star 引导契约（docs/star-cta.js）：
+ * 复用 stats-hud.js 的实时星数（maplestats:stars）、不写死数字、可关闭浮层、跟随三页语言。
+ */
+export const STAR_CTA_CONTRACT = [
+  'MapleStarCta', 'github\\.com/hongmaple0820/maple-strike',
+  'maplestats:stars', 'data-star-count', 'setLang',
+  'localStorage', '864e5', 'starRamp|star-dock',
+];
+
+/** Star 数一律实时读取：任何页面 / 模板里的 data-star-count 只能是「—」占位，写死即失败 */
+export function assertStarCountPlaceholder(label, src) {
+  const s = String(src || '');
+  const re = /data-star-count\s*>([^<]*)</g;
+  let m;
+  let seen = 0;
+  while ((m = re.exec(s))) {
+    seen++;
+    if (m[1].trim() !== '—') {
+      const err = new Error(`${label} 把 Star 数写死了（「${m[1]}」）：必须留「—」占位，由 GitHub 公开 API 实时填充`);
+      err.code = 'STAR_HARDCODED';
+      throw err;
+    }
+  }
+  if (!seen) {
+    const err = new Error(`${label} 缺少 data-star-count 占位（求 Star 入口没有接实时星数）`);
+    err.code = 'STAR_COUNT_MISSING';
+    throw err;
+  }
+}
+
+/**
+ * 第一方统计：访问统计 HUD 只走自建共享计数 Worker（stats.hongmaple.top），
+ * 静态站不得再新接第三方计数脚本 / 端点（Vercount / GA / busuanzi / 百度 / cnzz 一类）。
+ * 例外：51.LA 是既有站点统计，用户 2026-12-24 明确要求「保留」，与自建 HUD 并行；不计入禁项。
+ */
+export function assertFirstPartyCounter(label, src) {
+  const s = String(src || '');
+  if (/vercount|busuanzi|googletagmanager|google-analytics|hm\.baidu\.com|cnzz/i.test(s)) {
+    throw new Error(`${label} 出现第三方计数端点：访问统计只能走自建共享计数 Worker（stats.hongmaple.top）`);
+  }
+}
+
+/** 游戏入口 Worker 的 /stats 必须纯读：GET 绝不写 KV（PV 归共享计数 Worker，读写分离） */
+export function assertGameWorkerStatsReadOnly(src) {
+  const s = String(src || '');
+  const at = s.indexOf('async function handleStats');
+  if (at < 0) throw new Error('game-worker/worker.mjs 缺少 handleStats 函数');
+  const end = s.indexOf('\n}', at);
+  const body = end > at ? s.slice(at, end) : s.slice(at);
+  if (/\bstore\.put\b|\bbump\(/.test(body)) {
+    throw new Error('game-worker/worker.mjs 的 /stats 又在自增 PV 了：GET 必须纯读');
+  }
+}
+
+/** 本地 Node 服务的 /stats 同样只读：在线数走 liveSocketCount，不再自增 PV */
+export function assertStandaloneStatsReadOnly(src) {
+  const s = String(src || '');
+  if (/bumpVisitStats|visitStats\.pv/.test(s)) {
+    throw new Error('server/standalone.mjs 的 /stats 又在自增访问量了：GET 必须纯读');
+  }
+}
+
 /** 从 docs/releases.js 抽取版本号，供版本同步门禁与负向测试复用 */
 export function extractSiteVersion(releasesText) {
   const m = String(releasesText || '').match(/version\s*:\s*["']([0-9]+\.[0-9]+\.[0-9]+)["']/);
@@ -113,6 +206,7 @@ export function collectChecks() {
 
   results.push(checkContract('cf-auth.mjs', read('scripts/cf-auth.mjs'), [
     'CLOUDFLARE_API_TOKEN', 'refresh_token', 'resolveCloudflareToken', 'cf.*auth.*whoami',
+    'default\\.toml', 'readConfigFile', 'writeConfigFile',
   ]));
   for (const rel of ['scripts/deploy-site.mjs', 'scripts/deploy-game.mjs']) {
     checkContract(rel, read(rel), ['resolveCloudflareToken', 'Retry-After|retries']);
@@ -189,21 +283,29 @@ export function collectChecks() {
     'renderMarkdown', 'sliceLang', 'MapleDocs', 'content/', 'English',
   ]));
   results.push(checkContract('docs/community.js 社区与统计', read('docs/community.js'), [
-    'api\\.github\\.com', '/issues', 'blacksite\\.hongmaple\\.top/stats',
+    'api\\.github\\.com', '/issues', 'stats\\.hongmaple\\.top/api/stats\\?site=maple-strike',
     'MapleCommunity', 'degrade', 'setLang',
   ]));
   results.push(checkContract('docs/index.html 社区区块', site, [
     'id="community"', 'id="issueList"', 'id="statRow"', 'id="statNote"', 'community\\.js', 'docs\\.html',
   ]));
 
-  // 访问统计：自建 Worker 计数器 + KV 绑定必须在两份 wrangler 配置里都声明
-  results.push(checkContract('game-worker/worker.mjs 统计端点', read('game-worker/worker.mjs'), [
-    '/stats', 'MAPLESTRIKE_STATS', 'Access-Control-Allow-Origin', 'resolveOnline', 'online',
+  // 访问统计：PV/UV/今日 归自建多站点共享计数 Worker（排他性：静态站不接第三方计数脚本），
+  // 游戏侧 /stats 只报 WS 会话在线数，GET 绝不计数（读写分离）
+  results.push(checkContract('game-worker/worker.mjs 在线端点', read('game-worker/worker.mjs'), [
+    '/stats', 'MAPLESTRIKE_STATS', 'Access-Control-Allow-Origin', 'resolveOnline', 'online', '只读',
   ]));
+  const gameWorkerSrc = read('game-worker/worker.mjs');
+  assertGameWorkerStatsReadOnly(gameWorkerSrc);
+  const standaloneSrc = read('server/standalone.mjs');
+  results.push(checkContract('server/standalone.mjs 在线端点', standaloneSrc, [
+    "'/stats'", 'liveSocketCount', 'online',
+  ]));
+  assertStandaloneStatsReadOnly(standaloneSrc);
   for (const rel of ['game-worker/wrangler.proxy.jsonc', 'game-worker/wrangler.containers.jsonc']) {
     checkContract(rel, read(rel), ['kv_namespaces', 'MAPLESTRIKE_STATS']);
   }
-  results.push({ label: 'KV 计数器绑定', checked: 2 });
+  results.push({ label: 'KV 计数器绑定（旧值迁移用）', checked: 2 });
 
   const deployMd = read('DEPLOY.md');
   for (const domain of ['strike.hongmaple.top', 'blacksite.hongmaple.top', 'blacksite-game.hongmaple.top']) {
@@ -302,14 +404,25 @@ export function collectChecks() {
     throw new Error('docs/site.css 缺少 .nav.is-open 抽屉展开规则，汉堡按钮点了会没反应');
   results.push({ label: '窄屏导航抽屉样式', checked: 2 });
 
-  // 访问统计 HUD：官网页头一条、游戏 HUD 一行，数字全部来自自建计数器，取不到就收起
-  results.push(checkContract('docs/stats-hud.js 页头统计', read('docs/stats-hud.js'), [
-    'MapleStats', 'siteHud', 'blacksite\\.hongmaple\\.top/stats', 'sessionStorage',
-    'setLang', '1080px', 'online',
+  // 访问统计 HUD：第一方多站点共享计数 Worker（site=maple-strike）四格 + Star，
+  // 读写分离、防污染四道闸、状态机与在线灯，任何一项拿不到都显示「—」绝不编数字
+  const hudJs = read('docs/stats-hud.js');
+  results.push(checkContract('docs/stats-hud.js 页头统计', hudJs, STATS_HUD_CONTRACT));
+  /* 反回归：静态站不得再接第三方计数脚本 / 端点（Vercount / GA / busuanzi 一类；51.LA 按用户要求保留，不计入） */
+  for (const rel of ['index.html', 'docs/index.html', 'docs/docs.html', 'docs/sponsor.html', 'docs/stats-hud.js', 'docs/community.js']) {
+    assertFirstPartyCounter(rel, read(rel));
+  }
+  results.push({ label: '页面统计只走第一方（禁第三方计数回流）', checked: 6 });
+  const siteCssHud = read('docs/site.css');
+  results.push(checkContract('docs/site.css 统计 HUD 样式', siteCssHud, [
+    '\\.hud-stats \\{', 'font-variant-numeric: tabular-nums', 'data-online="idle"',
+    'hs-lamp', 'prefers-reduced-motion', 'footer-note',
   ]));
   for (const rel of ['docs/index.html', 'docs/docs.html', 'docs/sponsor.html']) {
     checkContract(`${rel} 统计 HUD 骨架`, read(rel), [
-      'id="siteHud"', 'data-hs="pv"', 'data-hs="today"', 'data-hs="online"', 'stats-hud\\.js',
+      'id="siteHud"', 'data-state="loading"', 'data-online="idle"',
+      'data-hs="pv"', 'data-hs="uv"', 'data-hs="online"', 'data-hs="today"', 'data-hs="stars"',
+      'hs-lamp', 'data-stats-note', 'stats-hud\\.js',
     ]);
   }
   results.push({ label: '页头统计三页接入', checked: 3 });
@@ -321,18 +434,23 @@ export function collectChecks() {
   results.push(checkContract('index.html 游戏 HUD 统计', read('index.html'), [
     'id="statLine"', 'class="statline mono"', 'data-stat-line',
     'id="lobbyStatLine"', 'class="rankmeta mono statline-lobby"',
-    'statline-lobby{color', 'if\\(window\\.LA&&typeof LA\\.init==="function"\\)',
+    'statline-lobby{color',
   ]));
-  results.push(checkContract('src/site-stats.js 游戏统计', read('src/site-stats.js'), [
-    'STATS_URL', '/stats', 'statsUrl', 'sessionStorage', 'statsLine', 'mountSiteStats',
-    'querySelectorAll\\(.\\[data-stat-line\\].\\)', 'MapleGameStats', 'online',
-  ]));
+  const gameStatsSrc = read('src/site-stats.js');
+  results.push(checkContract('src/site-stats.js 游戏统计', gameStatsSrc, STATS_GAME_CONTRACT));
+  if (/blacksite\.hongmaple\.top\/stats/.test(gameStatsSrc)) {
+    throw new Error('src/site-stats.js 仍指向旧的 /stats 绝对地址：访问数据必须走共享计数 Worker 的 ?site= 分账');
+  }
   results.push(checkContract('src/main.js 统计接线', read('src/main.js'), [
     "from './site-stats.js'", 'mountSiteStats\\(\\)', 'renderSiteStats\\(\\)',
   ]));
   const zhSrc = read('src/ui/zh.js');
   if ((zhSrc.match(/statsLine:/g) || []).length !== 2)
     throw new Error('src/ui/zh.js 的 ZH / EN 词典都要有 statsLine，否则切语言后 HUD 会露出 key');
+  for (const kw of ['{pv}', '{uv}', '{today}', '{online}', '{stars}']) {
+    if (zhSrc.split(kw).length - 1 < 2)
+      throw new Error(`src/ui/zh.js 的 statsLine 中英都要带占位符 ${kw}`);
+  }
   results.push({ label: '游戏统计双语词典', checked: 1 });
 
   results.push(checkContract('docs/site.js 伙伴区块', read('docs/site.js'), [
@@ -361,6 +479,42 @@ export function collectChecks() {
     'aboutPartner:', 'aboutPartnerDesc:', 'aboutPartnerNote:',
   ]);
   results.push({ label: '游戏关于页伙伴区块', checked: 3 });
+
+  // 求 Star 引导：hero 主 CTA + hero 引导卡 + 页顶细条 + 角落浮层，星数实时读取绝不写死
+  const starCtaJs = read('docs/star-cta.js');
+  results.push(checkContract('docs/star-cta.js 求 Star 引导', starCtaJs, STAR_CTA_CONTRACT));
+  checkContract('docs/index.html hero 求 Star', site, [
+    'id="heroStar"', 'data-i18n="heroStar"', 'id="starRamp"', 'star-cta\\.js', 'btn-star',
+  ]);
+  checkContract('docs/docs.html 求 Star 细条', read('docs/docs.html'), [
+    'star-cta\\.js', 'id="starStrip"', 'btn-star',
+  ]);
+  checkContract('docs/sponsor.html 求 Star 细条', read('docs/sponsor.html'), [
+    'star-cta\\.js', 'id="starStrip"', 'btn-star', 'data-star-count',
+  ]);
+  for (const rel of ['docs/site.js', 'docs/docs.js', 'docs/sponsor.js']) {
+    checkContract(`${rel} 求 Star 语言同步`, read(rel), ['MapleStarCta\\.setLang\\(lang\\)']);
+  }
+  results.push({ label: '求 Star 三页接入与语言同步', checked: 3 });
+  results.push(checkContract('docs/stats-hud.js Star 可点与广播', hudJs, [
+    'REPO_URL', 'maplestats:stars', 'data-hs-item="stars"',
+  ]));
+  for (const rel of ['docs/index.html', 'docs/sponsor.html', 'docs/star-cta.js', 'index.html', 'src/main.js']) {
+    assertStarCountPlaceholder(rel, read(rel));
+  }
+  results.push({ label: 'Star 数不写死（占位只能是「—」）', checked: 5 });
+  checkContract('index.html 游戏大厅求 Star', read('index.html'), [
+    'id="openStar"', 'data-star-count', 'starbtn', 'id="openStarTxt"',
+  ]);
+  checkContract('src/main.js 关于页求 Star', read('src/main.js'), [
+    'aboutStarTitle', 'aboutStarDesc', 'aboutStarBtnTxt', 'renderStarBadges\\(\\)',
+  ]);
+  checkContract('src/site-stats.js 星数回填', gameStatsSrc, ['renderStarBadges', 'data-star-count']);
+  for (const kw of ['aboutStarTitle:', 'aboutStarDesc:', 'aboutStarBtnTxt:']) {
+    if ((zhSrc.match(new RegExp(kw, 'g')) || []).length !== 2)
+      throw new Error(`src/ui/zh.js 的 ZH / EN 词典都要有 ${kw}`);
+  }
+  results.push({ label: '游戏求 Star 双语词典', checked: 3 });
 
   return results;
 }

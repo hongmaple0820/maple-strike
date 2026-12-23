@@ -9,7 +9,8 @@
 
   var REPO = "hongmaple0820/maple-strike";
   var API = "https://api.github.com/repos/" + REPO;
-  var STATS_URL = "https://blacksite.hongmaple.top/stats";
+  /* 共享计数 Worker 的纯读接口（只在页头 HUD 脚本没加载时兜底）；GET 不计数 */
+  var STATS_URL = "https://stats.hongmaple.top/api/stats?site=maple-strike";
   var CACHE_KEY = "maplestrike.site.cache.v2";
   var LANG_KEY = "maplestrike.site.lang";
   var CACHE_TTL = 10 * 60 * 1000;
@@ -175,14 +176,18 @@
       .catch(function () { return null; });
   }
 
-  /* ---------- 访问统计（自建计数器） ---------- */
+  /* ---------- 访问统计（复用页头 HUD 的第一方快照） ---------- */
 
-  /* 复用页头 HUD 的结果：/stats 每请求一次就 +1，两处各拉一遍等于把 PV 算两次 */
+  /* 复用页头 HUD 的结果：两处各拉一遍既多打一次计数 Worker，也可能出现两份读数 */
   function loadStats() {
     if (window.MapleStats && typeof window.MapleStats.load === "function") {
       return window.MapleStats.load().then(function (v) {
         if (!v) return { ok: false, reason: "no data" };
-        return { ok: !!v.ok, pv: v.pv, today: v.today, online: v.online };
+        return {
+          ok: v.status === "ready",
+          pv: v.pv, uv: v.uv, todayPv: v.todayPv, todayUv: v.todayUv,
+          online: v.online, onlineCapped: v.onlineCapped
+        };
       });
     }
     return fetch(STATS_URL, { cache: "no-store" })

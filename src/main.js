@@ -25,7 +25,7 @@ import { getDifficulty } from './core/tactical-ai.js';
 import { getStage } from './stages.js';
 import { ScoreTracker, COMBO_WINDOW } from './scoring.js';
 import { BootScreen } from './boot-screen.js';
-import { mountSiteStats, renderSiteStats } from './site-stats.js';
+import { mountSiteStats, renderSiteStats, renderStarBadges } from './site-stats.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -756,6 +756,17 @@ function renderAboutModal() {
     </div>
     <p class="aboutlede" id="aboutLede"></p>
 
+    <div class="aboutstar">
+      <span class="as-ico" aria-hidden="true">★</span>
+      <div class="as-copy">
+        <b id="aboutStarTitle"></b>
+        <p id="aboutStarDesc"></p>
+      </div>
+      <a class="as-btn" id="aboutStarBtn" href="https://github.com/hongmaple0820/maple-strike" target="_blank" rel="noopener">
+        <span aria-hidden="true">★</span><span id="aboutStarBtnTxt"></span><span class="star-count mono" data-star-count>—</span>
+      </a>
+    </div>
+
     <div class="lbl" id="aboutHighlightsLbl"></div>
     <div class="aboutgrid">${highlights}</div>
 
@@ -808,6 +819,7 @@ function renderAboutModal() {
   // 语言包字段 → 元素 id，集中赋值，避免逐条 getElementById 重复代码
   const fields = {
     aboutKicker: 'aboutKicker', aboutVersion: 'aboutVersion', aboutLede: 'aboutLede',
+    aboutStarTitle: 'aboutStarTitle', aboutStarDesc: 'aboutStarDesc', aboutStarBtnTxt: 'aboutStarBtnTxt',
     aboutHighlights: 'aboutHighlightsLbl', aboutAttrTitle: 'aboutAttrTitle',
     aboutAttr1: 'aboutAttr1', aboutAttr2: 'aboutAttr2', aboutAttr3: 'aboutAttr3', aboutAttr4: 'aboutAttr4',
     aboutLicenseTitle: 'aboutLicenseTitle', aboutLicCan: 'aboutLicCan', aboutLicMust: 'aboutLicMust',
@@ -824,6 +836,8 @@ function renderAboutModal() {
     const el = $(id);
     if (el) el.textContent = tr(key);
   }
+  /* 关于页里的 Star 计数与大厅顶栏共用同一次 GitHub 请求，弹窗重绘后立刻回填 */
+  renderStarBadges();
 }
 
 /* ---------------- 版本更新 / 路线图 / 提醒 ---------------- */
