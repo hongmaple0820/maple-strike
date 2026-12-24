@@ -31,7 +31,8 @@
 ### 变更 / Changed
 
 - **保留既有第三方统计 51.LA**：官网三页与游戏入口页原有的 `sdk.51.la` 统计按用户要求保留，与自建第一方计数 HUD 并行（HUD 数字仍只来自自建共享计数 Worker，互不混用）；`docs:health` 的第一方检查改为只拦新接入的其他第三方计数端点（Vercount / GA / busuanzi / 百度 / cnzz），单测同步放行 51.LA。
-- **游戏主域切到本机隧道（最新构建）**：`blacksite.hongmaple.top` 从 Worker 自定义域（旧源站反代）切到本机 `server/standalone.mjs` + Cloudflare Tunnel，与 `blacksite-game.hongmaple.top` 同源；`/health` 不再返回 `"mode":"proxy"`，`/stats` 由本机只读提供。修复隧道在 FlClash TUN 代理下的 `TLS handshake with edge error: EOF`：为 `198.41.192.0/24`、`198.41.200.0/24` 加持久化直连路由并把隧道任务固定 `--protocol http2`（QUIC 经代理 UDP 频繁断线）。`DEPLOY.md` 地址表、5.2、验收与故障表同步。
+- **游戏主域保持 Worker 反代，隧道只作最新构建预览**：当日曾把 `blacksite.hongmaple.top` 从 Worker 自定义域（`maple-strike-game`，`"mode":"proxy"`，源站为旧构建）临时切到本机 `server/standalone.mjs` + Cloudflare Tunnel，但隧道在本机 FlClash TUN 下周期性 `Lost connection with the edge`，重连窗口外网直接 502（无头浏览器首屏只拿到 502 错误页），两个域名都进不去；已恢复：`cf dns records delete` 删隧道 CNAME → `PUT /accounts/{id}/workers/domains` 重挂主域（生成 `AAAA 100::`）→ `deploy/cloudflared.yml` 去掉主域 ingress 并重启隧道。主域 `/health` 回到 `"mode":"proxy"`、边缘直出稳定；`blacksite-game.hongmaple.top` 仍由隧道提供最新构建。保留 TUN 下 `TLS handshake with edge error: EOF` 的修法（`198.41.192.0/24`、`198.41.200.0/24` 持久化直连路由 + `--protocol http2`）。`DEPLOY.md` 地址表、5.2、验收与故障表同步。
+- **修正 51.LA 初始化脚本损坏**：上次提交的脚本替换把四个入口页（`index.html`、`docs/index.html`、`docs/docs.html`、`docs/sponsor.html`）里的 `id:"…",ck:"…"` 误写成正则字面量，并在 `</head>` 前留下字面量 `/n`（页面顶部会露出 `/n` 文本）；已全部修回字符串参数与正常换行。
 - `docs/site.css` 页头统计条重排为两行五格，窄屏（≤1080px）整节点搬进抽屉时保持五格齐全；页脚新增统计脚注。
 - `docs/community.js` 复用页头 HUD 的快照（`MapleStats.load()`），不再自己请求计数端点。
 

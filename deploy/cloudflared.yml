@@ -17,22 +17,18 @@
 #      若你的凭据放在别处，再自行补一行绝对路径。
 #   2. WebSocket（/ws/duel/*、/ws/spectate/*）由 cloudflared 自动透传 Upgrade，
 #      无需额外配置，30Hz 帧同步直接走同一条连接。
-#   3. 切换主域时改 hostname 即可；同一主机名不能同时被 Worker 自定义域占用，
-#      需先在 Cloudflare 删除对应 Worker custom domain。
+#   3. 主域 blacksite.hongmaple.top 归 Worker 自定义域（maple-strike-game，边缘直出、
+#      不依赖本机）；隧道只服务 blacksite-game.hongmaple.top（最新构建预览）。
+#      同一主机名不能同时被 Worker 自定义域与隧道占用：要临时把主域切到隧道，
+#      必须先删 Worker custom domain 与其 DNS 记录，再在此加 hostname 并 route dns。
+#      本机代理 TUN（如 FlClash）会劫持 Cloudflare 边缘段导致 502，隧道需固定
+#      --protocol http2 并给 198.41.192.0/24、198.41.200.0/24 加直连路由，详见 DEPLOY.md 5.2。
 #   4. ingress 末尾必须留 404 兜底，避免隧道被当成万能反代。
 # ---------------------------------------------------------------------------
 tunnel: dec7e968-a0f9-49ff-b029-dc54f8fa709f
 
 ingress:
-  # 主域：2026-12-24 已从 Worker 自定义域切到本机隧道，直接跑最新构建
-  - hostname: blacksite.hongmaple.top
-    service: http://127.0.0.1:3107
-    originRequest:
-      connectTimeout: 30s
-      # 长连接别被边缘提前掐断（对局 WebSocket 靠它保活）
-      tcpKeepAlive: 30s
-
-  # 验证用子域：保留给旧书签与对比测试，与主域同源
+  # 最新构建预览子域：本机 standalone + 隧道，与仓库工作树同源
   - hostname: blacksite-game.hongmaple.top
     service: http://127.0.0.1:3107
     originRequest:

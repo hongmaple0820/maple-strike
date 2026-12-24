@@ -8,9 +8,9 @@
 | --- | --- | --- |
 | 官网主站 | **https://strike.hongmaple.top/** | Cloudflare Pages 直接部署 + 自定义域名 |
 | 官网镜像 | https://hongmaple0820.github.io/maple-strike/ | GitHub Pages（`docs/`） |
-| 游戏主站 | **https://blacksite.hongmaple.top/** | 2026-12-24 起由本机 `node server/standalone.mjs` + Cloudflare Tunnel（隧道 `maple-strike`）承载，直接跑最新构建（`/health` 返回 `{"ok":true,"app":"maple-strike"}`，无 `"mode":"proxy"`），见 5.2 |
-| 游戏反代备用 | https://blacksite-proxy.hongmaple.top/ | Worker 自定义域（`mode=proxy`）保留作回退通道，源站是旧构建，不含最新前端 |
-| 游戏隧道子域 | **https://blacksite-game.hongmaple.top/** | 同一隧道 `maple-strike` 的第二个 hostname，与主域同源同构建，保留给旧书签 |
+| 游戏主站 | **https://blacksite.hongmaple.top/** | Worker `maple-strike-game` 自定义域（`MODE=proxy`，`/health` 带 `"mode":"proxy"`），Cloudflare 边缘直出、不依赖本机；源站是 WorkBuddy 托管（旧构建，无 `boot-screen` 等最新前端）。2026-12-24 曾临时切到本机隧道，同日恢复 |
+| 游戏反代备用 | https://blacksite-proxy.hongmaple.top/ | 同一个 Worker `maple-strike-game` 的第二个自定义域，与主域等价，作备用/对比通道 |
+| 游戏隧道子域（最新构建预览） | https://blacksite-game.hongmaple.top/ | 本机 `node server/standalone.mjs` + Cloudflare Tunnel（隧道 `maple-strike`），直接跑仓库最新构建（`/health` 无 `"mode":"proxy"`）。本机 FlClash TUN 下隧道会周期性抖动、外网偶发 502，**只作预览/验证，不作主域**，见 5.2 |
 | 旧版游戏链接（兼容保留） | https://blacksite-07-fps.app.workbuddy.host/?sharecode=NVELN74NY2 | WorkBuddy 应用托管；仍在线但内容停在旧版本，正是上面反代的源站 |
 | 已删除的应用域名 | ~~https://blacksite-07-fps-07637.app.workbuddy.host/~~ | 应用已删除，现返回 403；绑定文件 `wbapp_ET9KGzPXoaZ1Xp4eoZ2HZh` 不可再发布，见第八章 |
 
@@ -118,7 +118,7 @@ Worker 源码 `game-worker/worker.mjs` 同时支持 `MODE=proxy` / `MODE=contain
 
 ### 5.2 `tunnel` 模式：本地机器托管（Cloudflare Tunnel）
 
-当 Containers 用不了（没开通 Workers Paid / 本机 Docker 没起 / 源站已下线），而主域还在跑旧构建时，最省事的做法是**让本机自己当源站**，用 Cloudflare Tunnel 把流量打进来。这条通道已经跑通并验证过 WebSocket 对局：2026-12-24 起主域 `blacksite.hongmaple.top` 与子域 `blacksite-game.hongmaple.top` 都由隧道承载（同一 ingress 两条 hostname，同源 `127.0.0.1:3107`）。
+当 Containers 用不了（没开通 Workers Paid / 本机 Docker 没起 / 源站已下线）时，可以用 Cloudflare Tunnel 让本机自己当源站。**当前定位：隧道只承载 `blacksite-game.hongmaple.top`（最新构建预览/验证），主域 `blacksite.hongmaple.top` 已恢复为 Worker 自定义域（边缘直出、不依赖本机）**。2026-12-24 曾把主域临时切到隧道，但本机代理 TUN 下隧道会周期性丢连接、外网间歇 502（用户实测两域名都进不去），当日按用户要求把主域恢复回 Worker 反代；`MapleStrike Game` 与 `MapleStrike Tunnel` 两个任务仍常驻，继续服务 `blacksite-game` 预览域。
 
 **原理**：`cloudflared` 从本机**主动出站**向 Cloudflare 边缘建立 4 条长连（优先 QUIC，失败自动退 HTTP/2），边缘收到该域名的 HTTPS / WSS 请求后沿这条连接回送到 `127.0.0.1:3107`。所以：
 
@@ -131,11 +131,6 @@ Worker 源码 `game-worker/worker.mjs` 同时支持 `MODE=proxy` / `MODE=contain
 ```yaml
 tunnel: <你的隧道ID>
 ingress:
-  - hostname: blacksite.hongmaple.top
-    service: http://127.0.0.1:3107
-    originRequest:
-      connectTimeout: 30s
-      tcpKeepAlive: 30s
   - hostname: blacksite-game.hongmaple.top
     service: http://127.0.0.1:3107
     originRequest:
@@ -192,29 +187,32 @@ schtasks /Create /TN "MapleStrike Tunnel" /SC ONSTART /RU SYSTEM /RL HIGHEST /F 
 **验收**：
 
 ```powershell
-curl.exe -I https://blacksite.hongmaple.top/
-curl.exe https://blacksite.hongmaple.top/health            # {"ok":true,"app":"maple-strike",...}，无 "mode":"proxy" 才是隧道
-curl.exe -I https://blacksite.hongmaple.top/src/boot-screen.js   # 200 才说明是最新构建
-curl.exe https://blacksite-game.hongmaple.top/health       # 同一隧道的备用 hostname
+curl.exe -I https://blacksite-game.hongmaple.top/
+curl.exe https://blacksite-game.hongmaple.top/health            # {"ok":true,"app":"maple-strike",...}，无 "mode":"proxy" 才是隧道
+curl.exe -I https://blacksite-game.hongmaple.top/src/boot-screen.js   # 200 才说明是最新构建
+curl.exe https://blacksite.hongmaple.top/health                 # 主域已恢复 Worker 反代：带 "mode":"proxy"
 ```
 
-`/health` 返回带 `"app":"maple-strike"` 且**没有** `"mode":"proxy"`，说明流量走的是隧道 + 本机 `server/standalone.mjs`（最新构建）；仍返回 `"mode":"proxy"` 则说明还停在 Worker 反代（旧构建）。
+`/health` 返回带 `"app":"maple-strike"` 且**没有** `"mode":"proxy"`，说明流量走的是隧道 + 本机 `server/standalone.mjs`（最新构建）；带 `"mode":"proxy"` 则是 Worker 反代（旧构建）。
 
 再开一次对局，`/ws/duel/<id>` 能拿到 101 Switching Protocols、画面 30Hz 同步，即 WebSocket 也通了；没房间时 `wss://…/ws/duel/ping-test` 返回 `403 Forbidden`（与 `http://127.0.0.1:3107/ws/duel/ping-test` 一致）也说明 upgrade 已透传到网关。
 
-**主域接管（已于 2026-12-24 执行，步骤留作回退/复现参考）**：
+**主域切隧道与恢复（2026-12-24 实测，步骤留作参考）**：
 
-1. 先在 Cloudflare 删除 `blacksite.hongmaple.top` 的 Worker 自定义域（Workers → 对应 Worker → Settings → Domains & Routes → Remove）。同一主机名不能同时被 Worker 自定义域和隧道占用。当时用 API 完成：`DELETE /accounts/{account_id}/workers/domains/{domain_id}`。
-2. 在 `deploy/cloudflared.yml` 的 ingress 里加 `- hostname: blacksite.hongmaple.top` → `http://127.0.0.1:3107`，重启隧道进程。
-3. 幂等写 CNAME：`cloudflared.exe tunnel route dns maple-strike blacksite.hongmaple.top`（需 `%USERPROFILE%\.cloudflared\cert.pem`；直连 API 失败时用 `HTTPS_PROXY=http://127.0.0.1:7897` 指定本机代理再跑）。
-4. 复核：`curl.exe https://blacksite.hongmaple.top/health` 不再带 `"mode":"proxy"`；`/src/boot-screen.js` 200；`wss://…/ws/duel/<id>` 能完成对局。
-5. **已知代价与已解决项**：`GET /stats` 在隧道模式下由 `server/standalone.mjs` 直接提供（纯读，只报在线 WS 会话数）；PV/UV/今日 早就迁到共享计数 Worker（`stats.hongmaple.top`），不依赖主域的 Worker 路由。
-6. **本机代理 TUN 的坑（2026-12-24 实际踩到）**：本机开着 FlClash（TUN 接管默认路由 + Fake-IP DNS）时，`cloudflared` 到 Cloudflare 边缘 `198.41.192.0/24`、`198.41.200.0/24:7844` 的连接会被 TUN 规则劫持，日志表现为 `TLS handshake with edge error: EOF`、外网 502/1033。修法是让这两段绕过 TUN 直连，并固定 `--protocol http2`：
+- 切到隧道：① 删 `blacksite.hongmaple.top` 的 Worker 自定义域（`DELETE /accounts/{account_id}/workers/domains/{domain_id}`）；② `deploy/cloudflared.yml` 加 `- hostname: blacksite.hongmaple.top` → `http://127.0.0.1:3107`；③ `cloudflared.exe tunnel route dns maple-strike blacksite.hongmaple.top` 写 CNAME（直连失败时用 `HTTPS_PROXY=http://127.0.0.1:7897`）；④ 重启隧道。
+- 恢复回 Worker 反代（当日最终状态）：
+  1. 删掉指向隧道的 CNAME：`cf dns records delete <record-id> --zone hongmaple.top --force`。wrangler 的 OAuth 令牌只有 `workers:*` / `zone:read`，`/zones/{zid}/dns_records` 读写都 403；`cf` CLI 的登录态带 `dns_records:edit`（`cf dns records list --zone hongmaple.top` 可查记录 ID），而 `cf-auth.mjs` 只挑第一份未过期配置（通常先命中 wrangler），所以 DNS 改动走 `cf` 命令。
+  2. 重新挂载 Worker 自定义域：`PUT /accounts/{account_id}/workers/domains`，体 `{hostname, service:"maple-strike-game", environment:"production", zone_id}`。**是 `PUT` 不是 `POST`**（`POST` 报 10405/405）；若旧 CNAME 还在会 409 `100117`，必须先删记录。成功后 Cloudflare 自动建 `AAAA 100::` 托管记录。
+  3. `deploy/cloudflared.yml` 去掉主域 ingress，重启 `MapleStrike Tunnel`。注意 `Stop-ScheduledTask` 不会杀子进程：要 `Get-CimInstance Win32_Process -Filter "Name='cloudflared.exe'"` 找到命令行含 `deploy\cloudflared.yml` 的进程 `Stop-Process -Force`，再 `Start-ScheduledTask`。
+  4. 复核：主域 `/health` 回到 `"mode":"proxy"`、`/src/boot-screen.js` 404（旧构建）；`blacksite-game` 仍是新构建（`/src/boot-screen.js` 200）。
+- **为什么不把主域留在隧道**：本机 FlClash TUN 下隧道会周期性 `Lost connection with the edge`，重连窗口里外网请求直接 502——无头浏览器实测主域首屏只拿到 502 错误页（无任何 JS 执行），而 Worker 反代域名同一时间连续 200 并能进大厅。所以本地隧道只作预览/验证域，主域必须留在边缘直出的 Worker 自定义域。
+- **已知代价**：`GET /stats` 在隧道模式下由 `server/standalone.mjs` 直接提供（纯读，只报在线 WS 会话数）；PV/UV/今日 早就迁到共享计数 Worker（`stats.hongmaple.top`），不依赖主域的 Worker 路由。Worker 反代模式下 `/stats` 返回 `"online": null`（旧实现，只读兼容）。
+- **本机代理 TUN 的坑（2026-12-24 实际踩到）**：本机开着 FlClash（TUN 接管默认路由 + Fake-IP DNS）时，`cloudflared` 到 Cloudflare 边缘 `198.41.192.0/24`、`198.41.200.0/24:7844` 的连接会被 TUN 规则劫持，日志表现为 `TLS handshake with edge error: EOF`、外网 502/1033。缓解办法是让这两段绕过 TUN 直连，并固定 `--protocol http2`：
    ```powershell
    New-NetRoute -DestinationPrefix '198.41.192.0/24' -InterfaceIndex 11 -NextHop 192.168.1.1 -RouteMetric 1 -PolicyStore PersistentStore
    New-NetRoute -DestinationPrefix '198.41.200.0/24' -InterfaceIndex 11 -NextHop 192.168.1.1 -RouteMetric 1 -PolicyStore PersistentStore
    ```
-   （`InterfaceIndex`/`NextHop` 换成当前物理网卡的索引与网关；持久化后重启仍生效。）若不想加系统路由，可在 FlClash 的覆写脚本里把这些网段加入 `tun.route-exclude-address` 并加 `PROCESS-NAME,cloudflared.exe,DIRECT` 规则后在 GUI 里重新应用。
+   （`InterfaceIndex`/`NextHop` 换成当前物理网卡的索引与网关；持久化后重启仍生效。）若不想加系统路由，可在 FlClash 的覆写脚本里把这些网段加入 `tun.route-exclude-address` 并加 `PROCESS-NAME,cloudflared.exe,DIRECT` 规则后在 GUI 里重新应用。直连后仍会偶发 `Lost connection with the edge`（本机出口到 lax 的边缘长连不稳定），这正是主域不能押在隧道上的原因。
 
 ## 六、验收清单
 
@@ -223,18 +221,19 @@ curl.exe https://blacksite-game.hongmaple.top/health       # 同一隧道的备�
 curl.exe -I https://strike.hongmaple.top/
 curl.exe -I https://hongmaple0820.github.io/maple-strike/
 
-# 游戏主站与备用（主域与隧道子域现在都走隧道最新构建）
-curl.exe https://blacksite.hongmaple.top/health
+# 游戏主站与备用（主域/备用走 Worker 反代；子域走隧道最新构建）
+curl.exe https://blacksite.hongmaple.top/health            # 期望带 "mode":"proxy"
 curl.exe https://blacksite.hongmaple.top/agent
 curl.exe https://blacksite.hongmaple.top/stats
-curl.exe -I https://blacksite.hongmaple.top/src/boot-screen.js
-curl.exe -I https://blacksite-game.hongmaple.top/src/boot-screen.js
+curl.exe -I https://blacksite.hongmaple.top/src/boot-screen.js   # 404 属正常（旧构建）
 curl.exe https://blacksite-proxy.hongmaple.top/health
+curl.exe https://blacksite-game.hongmaple.top/health       # 期望不带 "mode":"proxy"
+curl.exe -I https://blacksite-game.hongmaple.top/src/boot-screen.js   # 200（最新构建）
 ```
 
-要求：官网两个地址均 200；游戏 `/health` 返回 `{"ok":true,...}`（主域与隧道子域都应**不带** `"mode":"proxy"`），`/agent` 返回 `section07.agent.v1` 协议说明；浏览器首屏出图、大厅速配、`/g/<id>` 观战、`/ws/duel/<id>` 长连均正常；控制台零 JS 报错。
+要求：官网两个地址均 200；游戏 `/health` 返回 `{"ok":true,...}`（主域与备用带 `"mode":"proxy"`，隧道子域**不带**），`/agent` 返回 `section07.agent.v1` 协议说明；浏览器首屏出图、大厅速配、`/g/<id>` 观战、`/ws/duel/<id>` 长连均正常；控制台零 JS 报错。
 
-> 游戏域名可能跑着**不同构建**：`/health` 只能证明进程活着，证明「是不是最新前端」要看新资源能否取到（例如 `/src/boot-screen.js` 必须 200）。2026-12-24 起主域与隧道子域同源（最新构建）；仅 `blacksite-proxy.hongmaple.top` 仍是 Worker 反代 + 旧源站。
+> 游戏域名跑着**不同构建**：`/health` 只能证明进程活着，证明「是不是最新前端」要看新资源能否取到（例如 `/src/boot-screen.js` 必须 200）。主域与 `blacksite-proxy` 是 Worker 反代 + 旧源站；只有 `blacksite-game.hongmaple.top`（隧道）与本地 3107 是最新构建。
 
 ### 6.1 站内文档与访问统计
 
@@ -247,7 +246,8 @@ curl.exe -I https://strike.hongmaple.top/content/tutorials.md
 
 # 访问统计：共享计数 Worker 纯读快照 + 游戏在线只读端点（详见 6.5）
 curl.exe --compressed "https://stats.hongmaple.top/api/stats?site=maple-strike"
-curl.exe https://blacksite.hongmaple.top/stats
+curl.exe https://blacksite.hongmaple.top/stats              # 主域（旧构建/反代）：online 为 null
+curl.exe https://blacksite-game.hongmaple.top/stats         # 新构建（隧道）：{ ok, source, online }
 ```
 
 要求：`/docs` 与 `content/*.md` 均 200；共享 Worker 的 `/api/stats?site=maple-strike` 返回 200 且 `site` 正确（`pv / uv / todayPv / todayUv / online / onlineCapped / heartbeat`）；游戏 `/stats` 只读，返回 `{ ok, online }`（WS 会话数），连续两次调用 `online` 不变且不再带 `pv` / `today`。
@@ -358,9 +358,9 @@ curl.exe -s -D - -o NUL -X OPTIONS -H "Origin: http://localhost:8902" "https://s
 # 官网的 HUD 骨架与脚本
 curl.exe -s https://strike.hongmaple.top/ | Select-String 'id="siteHud"'
 curl.exe -s https://strike.hongmaple.top/ | Select-String 'stats-hud.js'
-# 游戏内两处挂载点：大厅顶栏（落地页可见）与战斗 HUD
-curl.exe -s https://blacksite.hongmaple.top/ | Select-String 'id="lobbyStatLine"'
-curl.exe -s https://blacksite.hongmaple.top/ | Select-String 'id="statLine"'
+# 游戏内两处挂载点：大厅顶栏（落地页可见）与战斗 HUD（只有最新构建才有，主域旧构建查不到属正常）
+curl.exe -s https://blacksite-game.hongmaple.top/ | Select-String 'id="lobbyStatLine"'
+curl.exe -s https://blacksite-game.hongmaple.top/ | Select-String 'id="statLine"'
 ```
 
 - **端点契约**：`GET /api/stats?site=<id>` **纯读不计数**；`POST /api/hit?site=<id>`（body `{ vid }`）才计一次访问；`POST /api/ping?site=<id>` 只续在线键（短 TTL `on:<site>:<vid>` + 按分钟缓存的 `list`，禁止每次请求裸 `list`）。前端常量：`docs/stats-hud.js` 的 `TELEMETRY_API` / `TELEMETRY_SITE = "maple-strike"`，`src/site-stats.js` 的 `TELEMETRY_SITE = 'maple-strike-game'`；请求超时 12s，且必须校验 `r.ok`、`j.ok === true`、`j.site === TELEMETRY_SITE`，不符按失败显示「—」。KV 键全部带 `<site>` 段（`pv:total:<site>`、`pv:d:<site>:<day>`、`on:<site>:<vid>` …），未知 site 直接 400 且不写任何键。
@@ -408,10 +408,11 @@ curl.exe -s https://blacksite.hongmaple.top/ | Select-String 'id="statLine"'
 | 隧道在跑，域名却 404 | `deploy/cloudflared.yml` 的 `hostname` 与访问域名不一致 | 逐字对齐 hostname 后重启隧道。末尾 `http_status:404` 兜底会忠实返回 404，这是设计而非故障 |
 | 隧道日志 `lookup region1.v2.argotunnel.com: i/o timeout` | 本机 DNS（常见于 Fake-IP 代理）解析不到边缘地址 | 属告警：只要 4 条连接已 `Registered` 就可忽略；真连不上时加 `--protocol http2` 并确认代理放行 UDP 7844 |
 | 隧道日志 `TLS handshake with edge error: EOF`、外网 502 / 1033（本机代理开着 TUN 时） | Fake-IP + TUN 把 `198.41.192.0/24`、`198.41.200.0/24:7844` 劫持到代理节点，节点对 7844 断流 | 给这两段加绕过 TUN 的直连路由（见 5.2「本机代理 TUN 的坑」）并让隧道进程用 `--protocol http2`；`--protocol quic` 走 UDP 经节点能短暂注册但频繁 `no recent network activity` 断线，不宜作为生产设置 |
-| 主域 `/health` 仍带 `"mode":"proxy"` | Worker 自定义域或旧 CNAME 还在，流量仍进 Worker 反代 | 确认已删 `blacksite.hongmaple.top` 的 Worker custom domain，且 DNS 的 CNAME 指向 `<隧道ID>.cfargotunnel.com`（`cloudflared tunnel route dns` 幂等重写） |
+| 主域 `/health` 带 `"mode":"proxy"` | 正常状态：主域是 Worker `maple-strike-game` 自定义域，边缘直出 | 想把主域临时切到隧道再按 5.2「切到隧道」操作；切换前后务必确认 Worker custom domain 与 CNAME 只能存在一个 |
+| 主域偶发 502 / 1033，一会儿又能开 | 主域被误切到本机隧道，或访问的是 `blacksite-game.hongmaple.top`（隧道在 FlClash TUN 下周期性丢连接） | 主域应保持 Worker 反代：`/health` 带 `"mode":"proxy"`、DNS 记录为 `AAAA 100::`；隧道只作预览域 |
 | 关窗后外网立刻 502 | 隧道是前台进程，随终端退出 | 装成 Windows 服务或任务计划（见 5.2「开机自启」），别把验证阶段的临时进程当生产 |
 | 切主域报「已被 Workers 自定义域占用」 | 同名 Worker custom domain 还在 | 先删该 Worker 的 Domains & Routes，再改 hostname 重启隧道；两者不能共存 |
-| 主域切到隧道后 `/stats` 404 | 隧道只反代本机单端口服务；本机 `server/standalone.mjs` 已提供只读 `/stats` | 确认 `curl http://127.0.0.1:3107/stats` 返回 `{ok:true, online:N}`；PV/UV 走共享 Worker，不依赖该端点 |
+| 主域 `/stats` 应 404 或 `online: null` | 旧构建 / Worker 反代没有只读在线端点细节 | 新构建看 `blacksite-game.hongmaple.top/stats` 或本地 `http://127.0.0.1:3107/stats`；PV/UV 走共享 Worker，不依赖该端点 |
 | 旧的 WorkBuddy 链接没更新 | 旧应用 `blacksite-07-fps` 内容停在旧版本；`-07637` 那个应用已被删除（403） | 见第八章：不要试图靠绑定文件「修」旧应用，新构建走 Containers 或隧道 |
 | 页顶横幅完全不出现 | 浏览器里这条横幅被关闭过（记忆 7 天），或 `banner.js` 未加载 | 控制台执行 `localStorage.removeItem('maplestrike.banner.dismissed')` 后刷新；确认页面引了 `./banner.js` |
 | 横幅文案不随语言切换 | `site.js` / `docs.js` / `sponsor.js` 没调用 `MapleBanner.setLang` | 三个 `applyLang` 里都要带 `window.MapleBanner.setLang(lang)`，门禁 `docs/site.js 伙伴区块` 会拦截缺失 |
@@ -470,7 +471,7 @@ curl.exe -s https://blacksite.hongmaple.top/ | Select-String 'id="statLine"'
 
 | 日期 | 内容 |
 | --- | --- |
-| 2026-12-24 · 2.2.0 | 主域 `blacksite.hongmaple.top` 从 Worker 自定义域切到本机 Cloudflare Tunnel：删 Worker custom domain、`deploy/cloudflared.yml` 加主域 ingress（与 `blacksite-game.hongmaple.top` 同源）、`cloudflared tunnel route dns` 写 CNAME；修隧道在 FlClash TUN 下 `TLS handshake EOF`：给 `198.41.192.0/24`、`198.41.200.0/24` 加持久化直连路由并把任务固定 `--protocol http2`（QUIC 经节点不稳定）；5.2 补「主域接管」「本机代理 TUN 的坑」、地址表、验收清单、故障表同步；三个站点入口恢复保留 51.LA 统计（与自建 HUD 并行） |
+| 2026-12-24 · 2.2.0 | 主域 `blacksite.hongmaple.top` 当日先切到本机 Cloudflare Tunnel，随后因隧道在 FlClash TUN 下周期性 `Lost connection` 导致外网间歇 502（两域名都进不去），**已恢复为 Worker `maple-strike-game` 自定义域**：`cf dns records delete` 删隧道 CNAME → `PUT /accounts/{id}/workers/domains` 重挂（生成 `AAAA 100::`）→ `deploy/cloudflared.yml` 去掉主域 ingress 并重启 `MapleStrike Tunnel`；隧道仅保留 `blacksite-game.hongmaple.top`（最新构建预览）。保留经验：TUN 下 `TLS handshake EOF` 的直连路由 + `--protocol http2` 修法、`cf` CLI 才有 `dns_records:edit`（wrangler 令牌 403）、`workers/domains` 是 PUT、`Stop-ScheduledTask` 不杀子进程；5.2 改写为「主域切隧道与恢复」、地址表/验收/故障表同步；三个站点入口恢复保留 51.LA 统计（与自建 HUD 并行）；修正 4 个 HTML 里被误替换成正则字面量的 51.LA 初始化脚本与 `/n</head>` |
 | 2026-12-23 · 2.2.0 | 访问统计迁到自建多站点共享计数 Worker（`stats.hongmaple.top`，官网 `maple-strike` / 游戏 `maple-strike-game` 分账）：重写 6.5（端点契约、读写分离、四道防污染闸、五格 HUD、Star 实时拉取、运行时覆盖把手、新项目接入三步、21 项验收与 10 个契约单测）；游戏 `/stats` 改纯读（`game-worker` 与 `standalone`）；旧 KV 计数迁到共享 KV；`cf-auth.mjs` 同时识别 wrangler 的 `.wrangler/config/default.toml`；6.1 与故障表订正统计条目 |
 | 2026-12-22 | 新增 `tunnel` 承载方式（5.2）：`deploy/cloudflared.yml`（不写死本机凭据路径，默认读 `%USERPROFILE%\.cloudflared\<隧道ID>.json`）、首次接入、双进程常驻、Windows 服务/任务计划自启、主域接管步骤与 `/stats` 取舍；订正地址表（主域已回退到 Worker 反代且源站为旧构建、新增隧道站点、标注已删除的应用域名）；第八章由「兼容保留」改为「已废弃」并说明 `SITES_APP_NOT_FOUND`；前置条件补 `cloudflared`，验收与故障表补隧道条目 |
 | 2026-12-21 · 2.0.3 | 新增站内文档中心（`docs/docs.html` + 零依赖 Markdown 阅读器）、双语 `TUTORIALS.md` / `FAQ.md`、社区反馈区块（真实 GitHub Issues）、`GET /stats` + Cloudflare KV 访问统计；补「站内文档与访问统计」验收与故障条目、`docs:sync` 同步机制 |

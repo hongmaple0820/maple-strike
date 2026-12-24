@@ -33,7 +33,7 @@
           "修复部署脚本读不到 wrangler 4 登录态（.wrangler/config/default.toml）导致凭据报错的问题。",
           "verify:stats 扩到 23 项；docs:health 新增统计 HUD / 游戏统计 / 第一方禁回流 / 只读端点 / 求 Star 引导等契约；新增 13 个正负向契约单测并纳入 release:test。",
           "保留官网三页与游戏入口上既有的 51.LA 统计（用户要求），与自建第一方计数 HUD 并行、互不混用；第一方检查改为只拦新接入的其他第三方计数端点。",
-          "游戏主域 blacksite.hongmaple.top 切到本机 Cloudflare Tunnel（最新构建，与 blacksite-game 子域同源）：/health 不再带 mode=proxy，/stats 由本机只读提供；修隧道在代理 TUN 下的 TLS EOF（Cloudflare 边缘段直连路由 + http2）。",
+          "游戏主域保持 Worker 反代（blacksite.hongmaple.top，/health 带 mode=proxy，源站旧构建）：当日曾切到本机 Cloudflare Tunnel，但隧道在代理 TUN 下周期性丢连接、外网间歇 502，已恢复为 Worker 自定义域；blacksite-game.hongmaple.top 仍由隧道提供最新构建（无 mode=proxy）。保留 TUN 下 TLS EOF 修法（边缘段直连路由 + http2）。",
           "求 Star 引导做显眼：官网 hero 金色主 CTA 与引导卡（实时星数）、文档页 / 伙伴页页顶细条、滚过首屏后的角落浮层（可关闭 7 天）、页头金色 ★ Star 与 HUD Star 格可点；游戏大厅顶栏金色 ★ Star 按钮与关于弹窗引导块；数字统一实时读取，取不到显示「—」，绝不写死。"
         ],
         itemsEn: [
@@ -48,7 +48,7 @@
           "Fixed the deploy scripts failing to find wrangler 4's login state (.wrangler/config/default.toml).",
           "verify:stats grew to 23 checks; docs:health gains contracts for the HUD, game stats, the first-party-only rule, read-only endpoints and the star call-to-action; thirteen positive and negative contract tests join release:test.",
           "Kept the existing 51.LA analytics on the three site pages and the game entry page alongside the self-hosted first-party HUD; the first-party check now only blocks newly added third-party counters.",
-          "Moved the game's main domain blacksite.hongmaple.top onto the local Cloudflare Tunnel (latest build, same origin as blacksite-game): /health no longer returns mode=proxy and /stats is served read-only locally; fixed TLS handshake EOF for the tunnel under a TUN proxy by adding direct routes for the Cloudflare edge ranges and pinning http2.",
+          "Kept the game's main domain on the Worker proxy (blacksite.hongmaple.top, /health returns mode=proxy, origin is the older build): it was briefly moved onto the local Cloudflare Tunnel, but the tunnel periodically loses its edge connections under a TUN proxy and returned intermittent 502s, so it was restored to the Worker custom domain; blacksite-game.hongmaple.top still serves the latest build through the tunnel (no mode=proxy). Kept the TUN fix for TLS handshake EOF (direct routes for the edge ranges plus http2).",
           "Star call-to-action made prominent: a gold hero CTA and guidance card with the live count on the site, a top strip on docs and partner pages, a dismissible corner dock after scrolling, gold header and clickable HUD star cells; the game lobby gets a gold star button and the about modal a star block. Counts come from the live GitHub API and show an em dash when unavailable, never hardcoded."
         ]
       },
