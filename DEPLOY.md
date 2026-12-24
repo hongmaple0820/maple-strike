@@ -371,7 +371,7 @@ curl.exe -s https://blacksite-game.hongmaple.top/ | Select-String 'id="statLine"
 - **游戏内两处挂载点**：`#lobbyStatLine`（大厅顶栏，落地页就能看到，不必进战斗）与 `#statLine`（战斗 HUD 的任务副标题下）。两者都标 `data-stat-line`，`src/site-stats.js` 用 `querySelectorAll` 批量渲染、**只取一次数**。改样式时注意 `#hud` 默认 `opacity: 0`，只有开局才亮，所以只在大厅验会误判「没生效」。开机长阻塞可能把首取数超时掐成「—」，放行后会自动补一次纯读（只补一次）。
 - **运行时覆盖把手**：`window.MAPLESTRIKE_STATS_API`（共享 Worker 基址）、`window.MAPLESTRIKE_STATS_URL`（游戏在线端点）、`window.MAPLESTRIKE_REPO_API`（GitHub 接口）只供验收脚本把端点指向本机桩；线上不定义，走真实端点。
 - **响应式**：页头统计条在 1081–1240px 只留第一行 `PV · UV · 在线`（次行 `今日 · Star` 隐藏），≤1080px 整节点搬进导航抽屉（`docs/stats-hud.js` 搬的是同一个 DOM 节点，不复制，避免两份显示走神）。游戏大厅那条在 ≤560px 去掉竖分隔线，只留间距（换行时线会悬在行首）。
-- **给新项目接入**：在共享 Worker 的 `SITES` 里加一条 `site` 与 `origins` → `npx --yes wrangler@4.160.0 deploy -c "<共享项目路径>/stats-worker/wrangler.toml"` → 前端照抄 `docs/stats-hud.js`（改 `TELEMETRY_SITE`），先读 §6.5 的 `curl` 清单确认 `health` / `stats` / `nope` / CORS 四项都过。Worker 是独立部署的小服务，不随静态站发版。
+- **给新项目接入**：在共享 Worker 的 `SITES` 里加一条 `site` 与 `origins` → `npx --yes wrangler@4.160.0 deploy -c "<共享项目路径>/stats-worker/wrangler.toml"` → 前端照抄 `docs/stats-hud.js`（改 `TELEMETRY_SITE`），先读 §6.5 的 `curl` 清单确认 `health` / `stats` / `nope` / CORS 四项都过。Worker 是独立部署的小服务，不随静态站发版。**一个站有几个入口域名就要登记几个 `origins`**：本游戏有 `blacksite.hongmaple.top`（主域）、`blacksite-proxy.hongmaple.top`（备用）、`blacksite-game.hongmaple.top`（隧道预览）三个，少一个那个入口的 HUD 就只剩「—」且控制台报 CORS。
 - **本地一键验收**（23 项：`/stats` 只读且不再返回 pv/today、引擎就绪后大厅那行可见且在视口内、五格数字、在线保留 WS 口径、`?site=maple-strike-game`、本地无头下 POST 为 0 次、样式生效、战斗 HUD 与大厅文案一致、双语、单端点/双端点降级与恢复、零控制台错误）：
 
   ```powershell
@@ -422,6 +422,7 @@ curl.exe -s https://blacksite-game.hongmaple.top/ | Select-String 'id="statLine"
 | 共享 Worker 的 `pv` 不涨 | 1) 请求走了 CDN 缓存；2) 本地预览 / 无头 / 预渲染命中防污染闸；3) 同标签页会话已 hit 过（60 秒缓存）；4) 浏览器被拦在 CORS 外（ACAO 未回显） | 先 `curl -X POST -H "Content-Type: application/json" -d '{"vid":"t"}' "https://stats.hongmaple.top/api/hit?site=<id>"` 看服务端是否自增；再核对 `Origin` 是否在 `SITES[site].origins` 里；前端必须带 `?site=<id>` 且校验回包 |
 | 矮屏（如 1366×768）上大厅顶栏的段位 / 等级 / 统计整行消失 | `overflow-y:auto` 容器里靠 `align-items:center` 居中，内容比容器高时上沿被切到视口外且**滚不上去** | 已修：`.screen > .frame { margin: auto }` 接管居中（溢出时 auto 退化为 0）。别再只靠 `align-items:center`，那是这个坑的成因 |
 | 游戏统计行全是「—」但网络里请求成功 | 开机长任务独占主线程，12 秒超时定时器把已回包的首取数中止 | 已修：主线程放行后自动补一次纯读；仍不恢复时看 `window.MapleGameStats.get()` 与 CORS 回显 |
+| 控制台报 `blocked by CORS policy: No 'Access-Control-Allow-Origin' header` | 当前访问域名没登记进共享 Worker 的 `SITES['maple-strike-game'].origins`（本游戏有主域 `blacksite`、备用 `blacksite-proxy`、隧道预览 `blacksite-game` 三个入口，漏一个就只有那个域名的 HUD 变「—」） | 在 `<共享项目>/stats-worker/src/index.js` 的对应 `origins` 里补上该域名（带 `https://`、不带路径）→ `npx --yes wrangler@4.160.0 deploy -c "<共享项目>/stats-worker/wrangler.toml"` → 用带 `Origin:` 头的请求复核 ACAO 回显 |
 | 游戏里统计行看不见，但控制台里文本明明有 | `#hud` 默认 `opacity:0`，只有开局才亮；落地页看到的是大厅 | 大厅那条是 `#lobbyStatLine`，战斗那条是 `#statLine`，两处都要挂 `data-stat-line`；验收 `verify:stats` 会分别断言 |
 | 站内文档页空白 | `docs/content/*.md` 未同步或路径错 | `npm run docs:sync-check` 查漂移；页面会给出降级说明与 GitHub 原文入口 |
 | 搜索只出站点条目、搜不到文档内容 | 首次唤起时 `content/*.md` 拉取失败（`file://` 预览会被拦，或文件没同步） | 用 `http://` 或线上地址访问；`npm run docs:sync-check` 确认 `docs/content/` 已同步 |

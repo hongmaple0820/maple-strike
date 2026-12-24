@@ -26,6 +26,7 @@
 
 ### 修复 / Fixed
 
+- **共享计数 Worker 放行隧道预览子域**：在 `blacksite-game.hongmaple.top` 上游戏 HUD 全显示「—」，控制台报 `blocked by CORS policy: No 'Access-Control-Allow-Origin' header`——共享 Worker（`stats.hongmaple.top`）的 `SITES['maple-strike-game'].origins` 只登记了主域 `blacksite` 与备用 `blacksite-proxy`，漏了隧道预览域。已补 `https://blacksite-game.hongmaple.top` 并重新部署（`aigv-stats` 版本 `0de23c8c`）；三个入口域名均回显 ACAO，非法来源仍不回显，浏览器内实测取数 200。
 - **部署脚本读不到 wrangler 新版登录态**：`scripts/cf-auth.mjs` 原先只认 cf CLI 的 `cloudflare/config/default.json`，在 `wrangler whoami` 可用时仍报「刷新令牌失败 HTTP 400」。现在同时识别 wrangler 4 的 `.wrangler/config/default.toml`（含 TOML 读写），挑未过期的一份使用，两份过期时逐份尝试续期。
 
 ### 变更 / Changed
