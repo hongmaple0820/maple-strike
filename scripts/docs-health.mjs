@@ -33,28 +33,33 @@ export function checkContract(label, text, patterns) {
 
 /**
  * 官网页头统计 HUD 契约（docs/stats-hud.js）：
- * 第一方多站点共享计数 Worker（site=maple-strike）+ 读写分离 + 防污染闸 + 状态机 + 脚注。
+ * 双数据源分工——累计 PV / UV ← Vercount（events.vercount.one），今日 / 在线 ← 自建多站点共享计数 Worker
+ * （site=maple-strike）；两边计数都保留，读写分离 + 防污染闸 + 状态机 + 脚注。
  * 每条都写到代码级锚点（签名 / 条件），别写成注释里也会出现的宽泛词，否则门禁形同虚设。
  */
 export const STATS_HUD_CONTRACT = [
   'MapleStats', 'siteHud',
   'TELEMETRY_API = "https://stats\\.hongmaple\\.top"', 'TELEMETRY_SITE = "maple-strike"',
+  'VERCOUNT_API = "https://events\\.vercount\\.one/api/v2/log"', 'MAPLESTRIKE_VERCOUNT_API',
   '/api/stats', '/api/hit', '/api/ping',
   '"\\?site=" \\+ encodeURIComponent\\(TELEMETRY_SITE\\)',
   'if \\(j\\.site !== TELEMETRY_SITE\\) return null',
+  'toNum\\(d\\.site_pv\\)', 'toNum\\(d\\.site_uv\\)', 'isNewUv: vcIsNewUv\\(\\)', 'return "vercount_uv_" \\+ h\\.replace',
   'credentials: "omit"', 'AbortController', '12000',
   'if \\(document\\.prerendering\\) return false', 'if \\(navigator\\.webdriver\\) return false',
   'sessionStorage', 'setLang', '1080px',
   'data-state', 'data-online', 'onlineCapped', 'heartbeat',
-  '自建聚合计数 · 无 Cookie · 不采集个人信息',
+  '累计 PV / UV 来自 Vercount · 今日 / 在线来自自建计数 Worker · 不采集个人信息',
 ];
 
-/** 游戏内统计契约（src/site-stats.js）：PV/UV/今日 走共享 Worker，在线保留 WS 会话口径 */
+/** 游戏内统计契约（src/site-stats.js）：累计 PV/UV 走 Vercount，今日走共享 Worker，在线保留 WS 会话口径 */
 export const STATS_GAME_CONTRACT = [
   "TELEMETRY_API = 'https://stats.hongmaple.top'", "TELEMETRY_SITE = 'maple-strike-game'",
+  "VERCOUNT_API = 'https://events.vercount.one/api/v2/log'", 'MAPLESTRIKE_VERCOUNT_API',
   "'/stats'", 'statsUrl', '/api/stats', '/api/hit', '/api/ping',
   "'\\?site=' \\+ encodeURIComponent\\(TELEMETRY_SITE\\)",
   'if \\(j\\.site !== TELEMETRY_SITE\\) return null',
+  'toNum\\(d\\.site_pv\\)', 'toNum\\(d\\.site_uv\\)', 'isNewUv: vcIsNewUv\\(\\)', "return 'vercount_uv_' \\+ h\\.replace",
   "credentials: 'omit'", 'AbortController', '12000',
   'if \\(document\\.prerendering\\) return false', 'if \\(navigator\\.webdriver\\) return false',
   'sessionStorage', 'statsLine', 'mountSiteStats',
@@ -93,14 +98,23 @@ export function assertStarCountPlaceholder(label, src) {
 }
 
 /**
- * 第一方统计：访问统计 HUD 只走自建共享计数 Worker（stats.hongmaple.top），
- * 静态站不得再新接第三方计数脚本 / 端点（Vercount / GA / busuanzi / 百度 / cnzz 一类）。
- * 例外：51.LA 是既有站点统计，用户 2026-12-24 明确要求「保留」，与自建 HUD 并行；不计入禁项。
+ * 统计端点白名单：
+ *  - 第一方：自建共享计数 Worker（stats.hongmaple.top）—— 今日 / 在线
+ *  - 例外 1：51.LA 是既有站点统计，用户 2026-12-24 明确要求保留，与自建 HUD 并行；不计入禁项
+ *  - 例外 2：Vercount 官方端点 https://events.vercount.one —— 用户 2026-12-24 要求保留并与 Worker 并存，
+ *    只承担累计 PV / UV 的计数与读数
+ * 其余第三方计数（GA / busuanzi / 百度 / cnzz，以及非 events.vercount.one 的同名域名）一律禁止
  */
 export function assertFirstPartyCounter(label, src) {
   const s = String(src || '');
-  if (/vercount|busuanzi|googletagmanager|google-analytics|hm\.baidu\.com|cnzz/i.test(s)) {
-    throw new Error(`${label} 出现第三方计数端点：访问统计只能走自建共享计数 Worker（stats.hongmaple.top）`);
+  /* 只放行 Vercount 官方端点本身（host 必须恰好是 events.vercount.one）与其官方 UV cookie 前缀；
+     从源码里剥掉这两类合法写法后，再查域名/端点残留，vercount.one、events.vercount.one.evil.example
+     以及 GA / busuanzi / 百度 / cnzz 一律照拦 */
+  const rest = s
+    .replace(/https:\/\/events\.vercount\.one(?=[/?#"'\s)]|$)/g, '')
+    .replace(/vercount_uv_/g, '');
+  if (/vercount\.(?:one|cn|net|com)|busuanzi|googletagmanager|google-analytics|hm\.baidu\.com|cnzz/i.test(rest)) {
+    throw new Error(`${label} 出现未放行的第三方计数端点：访问统计只允许自建共享计数 Worker（stats.hongmaple.top）与已批准的 Vercount 官方端点（events.vercount.one）`);
   }
 }
 
@@ -290,7 +304,7 @@ export function collectChecks() {
     'id="community"', 'id="issueList"', 'id="statRow"', 'id="statNote"', 'community\\.js', 'docs\\.html',
   ]));
 
-  // 访问统计：PV/UV/今日 归自建多站点共享计数 Worker（排他性：静态站不接第三方计数脚本），
+  // 访问统计：累计 PV/UV 归 Vercount（events.vercount.one），今日/在线归自建多站点共享计数 Worker；
   // 游戏侧 /stats 只报 WS 会话在线数，GET 绝不计数（读写分离）
   results.push(checkContract('game-worker/worker.mjs 在线端点', read('game-worker/worker.mjs'), [
     '/stats', 'MAPLESTRIKE_STATS', 'Access-Control-Allow-Origin', 'resolveOnline', 'online', '只读',
@@ -404,15 +418,16 @@ export function collectChecks() {
     throw new Error('docs/site.css 缺少 .nav.is-open 抽屉展开规则，汉堡按钮点了会没反应');
   results.push({ label: '窄屏导航抽屉样式', checked: 2 });
 
-  // 访问统计 HUD：第一方多站点共享计数 Worker（site=maple-strike）四格 + Star，
+  // 访问统计 HUD：累计 PV/UV ← Vercount，今日/在线 ← 自建多站点共享计数 Worker（site=maple-strike），Star 实时读取；
   // 读写分离、防污染四道闸、状态机与在线灯，任何一项拿不到都显示「—」绝不编数字
   const hudJs = read('docs/stats-hud.js');
   results.push(checkContract('docs/stats-hud.js 页头统计', hudJs, STATS_HUD_CONTRACT));
-  /* 反回归：静态站不得再接第三方计数脚本 / 端点（Vercount / GA / busuanzi 一类；51.LA 按用户要求保留，不计入） */
-  for (const rel of ['index.html', 'docs/index.html', 'docs/docs.html', 'docs/sponsor.html', 'docs/stats-hud.js', 'docs/community.js']) {
+  /* 反回归：静态站不得再接未放行的第三方计数脚本 / 端点（只放行 Vercount 官方 events.vercount.one 与既有 51.LA；
+     GA / busuanzi / 百度 / cnzz / 非官方 vercount 域名一律拦下） */
+  for (const rel of ['index.html', 'docs/index.html', 'docs/docs.html', 'docs/sponsor.html', 'docs/stats-hud.js', 'src/site-stats.js', 'docs/community.js']) {
     assertFirstPartyCounter(rel, read(rel));
   }
-  results.push({ label: '页面统计只走第一方（禁第三方计数回流）', checked: 6 });
+  results.push({ label: '统计端点白名单（仅自建 Worker + 已批准的 Vercount）', checked: 7 });
   const siteCssHud = read('docs/site.css');
   results.push(checkContract('docs/site.css 统计 HUD 样式', siteCssHud, [
     '\\.hud-stats \\{', 'font-variant-numeric: tabular-nums', 'data-online="idle"',

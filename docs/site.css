@@ -312,7 +312,7 @@ tr:last-child td { border-bottom: 0; }
   border-top: 1px solid var(--border); padding: 34px 0; color: var(--muted); font-size: 13.5px;
 }
 .footer-inner { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: center; }
-/* 统计脚注：自建聚合计数 · 无 Cookie · 不采集个人信息（文案由 stats-hud.js 按语言填） */
+/* 统计脚注：累计 PV / UV 来自 Vercount · 今日 / 在线来自自建计数 Worker · 不采集个人信息（文案由 stats-hud.js 按语言填） */
 .footer-note { margin-top: 10px; font-size: 12px; color: var(--muted); opacity: .82; }
 
 @media (max-width: 1080px) {

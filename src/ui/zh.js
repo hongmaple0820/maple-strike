@@ -24,7 +24,7 @@ export const ZH = Object.freeze({
   fireMode: '全自动 · 850 发/分',
   fps: '{fps} 帧/秒 · {draws} 次绘制 · {quality}',
   statsLine: '访问 {pv} · 访客 {uv} · 今日 {today} · 在线 {online} · ★ {stars}',
-  statsTitle: '站点访问统计：累计 PV / 独立访客 UV / 今日访客 / 当前在线（WebSocket 会话）/ GitHub Star；访问数据来自自建聚合计数（无 Cookie、不采集个人信息）',
+  statsTitle: '站点访问统计：累计 PV / 独立访客 UV 来自 Vercount；今日访客 / 当前在线（WebSocket 会话）来自自建计数 Worker；GitHub Star 来自公开 API。只做匿名计数，不采集个人信息',
   quality: '画质',
   qLow: '低', qHigh: '高', qUltra: '极高',
 
@@ -325,7 +325,7 @@ export const EN = Object.freeze({
   fireMode: 'FULL-AUTO · 850 RPM',
   fps: '{fps} FPS · {draws} draws · {quality}',
   statsLine: 'VISITS {pv} · UNIQUE {uv} · TODAY {today} · ONLINE {online} · ★ {stars}',
-  statsTitle: 'Site stats: total PV / unique visitors UV / visitors today / live WebSocket sessions / GitHub stars; visit counts come from a self-hosted aggregate counter (no cookies, no personal data)',
+  statsTitle: 'Site stats: total PV / unique visitors UV from Vercount; visitors today / live WebSocket sessions from the self-hosted counter; GitHub stars from the public API. Anonymous counts only, no personal data',
   quality: 'Quality',
   qLow: 'LOW', qHigh: 'HIGH', qUltra: 'ULTRA',
   bootRenderer: 'Initializing WebGL renderer…',

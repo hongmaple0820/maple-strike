@@ -176,7 +176,7 @@
       .catch(function () { return null; });
   }
 
-  /* ---------- 访问统计（复用页头 HUD 的第一方快照） ---------- */
+  /* ---------- 访问统计（复用页头 HUD 的快照；HUD 为双源：累计 PV/UV ← Vercount，今日/在线 ← 自建 Worker） ---------- */
 
   /* 复用页头 HUD 的结果：两处各拉一遍既多打一次计数 Worker，也可能出现两份读数 */
   function loadStats() {

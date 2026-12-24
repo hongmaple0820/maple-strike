@@ -1,14 +1,19 @@
 /* ------------------------------------------------------------------
-   访问统计验收：游戏内两处统计行 + 共享计数 Worker 契约（CDP，零第三方依赖）
+   访问统计验收：游戏内两处统计行 + 双数据源契约（CDP，零第三方依赖）
+   数据源分工：累计 PV / UV ← Vercount 桩（site_pv=5432 / site_uv=432），
+               今日 / 在线 ← 共享计数 Worker 桩（todayUv=9，online=1 但不采用）与 /stats（WS 口径 0）
    覆盖：
      · 游戏内两处（大厅顶栏 / 战斗 HUD）：引擎就绪后渲染出 PV · UV · 今日 · 在线 · ★，
        文案一字不差（同一次取数），大厅那条真的在视口内（不是有文本 ≠ 看得见）
-     · 在线保留 WS 会话口径：桩里共享 Worker 的 online=1，页面显示的仍是本机 /stats 的 0
-     · 本地预览只读不写 + 无头不计数：桩收到过 GET，但 POST /api/hit、/api/ping 必须是 0 次
+     · 五格来源分明：PV / UV 显示 Vercount 桩的 5,432 / 432（不是 Worker 桩的 4,321 / 321）；
+       今日显示 Worker 桩的 9；在线保留 WS 会话口径（本机 /stats 的 0，不是 Worker 桩的 1）
+     · 本地预览只读不写 + 无头不计数：Worker 桩收到过 GET，但 POST /api/hit、/api/ping 必须是 0 次；
+       Vercount 桩收到过带当前页 url 的 GET，POST（计数）也必须是 0 次
      · 请求一律带 ?site=maple-strike-game（分账）；/stats 在线端点只读（GET 不自增、不回 PV）
      · 切英文两处标签都跟随，切回中文同样跟随
-     · 共享端点不可用：PV / UV / 今日 显示「—」，在线与 Star 仍真实；两个端点都不可用：
-       data-state=offline、四列全「—」但照实显示（不编数字）；端点恢复后重新出数
+     · 双源互相独立降级：Vercount 挂了只 PV / UV 显示「—」；Worker 挂了只今日显示「—」；
+       Vercount + Worker + /stats 全挂才 data-state=offline、全列「—」（照实显示、不编数字）；
+       端点恢复后重新出数
    注意：开机期间 buildMaterials / buildWorld 是长同步任务，fetch 回调要等主线程放行，
    数字必然晚于引擎就绪出现；因此先等「部署」按钮可用，再断言大厅那行（软渲染下要 90 秒）。
    用法：node scripts/verify-stats-hud.mjs [--shots]
@@ -42,24 +47,53 @@ async function freePort() {
   return p;
 }
 
-/* ---------- 共享计数 Worker 桩（只验证前端渲染契约，数字固定、不碰真实计数） ---------- */
+/* ---------- 双数据源桩（只验证前端渲染契约，数字固定、不碰真实计数） ----------
+   Worker 桩给 pv/uv/today；Vercount 桩给一组不同的 pv/uv，用来证明 HUD 的累计 PV/UV 真的取自 Vercount、
+   今日/在线真的取自 Worker（而不是两边各取一份混着显示） */
 const FIXTURE = {
   ok: true, site: 'maple-strike-game', pv: 4321, uv: 321, todayPv: 35, todayUv: 9,
   online: 1, onlineCapped: false, heartbeat: 60, day: '2026-12-23', ts: Date.now()
 };
+const VC_FIXTURE = {
+  status: 'success', message: 'Data retrieved successfully',
+  data: { site_pv: 5432, site_uv: 432, page_pv: 77 }
+};
 const stubLog = [];
-/* 桩和游戏页面不同端口，属于跨域请求：必须像真实 Worker 一样回 CORS 头，否则 fetch 会被浏览器拦掉 */
+const vcLog = [];
+/* 桩和游戏页面不同端口，属于跨域请求：必须像真实端点一样回 CORS 头，否则 fetch 会被浏览器拦掉 */
 const STUB_CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
   'Vary': 'Origin'
 };
-const stubSrv = http.createServer((req, res) => {
+const readReqBody = req => new Promise(resolve => {
+  let raw = '';
+  req.on('data', c => { raw += c; });
+  req.on('end', () => resolve(raw));
+  req.on('error', () => resolve(''));
+});
+const stubSrv = http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://127.0.0.1');
   if (req.method === 'OPTIONS') {
     res.writeHead(204, STUB_CORS);
     res.end();
+    return;
+  }
+  /* Vercount 桩：POST 计数、GET 纯读，与真实端点一样都回 { status, data:{ site_pv, site_uv, page_pv } } */
+  if (u.pathname === '/vercount') {
+    let parsed = {};
+    if (req.method === 'POST') {
+      const raw = await readReqBody(req);
+      try { parsed = JSON.parse(raw || '{}'); } catch (_) { parsed = {}; }
+    }
+    vcLog.push({
+      method: req.method,
+      url: req.method === 'POST' ? (parsed.url || '') : (u.searchParams.get('url') || ''),
+      isNewUv: req.method === 'POST' ? parsed.isNewUv : null
+    });
+    res.writeHead(200, { ...STUB_CORS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify(VC_FIXTURE));
     return;
   }
   const isApi = u.pathname === '/api/stats' || u.pathname === '/api/hit' || u.pathname === '/api/ping';
@@ -152,9 +186,10 @@ async function makeBrowser(tag) {
     setTimeout(() => { if (pending.has(id)) { pending.delete(id); reject(new Error('CDP timeout ' + method)); } }, 120000);
   });
   await send('Runtime.enable'); await send('Page.enable'); await send('Page.bringToFront');
-  /* 把共享计数 Worker 与 GitHub 仓库接口指到本机桩（不然验收会打真实计数 Worker） */
+  /* 把共享计数 Worker、Vercount 与 GitHub 仓库接口都指到本机桩（不然验收会打真实计数端点） */
   await send('Page.addScriptToEvaluateOnNewDocument', {
     source: 'window.MAPLESTRIKE_STATS_API = ' + JSON.stringify(STUB) + ';'
+      + ' window.MAPLESTRIKE_VERCOUNT_API = ' + JSON.stringify(STUB + '/vercount') + ';'
       + ' window.MAPLESTRIKE_REPO_API = ' + JSON.stringify(STUB + '/repo') + ';'
   });
 
@@ -260,13 +295,13 @@ try {
   /* ================= 2. 大厅顶栏统计（落地页就是这一屏，不必进战斗） ================= */
   const lb = await waitFor(A, LOBBY, x => x && x.hidden === false && x.state === 'ready', 60000);
   check('大厅顶栏显示站内统计（落地不用进战斗就能看到）', lb.ok, lb.ok ? lb.value.text : '超时');
-  check('大厅统计行五格齐全（PV / UV / 今日 / 在线 / ★）',
+  check('大厅统计行五格齐全（PV / UV ← Vercount 的 5,432 / 432；今日 ← Worker 的 9；★ 88）',
     lb.ok && lb.value.nums.length >= 5
-      && lb.value.nums[0] === '4,321' && lb.value.nums[1] === '321'
+      && lb.value.nums[0] === '5,432' && lb.value.nums[1] === '432'
       && lb.value.nums[2] === '9' && lb.value.nums[4] === '88',
     lb.ok ? lb.value.nums.join(' / ') : '');
   /* 在线保留 WS 会话口径：桩里共享 Worker 的 online=1，页面必须显示本机 /stats 的 0 */
-  check('在线人数保留 WS 会话口径（桩 online=1，页面显示本机 /stats 的 0）',
+  check('在线人数保留 WS 会话口径（Worker 桩 online=1，页面显示本机 /stats 的 0）',
     lb.ok && lb.value.nums[3] === '0',
     lb.ok ? '在线 ' + lb.value.nums[3] : '');
   /* 样式也得在：桌面态必须有左侧分隔，否则和 Lv./Elo 糊成一句 */
@@ -308,7 +343,7 @@ try {
     r.value ? r.value.title.slice(0, 48) : '');
   await A.shot('01-game-hud');
 
-  /* ================= 4. 请求契约：带 ?site=、本地只读不写 ================= */
+  /* ================= 4. 请求契约：带 ?site=、本地只读不写、Vercount 同样只读不写 ================= */
   const hits = stubLog.filter(x => x.method === 'POST' && x.path === '/api/hit').length;
   const pings = stubLog.filter(x => x.method === 'POST' && x.path === '/api/ping').length;
   const gets = stubLog.filter(x => x.method === 'GET' && x.path === '/api/stats').length;
@@ -317,10 +352,17 @@ try {
     'GET ' + gets + ' 次 · 错站 ' + wrongSite + ' 次');
   check('本地预览 + 无头下不计数：POST /api/hit 与 POST /api/ping 均为 0 次',
     hits === 0 && pings === 0, 'hit ' + hits + ' · ping ' + pings);
+  const vcGets = vcLog.filter(x => x.method === 'GET').length;
+  const vcPosts = vcLog.filter(x => x.method === 'POST').length;
+  const vcBadUrl = vcLog.filter(x => !/^http:\/\/127\.0\.0\.1:\d+\//.test(x.url || '')).length;
+  check('Vercount 收到带当前页 url 的纯读 GET，本地预览 + 无头下 POST（计数）为 0 次',
+    vcGets >= 1 && vcPosts === 0 && vcBadUrl === 0,
+    'GET ' + vcGets + ' 次 · POST ' + vcPosts + ' 次 · 非法 url ' + vcBadUrl + ' 次');
   const meta = await A.evaluate('(function(){ var g = window.MapleGameStats;'
-    + ' return g ? { site: g.site, api: g.api(), url: g.url() } : null; })()');
-  check('前端 site id 与在线端点指向正确',
-    !!meta && meta.site === 'maple-strike-game' && meta.url === '/stats' && meta.api === STUB,
+    + ' return g ? { site: g.site, api: g.api(), url: g.url(), vc: g.vercountApi() } : null; })()');
+  check('前端 site id 与端点指向正确（Worker / 在线 / Vercount）',
+    !!meta && meta.site === 'maple-strike-game' && meta.url === '/stats'
+      && meta.api === STUB && meta.vc === STUB + '/vercount',
     meta ? JSON.stringify(meta) : '取不到把柄');
 
   /* ================= 4.5 求 Star 入口（大厅顶栏金色按钮 + 关于弹窗引导块） ================= */
@@ -366,46 +408,55 @@ try {
   r = await waitFor(A, LINE, x => x && x.hidden === false && /访问|今日|在线/.test(x.text || ''), 8000);
   check('切回中文后 HUD 标签同样跟随', r.ok, r.ok ? r.value.text : '仍是英文');
 
-  /* ================= 6. 降级：拿不到的显示「—」，绝不编数字 ================= */
+  /* ================= 6. 降级：两源互相独立，拿不到的显示「—」，绝不编数字 ================= */
   /* 用运行时改写端点来复现，而不是重载整页——重载要再等一遍开机（软渲染下 1 分钟起），
      判定还会误把「首屏还没加载完」当成「拿不到就收起了」 */
-  const degSnap = await A.evaluate(`(async function(){
+  const bothText = (box, re, state) => !!box && ['lobbyStatLine', 'statLine'].every(k => {
+    const x = box[k];
+    return x && x.hidden === false && (!state || x.state === state) && re.test(x.text);
+  });
+
+  /* 6.1 只挂 Vercount：累计 PV / UV 显示「—」，今日 / 在线（WS）/ Star 仍真实 */
+  const degVc = await A.evaluate(`(async function(){
+    window.MAPLESTRIKE_VERCOUNT_API = "/__vercount_missing__";
+    await window.MapleGameStats.load(true);
+    return ${BOTH};
+  })()`);
+  check('Vercount 不可用：累计 PV / UV 显示「—」，今日 9 / 在线 0 / ★ 88 仍真实',
+    bothText(degVc, /访问 — · 访客 — · 今日 9 · 在线 0 · ★ 88/, 'ready'), JSON.stringify(degVc));
+
+  /* 6.2 只挂 Worker 快照（Vercount 恢复）：今日显示「—」，累计 PV / UV 与在线（WS）/ Star 仍真实 */
+  const degWorker = await A.evaluate(`(async function(){
+    window.MAPLESTRIKE_VERCOUNT_API = ${JSON.stringify(STUB + '/vercount')};
     window.MAPLESTRIKE_STATS_API = "/__stats_missing__";
     await window.MapleGameStats.load(true);
     return ${BOTH};
   })()`);
-  const degOk = degSnap && ['lobbyStatLine', 'statLine'].every(k => {
-    const x = degSnap[k];
-    return x && x.hidden === false && /访问 — · 访客 — · 今日 — · 在线 0 · ★ 88/.test(x.text);
-  });
-  check('共享端点不可用：PV / UV / 今日 显示「—」，在线与 Star 仍真实',
-    !!degOk, JSON.stringify(degSnap));
+  check('Worker 不可用：今日显示「—」，累计 PV / UV（5,432 / 432）与在线（WS）0 / ★ 88 仍真实',
+    bothText(degWorker, /访问 5,432 · 访客 432 · 今日 — · 在线 0 · ★ 88/, 'ready'), JSON.stringify(degWorker));
 
+  /* 6.3 两个统计源与在线端点都挂：data-state=offline、全列「—」照实显示（不编数字） */
   const offSnap = await A.evaluate(`(async function(){
+    window.MAPLESTRIKE_VERCOUNT_API = "/__vercount_missing__";
+    window.MAPLESTRIKE_STATS_API = "/__stats_missing__";
     window.MAPLESTRIKE_STATS_URL = "/__online_missing__";
     await window.MapleGameStats.load(true);
     return ${BOTH};
   })()`);
-  const offOk = offSnap && ['lobbyStatLine', 'statLine'].every(k => {
-    const x = offSnap[k];
-    return x && x.hidden === false && x.state === 'offline' && /访问 — · 访客 — · 今日 — · 在线 — · ★ 88/.test(x.text);
-  });
-  check('两个端点都不可用：data-state=offline、四列全「—」照实显示（不编数字）',
-    !!offOk, JSON.stringify(offSnap));
+  check('两个统计源与在线端点都不可用：data-state=offline、全列「—」照实显示（不编数字）',
+    bothText(offSnap, /访问 — · 访客 — · 今日 — · 在线 — · ★ 88/, 'offline'), JSON.stringify(offSnap));
 
   /* 端点回来还得能自己恢复：只测「降级」不测「恢复」，很容易漏掉状态没重置。
-     恢复时把地址指回本机桩而不是删掉全局——删掉就回落到线上真实计数域名了 */
+     恢复时把地址指回本机桩而不是删掉全局——删掉就回落到线上真实计数端点/域名了 */
   const back = await A.evaluate(`(async function(){
+    window.MAPLESTRIKE_VERCOUNT_API = ${JSON.stringify(STUB + '/vercount')};
     window.MAPLESTRIKE_STATS_API = ${JSON.stringify(STUB)};
     delete window.MAPLESTRIKE_STATS_URL;
     await window.MapleGameStats.load(true);
     return ${BOTH};
   })()`);
-  const backOk = back && ['lobbyStatLine', 'statLine'].every(k => {
-    const x = back[k];
-    return x && x.hidden === false && x.state === 'ready' && /4,321 · 访客 321 · 今日 9 · 在线 0 · ★ 88/.test(x.text);
-  });
-  check('端点恢复后两处重新出数（状态没有卡死）', !!backOk, JSON.stringify(back));
+  check('端点恢复后两处重新出数（状态没有卡死）',
+    bothText(back, /访问 5,432 · 访客 432 · 今日 9 · 在线 0 · ★ 88/, 'ready'), JSON.stringify(back));
 
   check('全流程零控制台错误', A.errors.length === 0, A.errors.slice(0, 2).join(' | ') || '0');
 } catch (err) {

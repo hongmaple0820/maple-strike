@@ -244,13 +244,14 @@ curl.exe -I https://strike.hongmaple.top/docs.js
 curl.exe -I https://strike.hongmaple.top/community.js
 curl.exe -I https://strike.hongmaple.top/content/tutorials.md
 
-# 访问统计：共享计数 Worker 纯读快照 + 游戏在线只读端点（详见 6.5）
+# 访问统计：Vercount 纯读（累计 PV / UV）+ 共享计数 Worker 纯读快照（今日 / 在线）+ 游戏在线只读端点（详见 6.5）
+curl.exe --compressed "https://events.vercount.one/api/v2/log?url=https%3A%2F%2Fstrike.hongmaple.top%2F"
 curl.exe --compressed "https://stats.hongmaple.top/api/stats?site=maple-strike"
 curl.exe https://blacksite.hongmaple.top/stats              # 主域（旧构建/反代）：online 为 null
 curl.exe https://blacksite-game.hongmaple.top/stats         # 新构建（隧道）：{ ok, source, online }
 ```
 
-要求：`/docs` 与 `content/*.md` 均 200；共享 Worker 的 `/api/stats?site=maple-strike` 返回 200 且 `site` 正确（`pv / uv / todayPv / todayUv / online / onlineCapped / heartbeat`）；游戏 `/stats` 只读，返回 `{ ok, online }`（WS 会话数），连续两次调用 `online` 不变且不再带 `pv` / `today`。
+要求：`/docs` 与 `content/*.md` 均 200；Vercount `GET` 返回 200 且 `status:"success"`、`data` 含 `site_pv / site_uv / page_pv`；共享 Worker 的 `/api/stats?site=maple-strike` 返回 200 且 `site` 正确（`pv / uv / todayPv / todayUv / online / onlineCapped / heartbeat`）；游戏 `/stats` 只读，返回 `{ ok, online }`（WS 会话数），连续两次调用 `online` 不变且不再带 `pv` / `today`。
 
 - **内容源唯一**：仓库根 `TUTORIALS.md` / `FAQ.md` / `ROADMAP.md` / `CHANGELOG.md` 是唯一源，`docs/content/*.md` 是生成物。改内容只改源文件，然后执行下面任一方式同步，**不要手改 `docs/content/`**：
 
@@ -342,7 +343,7 @@ curl.exe -s https://strike.hongmaple.top/sponsor.html | Select-String 'id="navSc
 
 ### 6.5 访问统计 HUD（页头 + 游戏内）
 
-统计来自**自建的多站点共享计数 Worker** `https://stats.hongmaple.top`（一个 Worker + 一个 KV 给多个项目分账，**不是**给静态站加后端，静态站仍是纯静态）；不要另建 Worker，也不要接第三方计数脚本（Vercount / GA / busuanli 等）。两站分开记账：官网 `site=maple-strike`，游戏 `site=maple-strike-game`。
+统计为**双数据源**（两边计数都保留，页面按口径分工显示）：**累计 PV / UV** 取 Vercount（`https://events.vercount.one/api/v2/log`，`GET ?url=` 纯读、`POST { url, isNewUv }` 才计数，UV 按 `vercount_uv_<host>` cookie 去重）；**今日访客 / 在线**取自建的**多站点共享计数 Worker** `https://stats.hongmaple.top`（一个 Worker + 一个 KV 给多个项目分账，**不是**给静态站加后端，静态站仍是纯静态）；Star 实时读 GitHub 公开 API。不要另建 Worker，除已放行的 Vercount 官方端点与既有 51.LA 外，不要再接其他第三方计数（GA / busuanli / 百度 / cnzz 等）。两站分开记账：官网 `site=maple-strike`，游戏 `site=maple-strike-game`。注意 Vercount 按**完整 hostname** 分账（`strike` / `blacksite` / `blacksite-proxy` / `blacksite-game` 各自独立），切换入口域名后读数不同属预期。
 
 ```powershell
 # 站点白名单（sites 必须含 maple-strike 与 maple-strike-game）
@@ -355,6 +356,10 @@ curl.exe --compressed "https://stats.hongmaple.top/api/stats?site=nope"
 curl.exe -s -D - -o NUL -H "Origin: https://strike.hongmaple.top" "https://stats.hongmaple.top/api/stats?site=maple-strike"
 curl.exe -s -D - -o NUL -H "Origin: https://evil.example" "https://stats.hongmaple.top/api/stats?site=maple-strike"
 curl.exe -s -D - -o NUL -X OPTIONS -H "Origin: http://localhost:8902" "https://stats.hongmaple.top/api/hit?site=maple-strike"
+# Vercount 纯读（GET 不计数）：200 且 data 里有 site_pv / site_uv / page_pv
+curl.exe --compressed "https://events.vercount.one/api/v2/log?url=https%3A%2F%2Fstrike.hongmaple.top%2F"
+# Vercount 预检（POST 计数带 Content-Type: application/json，必须放行）
+curl.exe -s -D - -o NUL -X OPTIONS -H "Origin: https://strike.hongmaple.top" -H "Access-Control-Request-Method: POST" -H "Access-Control-Request-Headers: content-type" "https://events.vercount.one/api/v2/log"
 # 官网的 HUD 骨架与脚本
 curl.exe -s https://strike.hongmaple.top/ | Select-String 'id="siteHud"'
 curl.exe -s https://strike.hongmaple.top/ | Select-String 'stats-hud.js'
@@ -363,24 +368,23 @@ curl.exe -s https://blacksite-game.hongmaple.top/ | Select-String 'id="lobbyStat
 curl.exe -s https://blacksite-game.hongmaple.top/ | Select-String 'id="statLine"'
 ```
 
-- **端点契约**：`GET /api/stats?site=<id>` **纯读不计数**；`POST /api/hit?site=<id>`（body `{ vid }`）才计一次访问；`POST /api/ping?site=<id>` 只续在线键（短 TTL `on:<site>:<vid>` + 按分钟缓存的 `list`，禁止每次请求裸 `list`）。前端常量：`docs/stats-hud.js` 的 `TELEMETRY_API` / `TELEMETRY_SITE = "maple-strike"`，`src/site-stats.js` 的 `TELEMETRY_SITE = 'maple-strike-game'`；请求超时 12s，且必须校验 `r.ok`、`j.ok === true`、`j.site === TELEMETRY_SITE`，不符按失败显示「—」。KV 键全部带 `<site>` 段（`pv:total:<site>`、`pv:d:<site>:<day>`、`on:<site>:<vid>` …），未知 site 直接 400 且不写任何键。
+- **端点契约**：共享 Worker —— `GET /api/stats?site=<id>` **纯读不计数**；`POST /api/hit?site=<id>`（body `{ vid }`）才计一次访问；`POST /api/ping?site=<id>` 只续在线键（短 TTL `on:<site>:<vid>` + 按分钟缓存的 `list`，禁止每次请求裸 `list`）。Vercount —— `GET https://events.vercount.one/api/v2/log?url=<当前页>` **纯读不计数**；`POST`（body `{ url, isNewUv }`）才让 `site_pv` / `page_pv` 自增，`isNewUv` 由 `vercount_uv_<host>` cookie 判定（与官方脚本同口径），回包 `{ status:"success", data:{ site_pv, site_uv, page_pv } }`（限流 80 次/60 秒/IP）。前端常量：`docs/stats-hud.js` 的 `TELEMETRY_API` / `TELEMETRY_SITE = "maple-strike"` / `VERCOUNT_API`，`src/site-stats.js` 的 `TELEMETRY_SITE = 'maple-strike-game'` / `VERCOUNT_API`；请求超时 12s，Worker 回包必须校验 `r.ok`、`j.ok === true`、`j.site === TELEMETRY_SITE`，Vercount 回包只认 `status === "success"` 且 `site_pv` / `site_uv` 均为数字，不符按失败显示「—」。KV 键全部带 `<site>` 段（`pv:total:<site>`、`pv:d:<site>:<day>`、`on:<site>:<vid>` …），未知 site 直接 400 且不写任何键。
 - **在线人数两个口径**：官网 HUD 的「在线」取共享 Worker 的 `online`（近 5 分钟有 hit / ping 的访客数，`onlineCapped` 时显示 `1000+`）；游戏 HUD 的「在线」保留 **WebSocket 会话口径**——同源 `GET /stats` 只读端点，`server/standalone.mjs` 用 `liveSocketCount()`，`game-worker/worker.mjs` 容器模式问容器、反代模式问 `GAME_ORIGIN`。对决两席与观战各算一个，纯大厅浏览不算，所以在线为 0 是常态。
 - **读写分离**：`game-worker/worker.mjs` 的 `handleStats` 与 `server/standalone.mjs` 的 `/stats` 都是**纯读**，绝不再每次 GET 自增 PV；旧 `MAPLESTRIKE_STATS` KV（`pv:total`、`pv:<day>`）不再写入，仅保留历史值用于迁移（游戏旧值已搬到共享 KV 的 `pv:total:maple-strike-game` / `pv:d:maple-strike-game:<day>`，改造后数字连续不归零）。
-- **防污染四道闸**：本地预览只读不写（`localhost` / `127.0.0.1` / `file://` 只 GET）；`document.prerendering` 不计数；`navigator.webdriver` 不计数；同标签页会话 `sessionStorage` 只 `hit` 一次，其余走 60 秒缓存；`POST` 失败退化为一次纯 `GET`；都失败显示 `—`，绝不写死数字、也不用 `localStorage` 自增伪造 PV/UV。无头验收看不到 `POST /api/hit`、`POST /api/ping` 属预期。
-- **HUD 形态**：页头两行五格——第一行 `累计 PV · UV · 在线`，第二行 `今日（取 todayUv）· Star`；`tabular-nums` 等宽数字；`data-state="loading" → ready | offline`（加载中整块隐藏，而不是露出占位数字）；在线 0 人时 `data-online="idle"`、指示灯置灰停动画；页脚脚注「自建聚合计数 · 无 Cookie · 不采集个人信息」。Star 数由浏览器实时拉 GitHub 公开 API（`stargazers_count`，10 分钟 `sessionStorage` 缓存，失败显示「—」且不缓存失败）。
-- **游戏内两处挂载点**：`#lobbyStatLine`（大厅顶栏，落地页就能看到，不必进战斗）与 `#statLine`（战斗 HUD 的任务副标题下）。两者都标 `data-stat-line`，`src/site-stats.js` 用 `querySelectorAll` 批量渲染、**只取一次数**。改样式时注意 `#hud` 默认 `opacity: 0`，只有开局才亮，所以只在大厅验会误判「没生效」。开机长阻塞可能把首取数超时掐成「—」，放行后会自动补一次纯读（只补一次）。
-- **运行时覆盖把手**：`window.MAPLESTRIKE_STATS_API`（共享 Worker 基址）、`window.MAPLESTRIKE_STATS_URL`（游戏在线端点）、`window.MAPLESTRIKE_REPO_API`（GitHub 接口）只供验收脚本把端点指向本机桩；线上不定义，走真实端点。
+- **防污染四道闸（两个源同样生效）**：本地预览只读不写（`localhost` / `127.0.0.1` / `file://` 只 GET）；`document.prerendering` 不计数；`navigator.webdriver` 不计数；同标签页会话 `sessionStorage` 只 `hit` 一次（Worker `maple-strike:*:hit`、Vercount `*:vchit`），其余走各自 60 秒缓存；`POST` 失败退化为一次纯 `GET`；都失败显示 `—`，绝不写死数字、也不用 `localStorage` 自增伪造 PV/UV。无头验收看不到 `POST /api/hit`、`POST /api/ping` 与 Vercount 的 `POST` 属预期。
+- **HUD 形态**：页头两行五格——第一行 `累计 PV · UV · 在线`，第二行 `今日（取 todayUv）· Star`；**累计 PV / UV 显示 Vercount 的 `site_pv` / `site_uv`，今日 / 在线显示自建 Worker 的 `todayUv` / `online`，Star 实时读 GitHub 公开 API**；`tabular-nums` 等宽数字；`data-state="loading" → ready | offline`（加载中整块隐藏，而不是露出占位数字）；在线 0 人时 `data-online="idle"`、指示灯置灰停动画；页脚脚注「累计 PV / UV 来自 Vercount · 今日 / 在线来自自建计数 Worker · 不采集个人信息」。单源失败只把该源负责的格子显示「—」且仍 `ready`，两源都失败才 `offline`。Star 数由浏览器实时拉 GitHub 公开 API（`stargazers_count`，10 分钟 `sessionStorage` 缓存，失败显示「—」且不缓存失败）。
+- **运行时覆盖把手**：`window.MAPLESTRIKE_STATS_API`（共享 Worker 基址）、`window.MAPLESTRIKE_STATS_URL`（游戏在线端点）、`window.MAPLESTRIKE_VERCOUNT_API`（Vercount 端点）、`window.MAPLESTRIKE_REPO_API`（GitHub 接口）只供验收脚本把端点指向本机桩；线上不定义，走真实端点。`MapleStats` 与 `MapleGameStats` 同步暴露 `vercountApi()` 供验收断言。
 - **响应式**：页头统计条在 1081–1240px 只留第一行 `PV · UV · 在线`（次行 `今日 · Star` 隐藏），≤1080px 整节点搬进导航抽屉（`docs/stats-hud.js` 搬的是同一个 DOM 节点，不复制，避免两份显示走神）。游戏大厅那条在 ≤560px 去掉竖分隔线，只留间距（换行时线会悬在行首）。
-- **给新项目接入**：在共享 Worker 的 `SITES` 里加一条 `site` 与 `origins` → `npx --yes wrangler@4.160.0 deploy -c "<共享项目路径>/stats-worker/wrangler.toml"` → 前端照抄 `docs/stats-hud.js`（改 `TELEMETRY_SITE`），先读 §6.5 的 `curl` 清单确认 `health` / `stats` / `nope` / CORS 四项都过。Worker 是独立部署的小服务，不随静态站发版。**一个站有几个入口域名就要登记几个 `origins`**：本游戏有 `blacksite.hongmaple.top`（主域）、`blacksite-proxy.hongmaple.top`（备用）、`blacksite-game.hongmaple.top`（隧道预览）三个，少一个那个入口的 HUD 就只剩「—」且控制台报 CORS。
-- **本地一键验收**（23 项：`/stats` 只读且不再返回 pv/today、引擎就绪后大厅那行可见且在视口内、五格数字、在线保留 WS 口径、`?site=maple-strike-game`、本地无头下 POST 为 0 次、样式生效、战斗 HUD 与大厅文案一致、双语、单端点/双端点降级与恢复、零控制台错误）：
+- **给新项目接入**：在共享 Worker 的 `SITES` 里加一条 `site` 与 `origins` → `npx --yes wrangler@4.160.0 deploy -c "<共享项目路径>/stats-worker/wrangler.toml"` → 前端照抄 `docs/stats-hud.js`（改 `TELEMETRY_SITE`；Vercount 无需登记，按页面 hostname 自动分账），先读 §6.5 的 `curl` 清单确认 `health` / `stats` / `nope` / CORS 与 Vercount GET 各项都过。Worker 是独立部署的小服务，不随静态站发版。**一个站有几个入口域名就要登记几个 `origins`**：本游戏有 `blacksite.hongmaple.top`（主域）、`blacksite-proxy.hongmaple.top`（备用）、`blacksite-game.hongmaple.top`（隧道预览）三个，少一个那个入口的 HUD 今日 / 在线就只剩「—」且控制台报 CORS。
+- **本地一键验收**（25 项：`/stats` 只读且不再返回 pv/today、引擎就绪后大厅那行可见且在视口内、五格数字（PV / UV 来自 Vercount 桩的 `5,432 / 432`、今日来自 Worker 桩的 `9`、在线保留本机 `/stats` 的 WS 口径 `0`、★ 88）、`?site=maple-strike-game`、本地无头下 Worker 的 `POST /api/hit` / `/api/ping` 与 Vercount 的 `POST` 均为 0 次、Vercount `GET` 带当前页 `url`、样式生效、战斗 HUD 与大厅文案一致、双语、单源降级（只挂 Vercount / 只挂 Worker）/ 全挂 `offline` / 恢复、零控制台错误）：
 
   ```powershell
   npm run verify:stats
   # 或直接跑脚本
-  node "<project-root>\scripts\verify-stats-hud.mjs"
+  node "E:\project\maple\maple-strike\scripts\verify-stats-hud.mjs"
   ```
 
-- **契约单测**（10 个正/负向用例，已纳入 `release:test`）：删掉回包 site 校验、去掉 `?site=`、删掉无头闸、第三方脚本回流、`/stats` 被改回自增，都会直接失败。
+- **契约单测**（`scripts/stats-contract.test.mjs` 14 个正/负向用例，已纳入 `release:test`）：删掉回包 site 校验、去掉 `?site=`、删掉无头闸、Vercount 计数缺 `isNewUv`、未放行的第三方脚本回流（`vercount.one` / `events.vercount.one.evil.example` / GA / 百度 / cnzz）、`/stats` 被改回自增，都会直接失败。
 
   ```powershell
   node --test "<project-root>\scripts\stats-contract.test.mjs"
@@ -419,7 +423,7 @@ curl.exe -s https://blacksite-game.hongmaple.top/ | Select-String 'id="statLine"
 | `/sponsor.html` 404 | 新文件未提交（本仓库 `.git/info/exclude` 含 `/*`，需 `git add -f`） | `git add -f docs/sponsor.html docs/sponsor.js docs/banner.js` 后重新部署 |
 | 伙伴页外链被判违规 | 推广链接漏写 `rel="noopener sponsored"`，或删掉了 `pDisclose` 披露 | 单测 `sponsor.html 的推广链接都带 sponsored 标注` 会失败；补齐标注与披露再发 |
 | `/api/stats?site=nope` 返回 200 或 500 | 站点 id 没登记进共享 Worker 的 `SITES` 白名单 | 在 `stats-worker/src/index.js` 的 `SITES` 补 `site` 与 `origins`，`npx --yes wrangler@4.160.0 deploy -c "<共享项目路径>/stats-worker/wrangler.toml"` 后复查 400 `unknown_site` |
-| 共享 Worker 的 `pv` 不涨 | 1) 请求走了 CDN 缓存；2) 本地预览 / 无头 / 预渲染命中防污染闸；3) 同标签页会话已 hit 过（60 秒缓存）；4) 浏览器被拦在 CORS 外（ACAO 未回显） | 先 `curl -X POST -H "Content-Type: application/json" -d '{"vid":"t"}' "https://stats.hongmaple.top/api/hit?site=<id>"` 看服务端是否自增；再核对 `Origin` 是否在 `SITES[site].origins` 里；前端必须带 `?site=<id>` 且校验回包 |
+| 共享 Worker 的 `pv` / `todayUv` 不涨 | 1) 请求走了 CDN 缓存；2) 本地预览 / 无头 / 预渲染命中防污染闸；3) 同标签页会话已 hit 过（60 秒缓存）；4) 浏览器被拦在 CORS 外（ACAO 未回显） | 先 `curl -X POST -H "Content-Type: application/json" -d '{"vid":"t"}' "https://stats.hongmaple.top/api/hit?site=<id>"` 看服务端是否自增；再核对 `Origin` 是否在 `SITES[site].origins` 里；前端必须带 `?site=<id>` 且校验回包。注意 HUD 的「累计 PV / UV」已改显示 Vercount，Worker 的 `pv` 仍照常计数但不再上屏 |
 | 矮屏（如 1366×768）上大厅顶栏的段位 / 等级 / 统计整行消失 | `overflow-y:auto` 容器里靠 `align-items:center` 居中，内容比容器高时上沿被切到视口外且**滚不上去** | 已修：`.screen > .frame { margin: auto }` 接管居中（溢出时 auto 退化为 0）。别再只靠 `align-items:center`，那是这个坑的成因 |
 | 游戏统计行全是「—」但网络里请求成功 | 开机长任务独占主线程，12 秒超时定时器把已回包的首取数中止 | 已修：主线程放行后自动补一次纯读；仍不恢复时看 `window.MapleGameStats.get()` 与 CORS 回显 |
 | 控制台报 `blocked by CORS policy: No 'Access-Control-Allow-Origin' header` | 当前访问域名没登记进共享 Worker 的 `SITES['maple-strike-game'].origins`（本游戏有主域 `blacksite`、备用 `blacksite-proxy`、隧道预览 `blacksite-game` 三个入口，漏一个就只有那个域名的 HUD 变「—」） | 在 `<共享项目>/stats-worker/src/index.js` 的对应 `origins` 里补上该域名（带 `https://`、不带路径）→ `npx --yes wrangler@4.160.0 deploy -c "<共享项目>/stats-worker/wrangler.toml"` → 用带 `Origin:` 头的请求复核 ACAO 回显 |
@@ -431,9 +435,10 @@ curl.exe -s https://blacksite-game.hongmaple.top/ | Select-String 'id="statLine"
 | 窗口缩窄后顶部菜单整块消失 | `docs/site.css` 里还留着裸的 `.nav{display:none}`（旧写法），且没有汉堡按钮兜底 | 门禁「窄屏导航抽屉样式」会直接拦：确认存在 `.nav.is-open{display:flex}`，且三页都有 `#navToggle`；跑 `npm run verify:nav` 定位 |
 | 点汉堡按钮抽屉不弹 / 一弹就关 | 两处陷阱：①`#navToggle` 被后面的 `.btn-icon{display:inline-flex}` 特异性压过（须写 `.btn-icon.nav-toggle`）；②`document` 上的「点外部关闭」把刚打开的抽屉在事件冒泡里立刻关掉（须对 `toggle` / `scrim` 早退） | 先看控制台 `aria-expanded` 是否翻转，再看 `getComputedStyle(nav).display`；`npm run verify:nav` 会给出 `toggleExpanded` / `drawer` 实测值 |
 | 抽屉被页头遮住、或顶部留一条缝 | 页头 `.site-header` 带 `backdrop-filter`，会给 `position:fixed` 子元素造**包含块**，`top:var(--nav-top)` 因此相对页头而非视口 | 抽屉必须写 `top:100%`（自动贴页头下沿）；`--nav-top` 只给遮罩与 `max-height` 用，由 `nav.js` 按 `header.getBoundingClientRect().bottom` 实时写入，不要写死 65px |
-| 页头 HUD 一直不出现或全是「—」 | 共享 Worker 不可达、站点 id 没登记、或跨域缺 `Access-Control-Allow-Origin` | `curl --compressed "https://stats.hongmaple.top/api/stats?site=maple-strike"` 看 200 且 `site` 正确；三页都要引 `./stats-hud.js`；读不到时前端按设计显示「—」（`data-state=offline`），控制台会留一句 `[stats-hud] 统计端点不可用` |
+| 页头 HUD 一直不出现或全是「—」 | 两个统计源（Vercount 与共享 Worker）都不可达；或三页漏引 `./stats-hud.js` | 分别 `curl --compressed "https://events.vercount.one/api/v2/log?url=https%3A%2F%2Fstrike.hongmaple.top%2F"` 与 `curl --compressed "https://stats.hongmaple.top/api/stats?site=maple-strike"` 看是否 200；两源都失败前端才 `data-state=offline` 并留一句 `[stats-hud] 统计端点不可用` |
+| 累计 PV / UV 一直是「—」，但今日 / 在线正常 | Vercount 端点被拦、限流（80 次/60 秒/IP 返回 429）或回包不是 `status:"success"`（前端严格只认 success + 数字，宁缺不编） | 先跑上面那条 Vercount `curl` 与 OPTIONS 预检；确认没有被浏览器扩展拦掉 `events.vercount.one`；本地预览 / 无头下只有 GET、不会 POST 计数，读数仍应正常 |
 | 页头 HUD 的「在线」恒为 0 | 官网的「在线」来自共享 Worker 近 5 分钟有 hit/ping 的访客数；游戏内「在线」保留 WebSocket 会话口径 | 官网刚打开还没打点时会短暂为 0，打点 / 心跳后变 1；游戏那条要开一局对决或观战才算，纯大厅浏览为 0 是常态 |
-| 刷新几次 PV 就涨几次 | 前端缓存被绕过（`sessionStorage` 被清、TTL 改小、或某页自己又 hit 一遍） | 首页 / 文档 / 伙伴三页共享 `docs/stats-hud.js` 的 60 秒缓存与 `maple-strike:hit` 会话标记；`docs/community.js` 必须复用 `MapleStats.load()`；`GET /api/stats` 本身不计数 |
+| 刷新几次 PV 就涨几次 | 前端缓存被绕过（`sessionStorage` 被清、TTL 改小、或某页自己又 hit 一遍） | 首页 / 文档 / 伙伴三页共享 `docs/stats-hud.js` 的 60 秒缓存与两个会话标记（Worker `maple-strike:hit`、Vercount `maple-strike:vchit`）；`docs/community.js` 必须复用 `MapleStats.load()`；Worker `GET /api/stats` 与 Vercount `GET ?url=` 本身都不计数，只有 `POST` 才计数 |
 | 断点两侧行为不一致（桌面仍是抽屉 / 窄屏仍是下拉） | `nav.js` 的 `matchMedia("(min-width: 1081px)")` 与 `site.css` 的 `@media (max-width: 1080px)` 必须**同步改** | 两个数字是一对（1080 / 1081），改一处必改另一处；`npm run verify:nav` 在 1280 / 1024 / 400 三档视口各跑一遍 |
 | 社区讨论列表不显示 | GitHub 公开 API 限流（60 次/小时/IP） | 属预期降级，页面已给入口按钮；不要在浏览器里反复刷新 |
 | `docs:health` 报 `DOCS_OUT_OF_SYNC` | 改了根目录 md 但没同步 `docs/content` | `npm run docs:sync` 后一并提交 |
@@ -472,6 +477,7 @@ curl.exe -s https://blacksite-game.hongmaple.top/ | Select-String 'id="statLine"
 
 | 日期 | 内容 |
 | --- | --- |
+| 2026-12-24 · 2.2.0 | HUD 统计改为**双数据源**：累计 PV / UV 取 Vercount（`events.vercount.one`，`GET ?url=` 纯读、`POST { url, isNewUv }` 计数、`vercount_uv_<host>` 去重），今日 / 在线保留自建共享计数 Worker，Star 仍读 GitHub 公开 API；两边计数都保留，四道防污染闸与 60 秒缓存同样作用于 Vercount；单源失败只该源负责的格子显示「—」，两源都失败才 `offline`；门禁第一方检查改为**统计端点白名单**（放行 51.LA 与 Vercount 官方端点 `events.vercount.one`，`vercount.one` / 仿冒子域 / GA / 百度 / cnzz 仍拦下），`stats-hud` / `site-stats` 契约扩到 28 / 26 项，单测 14 个；`verify:stats` 扩到 25 项（双桩用不同数字证明来源 + 单源降级 / 恢复）；6.5、故障表与脚注同步。 |
 | 2026-12-24 · 2.2.0 | 主域 `blacksite.hongmaple.top` 当日先切到本机 Cloudflare Tunnel，随后因隧道在 FlClash TUN 下周期性 `Lost connection` 导致外网间歇 502（两域名都进不去），**已恢复为 Worker `maple-strike-game` 自定义域**：`cf dns records delete` 删隧道 CNAME → `PUT /accounts/{id}/workers/domains` 重挂（生成 `AAAA 100::`）→ `deploy/cloudflared.yml` 去掉主域 ingress 并重启 `MapleStrike Tunnel`；隧道仅保留 `blacksite-game.hongmaple.top`（最新构建预览）。保留经验：TUN 下 `TLS handshake EOF` 的直连路由 + `--protocol http2` 修法、`cf` CLI 才有 `dns_records:edit`（wrangler 令牌 403）、`workers/domains` 是 PUT、`Stop-ScheduledTask` 不杀子进程；5.2 改写为「主域切隧道与恢复」、地址表/验收/故障表同步；三个站点入口恢复保留 51.LA 统计（与自建 HUD 并行）；修正 4 个 HTML 里被误替换成正则字面量的 51.LA 初始化脚本与 `/n</head>` |
 | 2026-12-23 · 2.2.0 | 访问统计迁到自建多站点共享计数 Worker（`stats.hongmaple.top`，官网 `maple-strike` / 游戏 `maple-strike-game` 分账）：重写 6.5（端点契约、读写分离、四道防污染闸、五格 HUD、Star 实时拉取、运行时覆盖把手、新项目接入三步、21 项验收与 10 个契约单测）；游戏 `/stats` 改纯读（`game-worker` 与 `standalone`）；旧 KV 计数迁到共享 KV；`cf-auth.mjs` 同时识别 wrangler 的 `.wrangler/config/default.toml`；6.1 与故障表订正统计条目 |
 | 2026-12-22 | 新增 `tunnel` 承载方式（5.2）：`deploy/cloudflared.yml`（不写死本机凭据路径，默认读 `%USERPROFILE%\.cloudflared\<隧道ID>.json`）、首次接入、双进程常驻、Windows 服务/任务计划自启、主域接管步骤与 `/stats` 取舍；订正地址表（主域已回退到 Worker 反代且源站为旧构建、新增隧道站点、标注已删除的应用域名）；第八章由「兼容保留」改为「已废弃」并说明 `SITES_APP_NOT_FOUND`；前置条件补 `cloudflared`，验收与故障表补隧道条目 |
