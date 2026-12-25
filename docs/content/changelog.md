@@ -34,6 +34,8 @@
 
 ### 修复 / Fixed
 
+- **游戏主域线上更新到最新前端（Worker Static Assets 直出 + 旧源站反代动态请求）**：`blacksite.hongmaple.top` 仍由 Worker `maple-strike-game` 反代 WorkBuddy 旧源站，前端因此停在旧构建（缺开机加载屏、关于弹窗里程碑行、结算 Star 邀约、战报复制按钮与双源 HUD）。现在 `worker.mjs` 接入 Workers Static Assets（`env.ASSETS`）：`/`、`/index.html`、`/src/**`、`/vendor/**`、`/docs/assets/**` 从 Cloudflare 边缘直出最新构建（`Cache-Control: no-cache`、`X-Content-Type-Options: nosniff`），`/api`、`/agent`、`/g`、`/ws` 原样透传源站；`scripts/deploy-game.mjs` 部署前把静态白名单同步到 `game-worker/.public`（不入库）并随 Worker 上传；`/index.html` 规范成 `/` 再取资源，避免 Static Assets 的 307 被当成未命中而回源出旧首页。
+- **`verify:clearwin` 稳定通过**：无头 Edge 软件渲染（SwiftShader）下主线程繁忙，原先每轮 CDP `evaluate` 要 ~1s，视角还没转到无人机它就飞走/护盾回满，出现「玩家被击落 / 六杀超时」的时序抖动。改为把自动瞄准放进页面内 `setInterval(16ms)` 运行（真实鼠标事件与射击判定不变，单次位移按 90px 分段绕开 95px 截断），并在开局前清掉 `maplestrike.star.invite` / `maplestrike.star.invite.off` 冷却键保证可重复运行；实测连续两次 13/13（约 51 秒完成六杀，零控制台错误）。
 - **共享计数 Worker 放行隧道预览子域**：在 `blacksite-game.hongmaple.top` 上游戏 HUD 全显示「—」，控制台报 `blocked by CORS policy: No 'Access-Control-Allow-Origin' header`——共享 Worker（`stats.hongmaple.top`）的 `SITES['maple-strike-game'].origins` 只登记了主域 `blacksite` 与备用 `blacksite-proxy`，漏了隧道预览域。已补 `https://blacksite-game.hongmaple.top` 并重新部署（`aigv-stats` 版本 `0de23c8c`）；三个入口域名均回显 ACAO，非法来源仍不回显，浏览器内实测取数 200。
 - **部署脚本读不到 wrangler 新版登录态**：`scripts/cf-auth.mjs` 原先只认 cf CLI 的 `cloudflare/config/default.json`，在 `wrangler whoami` 可用时仍报「刷新令牌失败 HTTP 400」。现在同时识别 wrangler 4 的 `.wrangler/config/default.toml`（含 TOML 读写），挑未过期的一份使用，两份过期时逐份尝试续期。
 

@@ -21,5 +21,6 @@ skills-lock.json
 
 # Cloudflare 部署临时产物
 game-worker/.deploy.*.jsonc
+game-worker/.public/
 
 # 仓库根目录不再用 /* 全量忽略；如需临时产物请在此显式追加

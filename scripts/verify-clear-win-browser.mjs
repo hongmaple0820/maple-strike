@@ -111,6 +111,9 @@ try {
     x => x === false, 45000);
   check('大厅就绪', r.ok);
 
+  // 清掉上一轮可能残留的邀约冷却键（1 天内不重复出现 / 30 天静默），保证脚本可重复运行
+  await evaluate('(function(){ try { localStorage.removeItem("maplestrike.star.invite"); localStorage.removeItem("maplestrike.star.invite.off"); } catch(_){} return 1; })()');
+
   await evaluate('document.querySelector(".opt[data-opp=engine]").click()');
   await evaluate('document.getElementById("deploybtn").click()');
   r = await waitFor('window.__section07.state', x => x === 'playing', 30000);
@@ -126,40 +129,67 @@ try {
   check('诊断快照可见敌人列表', Array.isArray(seen0.enemies) && seen0.enemies.length > 0,
     (seen0.enemies || []).length + ' 架');
 
-  // 按住开火，逐帧重新瞄准最近的一架
+  /* 按住开火 + 页面内自动瞄准（setInterval 16ms，不经过 CDP 往返）。
+     软件渲染（SwiftShader）下主线程很忙，CDP evaluate 每轮要 ~1s：视角还没转到无人机，
+     它已经飞走、护盾也回满了，才会出现「玩家被击落 / 六杀超时」的时序抖动。
+     放到页面里跑既保留了真实的鼠标事件与射击判定，又能以 ~60Hz 稳定跟枪。 */
+  await evaluate(`(function(){
+    var SENS = 0.00205;
+    var norm = function(a){ while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
+    var ctl = { running: true, dead: false, maxKills: 0, ticks: 0 };
+    window.__cwAuto = ctl;
+    var timer = setInterval(function(){
+      if (!ctl.running) { clearInterval(timer); return; }
+      var s = window.__section07;
+      if (!s) return;
+      if (s.state !== 'playing') { ctl.running = false; clearInterval(timer); return; }
+      var p = s.player;
+      if (!p.alive) { ctl.dead = true; ctl.running = false; clearInterval(timer); return; }
+      if (p.kills > ctl.maxKills) ctl.maxKills = p.kills;
+      ctl.ticks++;
+      var alive = (s.enemies || []).filter(function(e){ return e.alive; });
+      if (!alive.length) return;
+      var best = null, bd = 1e9;
+      for (var i = 0; i < alive.length; i++) {
+        var e = alive[i];
+        var d = Math.hypot(e.x - p.x, e.z - p.z);
+        if (d < bd) { bd = d; best = e; }
+      }
+      var dx = best.x - p.x, dz = best.z - p.z, dy = best.y - 1.70;   // 眼高 1.70
+      var targetYaw = Math.atan2(-dx, -dz);
+      var targetPitch = Math.atan2(dy, Math.hypot(dx, dz));
+      var needX = -norm(targetYaw - p.yaw) / SENS;
+      var needY = -(targetPitch - p.pitch) / SENS;
+      // 单次事件超过 95px 会被视角逻辑截断，拆成多段发
+      for (var n = 0; n < 8 && (Math.abs(needX) > 0.5 || Math.abs(needY) > 0.5); n++) {
+        var mx = Math.max(-90, Math.min(90, needX));
+        var my = Math.max(-90, Math.min(90, needY));
+        window.dispatchEvent(new MouseEvent('mousemove', { movementX: mx, movementY: my, bubbles: true }));
+        needX -= mx; needY -= my;
+      }
+    }, 16);
+    return 1;
+  })()`);
   await evaluate('document.getElementById("gl").dispatchEvent(new MouseEvent("mousedown",{button:0,bubbles:true}))');
-  let dead = false, kills = 0, shots = 0, lastKills = 0;
+  let dead = false, kills = 0, ticks = 0, lastKills = 0;
   const t0 = Date.now();
-  while (Date.now() - t0 < 210000) {
-    const st = await evaluate(SNAP);
-    if (st.state !== 'playing') break;
-    if (!st.alive) { dead = true; break; }
+  while (Date.now() - t0 < 180000) {
+    const st = await evaluate('(function(){ var s=window.__section07, a=window.__cwAuto;'
+      + ' return { state: s.state, kills: s.player.kills, alive: s.player.alive, hp: s.player.hp,'
+      + ' dead: !!(a && a.dead), ticks: a ? a.ticks : 0 }; })()');
     kills = st.kills;
-    if (kills > lastKills) { console.log('  · 已击落 ' + kills + '/6'); lastKills = kills; }
+    ticks = st.ticks;
+    if (kills > lastKills) { console.log('  · 已击落 ' + kills + '/6（' + ((Date.now() - t0) / 1000).toFixed(1) + 's）'); lastKills = kills; }
+    if (st.state !== 'playing') break;
+    if (!st.alive || st.dead) { dead = true; break; }
     if (kills >= 6) break;
-    const alive = (st.enemies || []).filter(e => e.alive);
-    if (!alive.length) { await sleep(250); continue; }
-    // 最近的一架
-    let best = null, bd = 1e9;
-    for (const e of alive) {
-      const d = Math.hypot(e.x - st.x, e.z - st.z);
-      if (d < bd) { bd = d; best = e; }
-    }
-    const dx = best.x - st.x, dz = best.z - st.z;
-    const dy = best.y - 1.70;              // 眼高 1.70
-    const targetYaw = Math.atan2(-dx, -dz);
-    const targetPitch = Math.atan2(dy, Math.hypot(dx, dz));
-    const mvX = -norm(targetYaw - st.yaw) / SENS;
-    const mvY = -(targetPitch - st.pitch) / SENS;
-    await evaluate('window.dispatchEvent(new MouseEvent("mousemove",{movementX:'
-      + mvX.toFixed(2) + ',movementY:' + mvY.toFixed(2) + ',bubbles:true}))');
-    shots++;
-    await sleep(200);
+    await sleep(300);
   }
   await evaluate('document.getElementById("gl").dispatchEvent(new MouseEvent("mouseup",{button:0,bubbles:true}))');
 
   check('玩家未先阵亡（胜利路径可达）', !dead, dead ? '玩家被击落' : '存活');
-  check('真打完六架无人机（服务端无关，纯前端击杀）', kills >= 6, kills + '/6 · 瞄准轮次 ' + shots);
+  check('真打完六架无人机（服务端无关，纯前端击杀）', kills >= 6,
+    kills + '/6 · 瞄准轮次 ' + ticks + ' · 用时 ' + ((Date.now() - t0) / 1000).toFixed(1) + 's');
 
   r = await waitFor('(function(){ var s=window.__section07; return { state: s.state,'
     + ' kicker: document.getElementById("endkicker").textContent,'

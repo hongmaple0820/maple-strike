@@ -150,6 +150,41 @@ function writeConfig(templateName, outName, replacements, routes = []) {
   return out;
 }
 
+/* 把最新前端静态资源同步到 game-worker/.public（Workers Static Assets 的上传目录）。
+   源站是旧构建时，反代 Worker 靠它把最新 index.html / src / vendor / 图片直接从边缘发出去；
+   只复制服务端静态白名单允许的路径，绝不把仓库其它文件带上边缘。 */
+const STATIC_ASSETS = [
+  ['index.html', 'index.html'],
+  ['src', 'src'],
+  ['vendor', 'vendor'],
+  ['docs/assets/wxMp.png', 'docs/assets/wxMp.png'],
+  ['docs/assets/wxPay.jpg', 'docs/assets/wxPay.jpg'],
+  ['docs/assets/zfb.jpg', 'docs/assets/zfb.jpg'],
+  ['docs/assets/zsxq.jpg', 'docs/assets/zsxq.jpg'],
+];
+
+export function buildStaticAssets() {
+  const outDir = path.join(WORKER_DIR, '.public');
+  fs.rmSync(outDir, { recursive: true, force: true });
+  fs.mkdirSync(outDir, { recursive: true });
+  let files = 0;
+  for (const [from, to] of STATIC_ASSETS) {
+    const src = path.join(REPO_ROOT, from);
+    if (!fs.existsSync(src)) throw new Error(`缺少静态资源: ${from}`);
+    const dest = path.join(outDir, to);
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.cpSync(src, dest, {
+      recursive: true,
+      filter: (p) => !/[\\/](?:\.DS_Store|Thumbs\.db)$/.test(p),
+    });
+    const stat = fs.statSync(src);
+    files += stat.isDirectory()
+      ? fs.readdirSync(dest, { recursive: true }).filter((f) => fs.statSync(path.join(dest, f)).isFile()).length
+      : 1;
+  }
+  return { dir: outDir, files };
+}
+
 async function verifyUrl(url, expected = 'ok') {
   let last = '';
   for (let i = 1; i <= 10; i++) {
@@ -210,6 +245,14 @@ export async function runDeployGame(argv = process.argv.slice(2)) {
     steps.push(`[${p.kind}] Worker 配置: ${path.relative(REPO_ROOT, p.config)}`);
     steps.push(`[${p.kind}] 自定义域名: ${p.domain}`);
     if (p.kind === 'containers') steps.push('[containers] Docker 构建上下文: 仓库根目录，Dockerfile: ./Dockerfile');
+  }
+  if (plans.some((p) => p.kind === 'proxy' || p.kind === 'proxy-fallback')) {
+    if (opts.dryRun) {
+      steps.push('[proxy] 静态前端: 部署时同步 index.html + src/** + vendor/** + docs/assets/** → game-worker/.public');
+    } else {
+      const built = buildStaticAssets();
+      steps.push(`[proxy] 静态前端已同步: game-worker/.public（${built.files} 个文件，由 Workers Static Assets 边缘直出）`);
+    }
   }
 
   if (!opts.dryRun) {

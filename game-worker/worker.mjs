@@ -162,6 +162,31 @@ async function resolveOnline(request, env) {
   }
 }
 
+/* 最新构建的静态前端（index.html / src/** / vendor/** / docs/assets/**）由 Workers Static Assets
+   从边缘直接吐出（env.ASSETS），未命中再回落源站。这样主域在反代旧源站的同时前端始终是最新构建；
+   /api、/agent、/g、/ws 等动态请求仍原样透传源站。 */
+const STATIC_PREFIXES = ['/src/', '/vendor/', '/docs/assets/'];
+
+function isStaticPath(pathname) {
+  return pathname === '/' || pathname === '/index.html'
+    || STATIC_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+}
+
+async function serveStatic(request, env) {
+  if (!env.ASSETS || !['GET', 'HEAD'].includes(request.method)) return null;
+  const url = new URL(request.url);
+  if (!isStaticPath(url.pathname)) return null;
+  // Static Assets 对 /index.html 会 307 回 /；直接按 / 取，避免落到「非 ok 就回源」把旧首页带出来
+  const assetUrl = url.pathname === '/index.html' ? new URL('/', url) : url;
+  const assetReq = assetUrl.toString() === url.toString() ? request : new Request(assetUrl.toString(), request);
+  const res = await env.ASSETS.fetch(assetReq);
+  if (!res.ok) return null;
+  const headers = new Headers(res.headers);
+  headers.set('Cache-Control', 'no-cache');
+  headers.set('X-Content-Type-Options', 'nosniff');
+  return new Response(res.body, { status: res.status, headers });
+}
+
 /** 在线人数（WS 会话口径）：纯读端点。
     PV / UV / 今日 已迁到自建多站点共享计数 Worker（stats.hongmaple.top，site=maple-strike-game 分账），
     这里不再每次 GET 自增 PV——读写分离，GET 只读不计数。
@@ -190,6 +215,9 @@ export default {
     if (url.pathname === '/stats') {
       return handleStats(request, env);
     }
+
+    const staticRes = await serveStatic(request, env);
+    if (staticRes) return staticRes;
 
     if (env.MODE === 'container') {
       const ns = env.GAME_CONTAINER;

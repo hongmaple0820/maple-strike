@@ -11,5 +11,12 @@
   "kv_namespaces": [
     { "binding": "MAPLESTRIKE_STATS", "id": "783c751b52534850a1a4f4c2428496d3" }
   ],
+  // 最新构建的静态前端：部署前由 scripts/deploy-game.mjs 同步到 game-worker/.public（不入库），
+  // 由 Workers Static Assets 从边缘直出，/api /agent /g /ws 仍反代源站
+  "assets": {
+    "directory": "./.public",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
   "routes": []
 }
