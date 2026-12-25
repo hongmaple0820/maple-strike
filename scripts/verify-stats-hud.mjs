@@ -381,12 +381,18 @@ try {
     var b = document.getElementById("aboutStarBtn");
     var t = document.getElementById("aboutStarTitle");
     var c = b ? b.querySelector("[data-star-count]") : null;
+    var ml = document.querySelector("#aboutModal [data-star-mile]");
     return m ? { open: m.classList.contains("on"), href: b ? (b.href || "") : "",
-      title: t ? (t.textContent || "").trim() : "", count: c ? (c.textContent || "").trim() : null } : null;
+      title: t ? (t.textContent || "").trim() : "", count: c ? (c.textContent || "").trim() : null,
+      mile: ml ? (ml.textContent || "").trim() : "", mileHidden: ml ? !!ml.hidden : null } : null;
   })()`, x => x && x.open === true && x.count === '88', 8000);
   check('关于弹窗求 Star 引导块：标题词条 + 实时星数 + 仓库链接',
     aboutStar.ok && /github\.com\/[^/]+\/maple-strike/.test(aboutStar.value.href) && (aboutStar.value.title || '').length > 4,
     aboutStar.ok ? (aboutStar.value.title + ' · ' + aboutStar.value.count) : JSON.stringify(aboutStar.value));
+  check('关于弹窗 Star 里程碑行：由实时星数动态推算（88 → 下一里程碑 100★ 还差 12 人）',
+    aboutStar.ok && aboutStar.value.mileHidden === false &&
+    aboutStar.value.mile === '已有 88 人 Star · 下一里程碑 100★ 还差 12 人',
+    aboutStar.ok ? aboutStar.value.mile : JSON.stringify(aboutStar.value));
   await A.evaluate(`(function(){ var b = document.querySelector('#aboutModal [data-close="aboutModal"]'); if (b) b.click(); })()`);
 
   /* ================= 5. 语言切换（游戏默认中文，点一次切英文，再点回中文） ================= */

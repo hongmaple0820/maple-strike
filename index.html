@@ -471,11 +471,29 @@
   .aboutstar .as-copy{flex:1 1 240px;min-width:0}
   .aboutstar .as-copy b{display:block;font-size:11.5px;font-weight:500;margin-bottom:3px}
   .aboutstar .as-copy p{font-size:10px;line-height:1.6;color:var(--dim)}
+  .aboutstar .as-copy .as-mile{margin-top:4px;font-family:Consolas,monospace;font-size:9.5px;color:#f6c453;line-height:1.5;font-variant-numeric:tabular-nums}
+  .aboutstar .as-copy .as-mile[hidden]{display:none}
   .aboutstar .as-btn{flex:none;display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:4px;
     font-size:10.5px;font-weight:600;color:#1b1300;background:linear-gradient(135deg,#f6c453,#e8a33a);
     border:1px solid rgba(246,196,83,.75);text-decoration:none;transition:filter .15s}
   .aboutstar .as-btn:hover{filter:brightness(1.08)}
   .aboutstar .star-count{background:rgba(27,19,0,.16);color:#1b1300}
+  /* 结算页胜利 Star 邀约：只在本局胜利出现，每天最多一次，可关 30 天（由 main.js 渲染） */
+  .endstar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between;
+    border:1px solid rgba(246,196,83,.42);background:rgba(246,196,83,.07);
+    padding:9px 12px;margin:0 0 12px;border-radius:3px}
+  .endstar .es-ico{flex:none;color:#f6c453;font-size:15px}
+  .endstar .es-copy{flex:1 1 220px;min-width:0;display:flex;flex-direction:column;gap:2px}
+  .endstar .es-copy b{font-size:11px;font-weight:600;color:var(--ink)}
+  .endstar .es-copy span{font-size:9.5px;color:var(--dim);line-height:1.5}
+  .endstar .es-btn{flex:none;display:inline-flex;align-items:center;gap:5px;padding:6px 11px;border-radius:3px;
+    font-size:10px;font-weight:600;color:#1b1300;background:linear-gradient(135deg,#f6c453,#e8a33a);
+    border:1px solid rgba(246,196,83,.75);text-decoration:none}
+  .endstar .es-btn:hover{filter:brightness(1.08)}
+  .endstar .star-count{background:rgba(27,19,0,.16);color:#1b1300}
+  .endstar .es-close{flex:none;border:0;background:transparent;color:var(--dim);font-size:15px;cursor:pointer;padding:2px 5px}
+  .endstar .es-close:hover{color:var(--ink)}
+  @media(max-width:640px){.endstar .es-copy{flex-basis:100%}}
   @media(max-width:640px){.aboutgrid,.aboutlic,.aboutcontact,.aboutqr{grid-template-columns:1fr}}
 
   /* 版本更新 / 路线图 */
@@ -1140,6 +1158,7 @@
           <div class="xpbar"><i id="endXpBar" style="width:0%"></i></div>
         </div>
       </div>
+      <div id="endStarSlot"></div>
       <div class="deploy">
         <button id="nextStageBtn" style="display:none">挑战下一关</button>
         <button id="againbtn">重新部署</button>
@@ -1205,6 +1224,7 @@
       <div class="deploy" style="margin-top:14px">
         <button id="downloadCard">下载 PNG 战报</button>
         <button class="ghost" id="copyCardBtn">复制图片</button>
+        <button class="ghost" id="copyCardTextBtn">复制分享文案</button>
       </div>
     </div>
   </div>

@@ -39,6 +39,21 @@ const HIT_KEY = TELEMETRY_SITE + ':hit';
 const VHIT_KEY = TELEMETRY_SITE + ':vchit';
 const VID_KEY = TELEMETRY_SITE + ':vid';
 
+/* 求 Star 里程碑：取「大于当前星数的最小一档」当下一目标，超过最后一档按整万向上取整。
+   目标由实时星数推算，和 docs/star-cta.js 同一套阶梯；星数拿不到就不显示，绝不编数字 */
+const STAR_MILESTONES = [50, 100, 200, 300, 500, 1000, 1500, 2000, 3000, 5000, 8000, 10000, 20000, 30000, 50000, 100000];
+export function nextStarMilestone(n) {
+  if (n === null || n === undefined || !isFinite(n)) return null;
+  for (let i = 0; i < STAR_MILESTONES.length; i++) if (STAR_MILESTONES[i] > n) return STAR_MILESTONES[i];
+  return Math.ceil((n + 1) / 10000) * 10000;
+}
+export function starMilestoneInfo(n) {
+  const next = nextStarMilestone(n);
+  if (next === null) return null;
+  return { next, left: Math.max(0, next - n), pct: Math.max(0, Math.min(100, Math.round(n / next * 100))) };
+}
+
+
 /* 端点允许运行时改写，验收脚本模拟「端点不可用 / 换桩数据」时改这些全局，
    不必重载整页（重载要再等一次开机）；不写就走上面的真实端点。
    线上这几个全局都不存在 */
@@ -392,10 +407,17 @@ function startHeartbeat(seconds) {
 export function renderStarBadges() {
   try {
     const nodes = document.querySelectorAll('[data-star-count]');
-    if (!nodes.length) return;
     const text = fmt(stars);
     for (const node of nodes) {
       if (node.textContent !== text) node.textContent = text;
+    }
+    /* 里程碑行（关于弹窗 / 结算邀约）：星数未知就整行隐藏，不露「— · 还差 — 人」这种废话 */
+    const info = starMilestoneInfo(stars);
+    const mileText = info ? tr('aboutStarMile', { n: fmt(stars), next: fmt(info.next), left: fmt(info.left) }) : '';
+    const miles = document.querySelectorAll('[data-star-mile]');
+    for (const node of miles) {
+      if (node.textContent !== mileText) node.textContent = mileText;
+      if (info) node.hidden = false; else node.hidden = true;
     }
   } catch (_) {}
 }
@@ -495,6 +517,7 @@ try {
     api: apiBase,
     vercountApi: vercountApi,
     site: TELEMETRY_SITE,
-    stars: () => stars
+    stars: () => stars,
+    milestone: () => starMilestoneInfo(stars)
   };
 } catch (_) {}

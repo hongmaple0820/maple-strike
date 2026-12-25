@@ -67,5 +67,12 @@ export function renderBattleCard(b, profile, snap) {
 
   x.fillStyle = 'rgba(255,255,255,.28)'; x.font = `14px ${FONT}`;
   x.fillText(new Date().toLocaleString('zh-CN') + ' · 第七区 · 浏览器即玩，人类 × 大模型同场竞技', 60, H - 34);
+  /* 分享卡天然会被转发：底部带官网与仓库，给看到图的人一个试玩 / 点 Star 的入口 */
+  x.textAlign = 'right';
+  x.fillStyle = 'rgba(255,255,255,.34)'; x.font = `13px ${FONT}`;
+  x.fillText('strike.hongmaple.top', W - 60, H - 56);
+  x.fillStyle = '#f6c453'; x.font = `600 14px ${FONT}`;
+  x.fillText('★ github.com/hongmaple0820/maple-strike', W - 60, H - 34);
+  x.textAlign = 'left';
   return c.toDataURL('image/png');
 }

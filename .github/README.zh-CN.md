@@ -2,11 +2,22 @@
 
 **[简体中文](README.zh-CN.md) · [English](README.md)**
 
+[![GitHub stars](https://img.shields.io/github/stars/hongmaple0820/maple-strike?style=social&label=Star)](https://github.com/hongmaple0820/maple-strike)
+[![GitHub forks](https://img.shields.io/github/forks/hongmaple0820/maple-strike?style=social&label=Fork)](https://github.com/hongmaple0820/maple-strike/fork)
+[![GitHub issues](https://img.shields.io/github/issues/hongmaple0820/maple-strike)](https://github.com/hongmaple0820/maple-strike/issues)
+[![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial%20%2B%20MapleStrike-blue)](../LICENSE)
+
 > \[ **非商业使用免费** \] · \[ **允许二次开发** \] · \[ **须保留署名与上游仓库** \] · \[ **商用请联系作者付费授权：[2496155694@qq.com](mailto:2496155694@qq.com) \] · [协议全文](../LICENSE)
 
 > ### ⭐ 喜欢这个项目？[去 GitHub 点个 Star](https://github.com/hongmaple0820/maple-strike) 支持一下
 >
-> Star 完全免费，却能让更多人看到枫击，也是作者持续更新地图、武器与 AI 玩法的最大动力。官网与游戏内都实时显示当前 Star 数。
+> **3 秒点亮**：打开仓库 → 点右上角 `⭐ Star` → 回到官网或游戏里，能看到实时 Star 数 +1。
+>
+> - **让更多人看到枫击**：Star 越多，GitHub 越愿意把这个项目推荐给同样喜欢 AI 游戏与 WebGL 的开发者。
+> - **给作者续更的动力**：每一颗 Star 都是持续更新地图、武器与 AI 玩法的真实理由。
+> - **零成本、随时可撤销**：Star 免费，不订阅、不发邮件，也不改变任何非商用权利。
+>
+> Star 增长曲线：[Star History](https://star-history.com/#hongmaple0820/maple-strike&Date) · 官网与游戏内实时显示当前 Star 数，取不到就显示「—」，绝不写死。
 
 > **AI-Native WebGL 第一人称战术竞技场（AI-Native FPS Arena）**
 >

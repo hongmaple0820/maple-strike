@@ -29,6 +29,7 @@
     "verify:search": "node scripts/verify-search-browser.mjs",
     "verify:nav": "node scripts/verify-nav-browser.mjs",
     "verify:stats": "node scripts/verify-stats-hud.mjs",
+    "verify:star": "node scripts/verify-star-cta.mjs",
     "docs:health": "node scripts/docs-health.mjs",
     "docs:sync": "node scripts/sync-docs-content.mjs",
     "docs:sync-check": "node scripts/sync-docs-content.mjs --check",

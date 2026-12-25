@@ -177,6 +177,27 @@ try {
     r.ok && /重新部署/.test(r.value.again) && r.value.lobby !== 'none',
     r.ok ? r.value.again + ' · lobby=' + (r.value.lobby || 'show') : '');
 
+  /* 胜利结算的 Star 邀约：只在胜利出现、带仓库链接与实时星数占位，关闭后写入 30 天静默期 */
+  const endStar = await evaluate(`(function(){
+    var box = document.getElementById('endStarCta');
+    if (!box) return { exists: false };
+    var a = box.querySelector('.es-btn');
+    var c = box.querySelector('[data-star-count]');
+    var t = box.querySelector('.es-copy b');
+    return { exists: true, href: a ? a.href : '', title: t ? t.textContent : '', count: c ? c.textContent : '' };
+  })()`);
+  check('胜利结算出现 Star 邀约（标题 + 仓库链接 + 实时星数占位）',
+    endStar.exists && /github\.com\/[^/]+\/maple-strike/.test(endStar.href) &&
+    (endStar.title || '').length > 4 && !!endStar.count, JSON.stringify(endStar));
+  if (endStar.exists) {
+    await evaluate('document.querySelector("#endStarCta .es-close").click()');
+    const starClosed = await evaluate('({ slot: document.getElementById("endStarSlot").innerHTML, off: localStorage.getItem("maplestrike.star.invite.off") })');
+    check('关闭 Star 邀约后 30 天内不再出现（写入静默期）',
+      starClosed.slot === '' && !!starClosed.off && Number(starClosed.off) > Date.now(), JSON.stringify(starClosed));
+  } else {
+    check('关闭 Star 邀约后 30 天内不再出现（写入静默期）', false, '本局未胜利，邀约未出现（符合只在胜利出现的预期）');
+  }
+
   await evaluate('document.getElementById("lobbyendbtn").click()');
   r = await waitFor('(function(){ var g=document.getElementById("oppgrid"); return { st: window.__section07.state,'
     + ' boot: document.getElementById("bootscreen").classList.contains("on"),'

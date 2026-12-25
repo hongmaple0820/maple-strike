@@ -376,7 +376,7 @@ curl.exe -s https://blacksite-game.hongmaple.top/ | Select-String 'id="statLine"
 - **运行时覆盖把手**：`window.MAPLESTRIKE_STATS_API`（共享 Worker 基址）、`window.MAPLESTRIKE_STATS_URL`（游戏在线端点）、`window.MAPLESTRIKE_VERCOUNT_API`（Vercount 端点）、`window.MAPLESTRIKE_REPO_API`（GitHub 接口）只供验收脚本把端点指向本机桩；线上不定义，走真实端点。`MapleStats` 与 `MapleGameStats` 同步暴露 `vercountApi()` 供验收断言。
 - **响应式**：页头统计条在 1081–1240px 只留第一行 `PV · UV · 在线`（次行 `今日 · Star` 隐藏），≤1080px 整节点搬进导航抽屉（`docs/stats-hud.js` 搬的是同一个 DOM 节点，不复制，避免两份显示走神）。游戏大厅那条在 ≤560px 去掉竖分隔线，只留间距（换行时线会悬在行首）。
 - **给新项目接入**：在共享 Worker 的 `SITES` 里加一条 `site` 与 `origins` → `npx --yes wrangler@4.160.0 deploy -c "<共享项目路径>/stats-worker/wrangler.toml"` → 前端照抄 `docs/stats-hud.js`（改 `TELEMETRY_SITE`；Vercount 无需登记，按页面 hostname 自动分账），先读 §6.5 的 `curl` 清单确认 `health` / `stats` / `nope` / CORS 与 Vercount GET 各项都过。Worker 是独立部署的小服务，不随静态站发版。**一个站有几个入口域名就要登记几个 `origins`**：本游戏有 `blacksite.hongmaple.top`（主域）、`blacksite-proxy.hongmaple.top`（备用）、`blacksite-game.hongmaple.top`（隧道预览）三个，少一个那个入口的 HUD 今日 / 在线就只剩「—」且控制台报 CORS。
-- **本地一键验收**（25 项：`/stats` 只读且不再返回 pv/today、引擎就绪后大厅那行可见且在视口内、五格数字（PV / UV 来自 Vercount 桩的 `5,432 / 432`、今日来自 Worker 桩的 `9`、在线保留本机 `/stats` 的 WS 口径 `0`、★ 88）、`?site=maple-strike-game`、本地无头下 Worker 的 `POST /api/hit` / `/api/ping` 与 Vercount 的 `POST` 均为 0 次、Vercount `GET` 带当前页 `url`、样式生效、战斗 HUD 与大厅文案一致、双语、单源降级（只挂 Vercount / 只挂 Worker）/ 全挂 `offline` / 恢复、零控制台错误）：
+- **本地一键验收**（26 项：`/stats` 只读且不再返回 pv/today、引擎就绪后大厅那行可见且在视口内、五格数字（PV / UV 来自 Vercount 桩的 `5,432 / 432`、今日来自 Worker 桩的 `9`、在线保留本机 `/stats` 的 WS 口径 `0`、★ 88）、`?site=maple-strike-game`、本地无头下 Worker 的 `POST /api/hit` / `/api/ping` 与 Vercount 的 `POST` 均为 0 次、Vercount `GET` 带当前页 `url`、样式生效、战斗 HUD 与大厅文案一致、双语、单源降级（只挂 Vercount / 只挂 Worker）/ 全挂 `offline` / 恢复、关于弹窗 Star 里程碑行（`已有 88 人 Star · 下一里程碑 100★ 还差 12 人`）、零控制台错误）：
 
   ```powershell
   npm run verify:stats
@@ -384,11 +384,34 @@ curl.exe -s https://blacksite-game.hongmaple.top/ | Select-String 'id="statLine"
   node "E:\project\maple\maple-strike\scripts\verify-stats-hud.mjs"
   ```
 
-- **契约单测**（`scripts/stats-contract.test.mjs` 14 个正/负向用例，已纳入 `release:test`）：删掉回包 site 校验、去掉 `?site=`、删掉无头闸、Vercount 计数缺 `isNewUv`、未放行的第三方脚本回流（`vercount.one` / `events.vercount.one.evil.example` / GA / 百度 / cnzz）、`/stats` 被改回自增，都会直接失败。
+- **契约单测**（`scripts/stats-contract.test.mjs` 16 个正/负向用例，已纳入 `release:test`）：删掉回包 site 校验、去掉 `?site=`、删掉无头闸、Vercount 计数缺 `isNewUv`、未放行的第三方脚本回流（`vercount.one` / `events.vercount.one.evil.example` / GA / 百度 / cnzz）、`/stats` 被改回自增、求 Star 里程碑 / 分享 / 点亮反馈 / 结算邀约 / 战报引流缺一，都会直接失败。
 
   ```powershell
   node --test "<project-root>\scripts\stats-contract.test.mjs"
   ```
+
+### 6.6 求 Star 引流（官网 + 游戏 + README）
+
+- **官网 `docs/star-cta.js`**：三入口（`#starRamp` hero 引导卡 / `#starStrip` 文档与伙伴页细条 / `#starDock` 滚过 620px 的角落浮层，可关 7 天）统一由脚本注入，页面只留空壳。本版新增：
+  - **里程碑进度条**：`MILESTONES` 阶梯（50 / 100 / 200 / 300 / 500 / 1000 / 1500 / 2000 / 3000 / 5000 / 8000 / 10000 / 20000 / 30000 / 50000 / 100000，超过后按整万向上取整）取「大于当前星数的最小一档」当下一目标，显示「下一里程碑 100 ★ · 还差 12 人」+ 百分比 + 进度条；细条 / 浮层用短文案「还差 12 人到 100★」。**星数未知时整条隐藏**（`milestone()` 返回 `null`），绝不编目标数字。
+  - **一键分享**：`[data-star-share]` 优先 `navigator.share`，回退剪贴板（含 `execCommand` 兜底），文案带官网 `https://strike.hongmaple.top/` 与仓库链接，成功后弹 `.star-toast` 轻提示。
+  - **点亮反馈**：点击任意指向仓库的 Star 链接写入 `maplestrike.star.tap`（`{ at, n }`）并提示「已打开 GitHub」；下次回访若星数 `> n` 且 14 天内，自动致谢一次（`maplestrike.star.thank` 记 tap 时间戳去重）；星数变化时 `.star-count.is-bump` 轻跳、点 Star 时星标 `.is-pulse` 脉冲（`prefers-reduced-motion` 停用）。
+  - **运行时把手**：`window.MapleStarCta = { setLang, count, milestone, share, repo, site }`，验收脚本用 `MAPLESTRIKE_REPO_API` 指向本机桩。
+- **游戏侧**：
+  - 胜利结算 `#endStarSlot` → `renderEndStarInvite()`：只在胜利且非 1v1 对战出现；两次至少间隔 1 天（`maplestrike.star.invite`）；关闭或点过 Star 后 30 天静默（`maplestrike.star.invite.off`）；星数由 `renderStarBadges()` 回填，拿不到就是「—」。
+  - 关于弹窗新增 `<p class="as-mile" data-star-mile>`：`src/site-stats.js` 的 `nextStarMilestone / starMilestoneInfo` 与官网同一套阶梯，`renderStarBadges()` 同步回填；星数未知时整行 `hidden`。
+  - 战报分享卡 `src/battle-card.js` 底部加 `strike.hongmaple.top` 与 `★ github.com/<owner>/maple-strike`；战报弹窗新增 `#copyCardTextBtn`「复制分享文案」（`cardShareText` 模板带试玩 / 官网 / 仓库链接，复制后按钮短暂显示「已复制」）。
+- **README 三语版**（`README.md` / `.github/README.md` / `.github/README.zh-CN.md`）：顶部动态徽章（shields.io 的 stars / forks / issues / license）、Star History 趋势图链接、「3 秒点亮 + 为什么值得 Star」三点说明；**星数只走动态徽章，不写死数字**。
+- **本地一键验收**（`npm run verify:star`，18 项 CDP 验收，零第三方依赖；用本机桩把星数固定为 88、统计端点指向本机，不碰真实外网）：
+
+  ```powershell
+  npm run verify:star
+  # 或直接跑脚本
+  node "E:\project\maple\maple-strike\scripts\verify-star-cta.mjs"
+  ```
+
+  覆盖：hero 引导卡星数 88、里程碑文案「下一里程碑 100 ★ · 还差 12 人」、百分比与进度条 88%、`milestone()` 动态推算、角落浮层滚过 620px 才出现且带短里程碑、`navigator.share` 捕获文案含官网与仓库链接、无 share 时剪贴板回退并弹提示、点 Star 记 tap 并提示、回访 80 → 88 自动致谢一次且再刷新不重复、英文切换、文档页 / 伙伴页细条与分享按钮、星数不可用时显示「—」且进度条整条隐藏、零控制台错误。
+- **门禁**：`docs:health` 59 组（`STAR_CTA_CONTRACT` 19 项、README 求 Star 引流 3 份、游戏侧增长闭环 4 组）；`stats-contract.test.mjs` 16 个正/负向用例；`verify:stats` 26 项（含关于弹窗里程碑行）。
 
 ## 七、故障排查
 
@@ -477,6 +500,7 @@ curl.exe -s https://blacksite-game.hongmaple.top/ | Select-String 'id="statLine"
 
 | 日期 | 内容 |
 | --- | --- |
+| 2026-12-25 · 2.2.0 | 求 Star 引流增长闭环：官网 `docs/star-cta.js` 新增里程碑进度条（动态推算下一目标，星数未知整条隐藏）、一键分享（`navigator.share` / 剪贴板回退 + 轻提示）、点亮反馈（tap 记录 + 回访致谢去重 + 微动效）；游戏胜利结算新增 Star 邀约（仅胜利 / 每天最多一次 / 可关 30 天）、关于弹窗里程碑行、战报卡与「复制分享文案」带官网与仓库链接；三份 README 加动态徽章、Star History 与「为什么值得 Star」；新增 `npm run verify:star`（18 项）、`verify:stats` 扩到 26 项、`docs:health` 59 组、契约单测 16 个；新增 6.6 节。 |
 | 2026-12-24 · 2.2.0 | HUD 统计改为**双数据源**：累计 PV / UV 取 Vercount（`events.vercount.one`，`GET ?url=` 纯读、`POST { url, isNewUv }` 计数、`vercount_uv_<host>` 去重），今日 / 在线保留自建共享计数 Worker，Star 仍读 GitHub 公开 API；两边计数都保留，四道防污染闸与 60 秒缓存同样作用于 Vercount；单源失败只该源负责的格子显示「—」，两源都失败才 `offline`；门禁第一方检查改为**统计端点白名单**（放行 51.LA 与 Vercount 官方端点 `events.vercount.one`，`vercount.one` / 仿冒子域 / GA / 百度 / cnzz 仍拦下），`stats-hud` / `site-stats` 契约扩到 28 / 26 项，单测 14 个；`verify:stats` 扩到 25 项（双桩用不同数字证明来源 + 单源降级 / 恢复）；6.5、故障表与脚注同步。 |
 | 2026-12-24 · 2.2.0 | 主域 `blacksite.hongmaple.top` 当日先切到本机 Cloudflare Tunnel，随后因隧道在 FlClash TUN 下周期性 `Lost connection` 导致外网间歇 502（两域名都进不去），**已恢复为 Worker `maple-strike-game` 自定义域**：`cf dns records delete` 删隧道 CNAME → `PUT /accounts/{id}/workers/domains` 重挂（生成 `AAAA 100::`）→ `deploy/cloudflared.yml` 去掉主域 ingress 并重启 `MapleStrike Tunnel`；隧道仅保留 `blacksite-game.hongmaple.top`（最新构建预览）。保留经验：TUN 下 `TLS handshake EOF` 的直连路由 + `--protocol http2` 修法、`cf` CLI 才有 `dns_records:edit`（wrangler 令牌 403）、`workers/domains` 是 PUT、`Stop-ScheduledTask` 不杀子进程；5.2 改写为「主域切隧道与恢复」、地址表/验收/故障表同步；三个站点入口恢复保留 51.LA 统计（与自建 HUD 并行）；修正 4 个 HTML 里被误替换成正则字面量的 51.LA 初始化脚本与 `/n</head>` |
 | 2026-12-23 · 2.2.0 | 访问统计迁到自建多站点共享计数 Worker（`stats.hongmaple.top`，官网 `maple-strike` / 游戏 `maple-strike-game` 分账）：重写 6.5（端点契约、读写分离、四道防污染闸、五格 HUD、Star 实时拉取、运行时覆盖把手、新项目接入三步、21 项验收与 10 个契约单测）；游戏 `/stats` 改纯读（`game-worker` 与 `standalone`）；旧 KV 计数迁到共享 KV；`cf-auth.mjs` 同时识别 wrangler 的 `.wrangler/config/default.toml`；6.1 与故障表订正统计条目 |

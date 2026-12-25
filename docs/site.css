@@ -806,8 +806,36 @@ tr:last-child td { border-bottom: 0; }
 .sr-title { margin: 0 0 2px; font-size: 16.5px; font-weight: 700; }
 .sr-sub { margin: 0; font-size: 13.5px; color: var(--text-soft); line-height: 1.55; }
 .sr-act { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.sr-btns { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .sr-count { margin: 0; font-size: 12px; color: var(--muted); }
 .sr-count b { color: var(--star); font-size: 13px; }
+
+/* 一键分享（裂变）：和主 CTA 并排的次级按钮，只用金色描边不抢主按钮 */
+.btn-star-share {
+  display: inline-flex; align-items: center; gap: 6px;
+  color: var(--star);
+  border-color: color-mix(in srgb, var(--star) 42%, transparent);
+  background: color-mix(in srgb, var(--star) 8%, transparent);
+}
+.btn-star-share:hover { border-color: var(--star); color: var(--star); }
+
+/* 里程碑进度：下一目标 + 还差几人 + 进度条（星数未知时整条 hidden） */
+.star-ramp > .sr-goal { flex: 1 0 100%; }
+.sr-goal[hidden] { display: none; }
+.sr-goal-top {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+  font-size: 12px; color: var(--text-soft);
+}
+.sr-goal-pct { color: var(--star); font-size: 12px; }
+.sr-bar {
+  height: 8px; margin-top: 6px; border-radius: 999px; overflow: hidden;
+  background: color-mix(in srgb, var(--star) 14%, transparent);
+}
+.sr-bar i {
+  display: block; height: 100%; width: 0; border-radius: inherit;
+  background: linear-gradient(90deg, var(--star), color-mix(in srgb, var(--star) 62%, #ff9d2e));
+  transition: width .5s ease;
+}
 
 /* docs / sponsor 页顶细条 */
 .star-strip {
@@ -821,6 +849,9 @@ tr:last-child td { border-bottom: 0; }
 .star-strip[hidden] { display: none; }
 .ss-ico { color: var(--star); font-size: 16px; }
 .ss-text { flex: 1 1 220px; color: var(--text-soft); }
+.ss-mile { font-size: 12px; color: var(--star); font-variant-numeric: tabular-nums; }
+.ss-mile[hidden] { display: none; }
+.ss-btns { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
 /* 右下角滚动浮层：滚过 hero 才出现，× 关闭后 7 天不再弹出 */
 .star-dock {
@@ -839,6 +870,15 @@ tr:last-child td { border-bottom: 0; }
 .sd-ico { color: var(--star); font-size: 20px; }
 .sd-copy { display: flex; flex-direction: column; min-width: 0; line-height: 1.4; }
 .star-dock .btn-star { flex: none; white-space: nowrap; }
+.sd-act { display: flex; align-items: center; gap: 6px; flex: none; }
+.sd-goal { font-size: 11px; color: var(--star); font-variant-numeric: tabular-nums; }
+.sd-goal[hidden] { display: none; }
+.sd-share {
+  flex: none; border: 1px solid color-mix(in srgb, var(--star) 38%, transparent);
+  background: transparent; color: var(--star); cursor: pointer;
+  font-size: 11.5px; padding: 6px 9px; border-radius: var(--radius-sm); line-height: 1;
+}
+.sd-share:hover { border-color: var(--star); }
 .sd-copy strong { font-size: 14px; }
 .sd-copy span { font-size: 12px; color: var(--muted); }
 .sd-close {
@@ -851,11 +891,40 @@ tr:last-child td { border-bottom: 0; }
 .hud-stats .hs-item[data-hs-item="stars"] { cursor: pointer; }
 .hud-stats .hs-item[data-hs-item="stars"]:hover b { color: var(--star); }
 
+/* 轻提示（分享复制 / 点亮 Star / 回访致谢）：底部居中胶囊，不挡主内容 */
+.star-toast {
+  position: fixed; left: 50%; bottom: 24px; z-index: 90;
+  max-width: min(92vw, 520px); padding: 10px 16px;
+  border-radius: 999px; text-align: center; font-size: 13px;
+  color: var(--text); border: 1px solid color-mix(in srgb, var(--star) 42%, transparent);
+  background: color-mix(in srgb, var(--panel) 92%, var(--star));
+  box-shadow: var(--shadow);
+  transform: translate(-50%, 14px); opacity: 0; pointer-events: none;
+  transition: transform .22s ease, opacity .22s ease;
+}
+.star-toast.is-on { transform: translate(-50%, 0); opacity: 1; }
+
+/* 微动效：星数变化时数字轻跳、点 Star / 分享时星标脉冲 */
+@keyframes star-bump {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.22); box-shadow: 0 0 0 4px color-mix(in srgb, var(--star) 30%, transparent); }
+  100% { transform: scale(1); }
+}
+.star-count.is-bump { animation: star-bump .55s ease; }
+@keyframes star-pulse {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.25) rotate(-8deg); box-shadow: 0 0 0 6px color-mix(in srgb, var(--star) 24%, transparent); }
+  100% { transform: scale(1); }
+}
+.sr-star.is-pulse, .sd-ico.is-pulse { animation: star-pulse .8s ease; }
+
 @media (max-width: 720px) {
   .star-dock { display: none; }
   .sr-act { align-items: flex-start; }
+  .sr-btns { justify-content: flex-start; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .star-dock { transition: none; }
+  .star-dock, .star-toast, .sr-bar i { transition: none; }
+  .star-count.is-bump, .sr-star.is-pulse, .sd-ico.is-pulse { animation: none; }
 }

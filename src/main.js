@@ -27,6 +27,15 @@ import { ScoreTracker, COMBO_WINDOW } from './scoring.js';
 import { BootScreen } from './boot-screen.js';
 import { mountSiteStats, renderSiteStats, renderStarBadges } from './site-stats.js';
 
+/* 求 Star 引流用到的固定地址与本地频控键（星数仍然实时读，不在这些常量里写死数字） */
+const REPO_URL = 'https://github.com/hongmaple0820/maple-strike';
+const SITE_URL = 'https://strike.hongmaple.top/';
+const PLAY_URL = 'https://blacksite.hongmaple.top/';
+const STAR_INVITE_KEY = 'maplestrike.star.invite';
+const STAR_INVITE_OFF = 'maplestrike.star.invite.off';
+const STAR_TAP_KEY = 'maplestrike.star.tap';
+let lastInviteState = null;   /* { win, duel, tapped } —— 切语言时原地重刷结算 Star 邀约 */
+
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const nextFrame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
@@ -58,7 +67,8 @@ const dom = {
   endkicker: $('endkicker'), endtitle: $('endtitle'), endmsg: $('endmsg'),
   endkills: $('endkills'), endscore: $('endscore'), endacc: $('endacc'),
   endRank: $('endRank'), endElo: $('endElo'), endXp: $('endXp'), endXpBar: $('endXpBar'),
-  shareCardBtn: $('shareCardBtn'), watchReplayBtn: $('watchReplayBtn'),
+  shareCardBtn: $('shareCardBtn'), copyCardTextBtn: $('copyCardTextBtn'), endStarSlot: $('endStarSlot'),
+  watchReplayBtn: $('watchReplayBtn'),
   wingmanHud: $('wingmanHud'), wingHp: $('wingHp'), wingBar: $('wingBar'),
   wingThink: $('wingThink'), wingOrders: $('wingOrders'),
   replayHud: $('replayHud'), replayMeta: $('replayMeta'), replaySeek: $('replaySeek'),
@@ -522,6 +532,7 @@ function bindSettingsAndModals() {
       audio?.ui?.();
       setLang(getLang() === 'en' ? 'zh' : 'en');
       renderSiteStats();
+      applyEndStarLang();
       if (dom.aboutModal?.classList.contains('on')) renderAboutModal();
       if (dom.updateModal?.classList.contains('on')) renderUpdateModal();
     };
@@ -689,6 +700,33 @@ function bindSettingsAndModals() {
     }
     setTimeout(() => { dom.copyCardBtn.textContent = orig; }, 1600);
   };
+  if (dom.copyCardTextBtn) dom.copyCardTextBtn.onclick = async () => {
+    if (!lastBattleReport) return;
+    const b = lastBattleReport;
+    const text = tr('cardShareText', {
+      grade: b.grade || '—', kills: b.kills, score: b.score,
+      play: PLAY_URL, site: SITE_URL, repo: REPO_URL
+    });
+    let ok = false;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+        ok = true;
+      }
+    } catch (_) {}
+    if (!ok) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text; ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed'; ta.style.left = '-9999px';
+        document.body.appendChild(ta); ta.select();
+        ok = document.execCommand && document.execCommand('copy');
+        ta.remove();
+      } catch (_) {}
+    }
+    dom.copyCardTextBtn.textContent = tr(ok ? 'cardCopied' : 'copyFailed');
+    setTimeout(() => { dom.copyCardTextBtn.textContent = tr('copyCardTextBtn'); }, 1800);
+  };
 }
 
 function escHtml(s) {
@@ -761,6 +799,7 @@ function renderAboutModal() {
       <div class="as-copy">
         <b id="aboutStarTitle"></b>
         <p id="aboutStarDesc"></p>
+        <p class="as-mile" data-star-mile hidden></p>
       </div>
       <a class="as-btn" id="aboutStarBtn" href="https://github.com/hongmaple0820/maple-strike" target="_blank" rel="noopener">
         <span aria-hidden="true">★</span><span id="aboutStarBtnTxt"></span><span class="star-count mono" data-star-count>—</span>
@@ -2328,6 +2367,68 @@ function resumeGame() {
   lockPointer();
 }
 
+/* ---------------- 结算页胜利 Star 邀约（场景化求 Star，适度不骚扰） ----------------
+   · 只在胜利结算出现（1v1 对战与代打观战不打扰）
+   · 两次出现至少间隔 1 天；关闭或点过 Star 后 30 天内不再出现
+   · 星数仍由 renderStarBadges() 回填，拿不到就是「—」；里程碑行随星数更新 */
+function renderEndStarInvite(win, duel) {
+  const slot = dom.endStarSlot;
+  lastInviteState = null;
+  if (!slot) return;
+  if (!win || duel) { slot.innerHTML = ''; return; }
+  let show = true;
+  try {
+    const off = Number(localStorage.getItem(STAR_INVITE_OFF) || 0);
+    const last = Number(localStorage.getItem(STAR_INVITE_KEY) || 0);
+    if (off && Date.now() < off) show = false;
+    if (last && Date.now() - last < 864e5) show = false;
+    if (show) localStorage.setItem(STAR_INVITE_KEY, String(Date.now()));
+  } catch (_) {}
+  if (!show) { slot.innerHTML = ''; return; }
+  slot.innerHTML = `
+    <div class="endstar" id="endStarCta">
+      <span class="es-ico" aria-hidden="true">★</span>
+      <div class="es-copy"><b></b><span></span></div>
+      <a class="es-btn" href="${REPO_URL}" target="_blank" rel="noopener">
+        <span aria-hidden="true">★</span><span></span><span class="star-count mono" data-star-count>—</span>
+      </a>
+      <button class="es-close" type="button">×</button>
+    </div>`;
+  const box = slot.querySelector('#endStarCta');
+  lastInviteState = { win: true, duel: false, tapped: false };
+  box.querySelector('.es-close').onclick = () => {
+    try { localStorage.setItem(STAR_INVITE_OFF, String(Date.now() + 30 * 864e5)); } catch (_) {}
+    slot.innerHTML = '';
+    lastInviteState = null;
+  };
+  box.querySelector('.es-btn').addEventListener('click', () => {
+    try {
+      localStorage.setItem(STAR_INVITE_OFF, String(Date.now() + 30 * 864e5));
+      localStorage.setItem(STAR_TAP_KEY, JSON.stringify({ at: Date.now() }));
+    } catch (_) {}
+    if (lastInviteState) lastInviteState.tapped = true;
+    applyEndStarLang();
+  });
+  applyEndStarLang();
+  renderStarBadges();
+}
+
+function applyEndStarLang() {
+  const slot = dom.endStarSlot;
+  if (!slot || !lastInviteState) return;
+  const box = slot.querySelector('#endStarCta');
+  if (!box) return;
+  const tapped = !!lastInviteState.tapped;
+  const title = box.querySelector('.es-copy b');
+  const sub = box.querySelector('.es-copy span');
+  const btnTxt = box.querySelector('.es-btn span:nth-of-type(2)');
+  if (title) title.textContent = tr(tapped ? 'endStarThanks' : 'endStarTitle');
+  if (sub) sub.textContent = tapped ? '' : tr('endStarSub');
+  if (btnTxt) btnTxt.textContent = tr('endStarBtn');
+  const close = box.querySelector('.es-close');
+  if (close) close.setAttribute('aria-label', tr('endStarClose'));
+}
+
 function endGame(win) {
   if (state === 'over') return;
   state = 'over';
@@ -2471,6 +2572,7 @@ function endGame(win) {
   }
 
   dom.over.classList.add('on');
+  renderEndStarInvite(effWin && !agentDriver, D);
 }
 
 function pushScorePop(label, pts, mult = 1) {

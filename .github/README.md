@@ -2,11 +2,22 @@
 
 **[English](README.md) · [简体中文](README.zh-CN.md)**
 
+[![GitHub stars](https://img.shields.io/github/stars/hongmaple0820/maple-strike?style=social&label=Star)](https://github.com/hongmaple0820/maple-strike)
+[![GitHub forks](https://img.shields.io/github/forks/hongmaple0820/maple-strike?style=social&label=Fork)](https://github.com/hongmaple0820/maple-strike/fork)
+[![GitHub issues](https://img.shields.io/github/issues/hongmaple0820/maple-strike)](https://github.com/hongmaple0820/maple-strike/issues)
+[![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial%20%2B%20MapleStrike-blue)](../LICENSE)
+
 > \[ **Free for noncommercial use** \] · \[ **Derivative works allowed** \] · \[ **Attribution & upstream link required** \] · \[ **Commercial use: contact the author for a paid license — [2496155694@qq.com](mailto:2496155694@qq.com) \] · [Full license](../LICENSE)
 
 > ### ⭐ Enjoying this project? [Star it on GitHub](https://github.com/hongmaple0820/maple-strike)
 >
-> Stars are free, help more people discover MapleStrike, and are the biggest motivation to keep shipping new maps, weapons and AI modes. The live star count is shown on the website and inside the game.
+> **Star in 3 seconds**: open the repo → click `⭐ Star` at the top right → come back to the site or game and watch the live count go up by one.
+>
+> - **Help others find MapleStrike**: more stars mean GitHub is more likely to recommend it to developers who love AI games and WebGL.
+> - **Fuel the next update**: every star is a real reason to keep shipping new maps, weapons and AI modes.
+> - **Free, and yours to undo**: starring costs nothing, subscribes you to nothing and changes none of your non-commercial rights.
+>
+> Star growth: [Star History](https://star-history.com/#hongmaple0820/maple-strike&Date) · The live star count is shown on the website and inside the game, and shows an em dash rather than a made-up number when unavailable.
 
 > **AI-Native WebGL First-Person Tactical Arena**
 >

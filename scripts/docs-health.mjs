@@ -74,6 +74,9 @@ export const STAR_CTA_CONTRACT = [
   'MapleStarCta', 'github\\.com/hongmaple0820/maple-strike',
   'maplestats:stars', 'data-star-count', 'setLang',
   'localStorage', '864e5', 'starRamp|star-dock',
+  'MILESTONES', 'nextMilestone', 'data-star-mile', 'data-star-mile-short',
+  'data-star-goal', 'data-star-bar', 'data-star-share',
+  'navigator\\.share', 'star-toast', 'maplestrike\\.star\\.tap', 'checkThank',
 ];
 
 /** Star 数一律实时读取：任何页面 / 模板里的 data-star-count 只能是「—」占位，写死即失败 */
@@ -481,8 +484,12 @@ export function collectChecks() {
       'go\\.open-design\\.ai', 'sponsor\\.html', 'chat/completions',
       '生态伙伴|Ecosystem partner', '推广链接|Affiliate disclosure',
     ]);
+    checkContract(`${rel} 求 Star 引流`, read(rel), [
+      'img\\.shields\\.io/github/stars/', 'star-history\\.com', '去 GitHub 点个 Star|Star it on GitHub',
+    ]);
   }
   results.push({ label: 'README 生态伙伴章节', checked: 3 });
+  results.push({ label: 'README 求 Star 引流（动态徽章 + 趋势图）', checked: 3 });
 
   // 游戏内关于页：一行推荐 + 推广标注，不允许只放按钮不放披露
   checkContract('index.html 关于页伙伴样式', read('index.html'), ['aboutpartner', 'apnote']);
@@ -524,12 +531,38 @@ export function collectChecks() {
   checkContract('src/main.js 关于页求 Star', read('src/main.js'), [
     'aboutStarTitle', 'aboutStarDesc', 'aboutStarBtnTxt', 'renderStarBadges\\(\\)',
   ]);
-  checkContract('src/site-stats.js 星数回填', gameStatsSrc, ['renderStarBadges', 'data-star-count']);
-  for (const kw of ['aboutStarTitle:', 'aboutStarDesc:', 'aboutStarBtnTxt:']) {
+  checkContract('src/site-stats.js 星数回填', gameStatsSrc, [
+    'renderStarBadges', 'data-star-count',
+    'nextStarMilestone', 'starMilestoneInfo', 'data-star-mile',
+  ]);
+  for (const kw of ['aboutStarTitle:', 'aboutStarDesc:', 'aboutStarBtnTxt:', 'aboutStarMile:']) {
     if ((zhSrc.match(new RegExp(kw, 'g')) || []).length !== 2)
       throw new Error(`src/ui/zh.js 的 ZH / EN 词典都要有 ${kw}`);
   }
-  results.push({ label: '游戏求 Star 双语词典', checked: 3 });
+  results.push({ label: '游戏求 Star 双语词典', checked: 4 });
+
+  // 求 Star 增长闭环：官网里程碑 / 一键分享 / 点亮反馈；游戏结算邀约、战报卡引流
+  checkContract('index.html 结算 Star 邀约容器与战报分享文案', read('index.html'), [
+    'id="endStarSlot"', 'id="copyCardTextBtn"', '\\.endstar', 'as-mile',
+  ]);
+  checkContract('src/main.js 结算 Star 邀约', read('src/main.js'), [
+    'renderEndStarInvite', 'applyEndStarLang', 'endStarTitle', 'endStarSub', 'endStarBtn',
+    'maplestrike\\.star\\.invite', 'data-star-mile',
+  ]);
+  checkContract('src/main.js 战报分享文案', read('src/main.js'), [
+    'cardShareText', 'copyCardTextBtn', 'cardCopied',
+  ]);
+  checkContract('src/battle-card.js 战报卡引流', read('src/battle-card.js'), [
+    'strike\\.hongmaple\\.top', 'github\\.com/hongmaple0820/maple-strike',
+  ]);
+  for (const kw of [
+    'aboutStarMile:', 'endStarTitle:', 'endStarSub:', 'endStarBtn:', 'endStarThanks:',
+    'cardShareText:', 'copyCardTextBtn:', 'cardCopied:',
+  ]) {
+    if ((zhSrc.match(new RegExp(kw, 'g')) || []).length !== 2)
+      throw new Error(`src/ui/zh.js 的 ZH / EN 词典都要有 ${kw}`);
+  }
+  results.push({ label: '求 Star 增长闭环（游戏侧）', checked: 4 });
 
   return results;
 }
