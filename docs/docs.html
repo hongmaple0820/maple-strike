@@ -10,19 +10,8 @@
   <!-- 51.LA 站点统计 -->
   <script charset="UTF-8" id="LA_COLLECT" src="//sdk.51.la/js-sdk-pro.min.js"></script>
   <script>if(window.LA&&typeof LA.init==="function"){LA.init({id:"LPRaWvgkgVDYVccb",ck:"LPRaWvgkgVDYVccb",autoTrack:true,hashMode:true})}</script>
-  <link rel="stylesheet" href="./assets/maple-portal-kit.css?v=20261225a" />
 </head>
 <body id="top">
-  <div class="topbar" id="topbar" hidden>
-    <div class="wrap topbar-inner">
-      <span class="tb-chip" id="tbChip"></span>
-      <p class="tb-text" id="tbText"></p>
-      <a class="tb-cta" id="tbCta" href="./sponsor.html"></a>
-      <div class="tb-dots" id="tbDots" role="tablist"></div>
-      <button class="tb-close" id="tbClose" type="button" aria-label="Close banner">×</button>
-    </div>
-  </div>
-
   <!-- 全站搜索：空壳骨架，文案与索引由 search.js 注入 -->
   <div class="search-overlay" id="searchOverlay" hidden>
     <div class="search-panel" role="dialog" aria-modal="true" aria-labelledby="searchTitle">
@@ -81,6 +70,11 @@
             <a href="./index.html#sponsor"><span data-nav="support">支持项目</span></a>
             <a href="./index.html#license"><span data-nav="license">开源协议</span></a>
             <a href="https://github.com/hongmaple0820/maple-strike" target="_blank" rel="noopener"><span data-nav="repo">GitHub 仓库</span></a>
+            <a href="./index.html#worksMatrix"><span data-nav="worksMatrix">作品矩阵</span></a>
+            <a href="./index.html#friends"><span data-nav="friends">友情链接</span></a>
+            <a href="https://scale-os.hongmaple.top/ai-news" target="_blank" rel="noopener noreferrer"><span data-nav="masterAiNews">AI 资讯 ↗</span></a>
+            <a href="https://scale-os.hongmaple.top/blog" target="_blank" rel="noopener noreferrer"><span data-nav="masterBlog">博客 ↗</span></a>
+            <a href="https://scale-os.hongmaple.top/software" target="_blank" rel="noopener noreferrer"><span data-nav="masterSoftware">软件推荐 ↗</span></a>
           </div>
         </div>
       </nav>
@@ -114,6 +108,22 @@
       </div>
     </div>
   </header>
+
+  <!-- 常驻置顶主站与赞助商轮播（首位固定主站，商业赞助实时同步自主站 SCALE OS） -->
+  <div class="topbar" id="topbar" hidden>
+    <div class="wrap topbar-inner">
+      <span class="tb-chip" id="tbChip"></span>
+      <button class="tb-nav" id="tbPrev" type="button" aria-label="上一条轮播">&#8249;</button>
+      <p class="tb-text" id="tbText"></p>
+      <a class="tb-cta" id="tbCta" href="https://scale-os.hongmaple.top/" target="_blank" rel="noopener noreferrer"></a>
+      <button class="tb-nav" id="tbNext" type="button" aria-label="下一条轮播">&#8250;</button>
+      <div class="tb-dots" id="tbDots" role="tablist"></div>
+      <button class="tb-close" id="tbClose" type="button" aria-label="Close banner">×</button>
+    </div>
+  </div>
+
+  <!-- MapleStrike 本地独立非置顶轮播公告（绝不拉主站公告） -->
+  <div class="local-notice" id="msStrikeNoticeBar" role="region" aria-label="MapleStrike 站内公告"></div>
 
   <div class="nav-scrim" id="navScrim" hidden></div>
 
@@ -151,6 +161,9 @@
         · <a href="https://github.com/hongmaple0820/maple-strike/blob/master/TUTORIALS.md" target="_blank" rel="noopener">TUTORIALS</a>
         · <a href="https://github.com/hongmaple0820/maple-strike/blob/master/FAQ.md" target="_blank" rel="noopener">FAQ</a>
         · <a href="https://github.com/hongmaple0820/maple-strike/blob/master/LICENSE" target="_blank" rel="noopener">LICENSE</a>
+        · <a href="https://scale-os.hongmaple.top/ai-news" target="_blank" rel="noopener noreferrer">AI 资讯 ↗</a>
+        · <a href="https://scale-os.hongmaple.top/blog" target="_blank" rel="noopener noreferrer">博客 ↗</a>
+        · <a href="https://scale-os.hongmaple.top/software" target="_blank" rel="noopener noreferrer">软件推荐 ↗</a>
       </span>
     </div>
     <div class="wrap footer-note"><span data-stats-note></span></div>
@@ -162,9 +175,9 @@
   <script src="./stats-hud.js"></script>
   <script src="./star-cta.js"></script>
   <script src="./docs.js"></script>
-  <script src="./banner.js"></script>
-  <script src="./assets/maple-portal-fallback.js?v=20261225a"></script>
-  <script src="./assets/maple-portal-kit.js?v=20261225a"></script>
-  <script>if(window.MaplePortalKit){window.MaplePortalKit.init({"siteId":"maple-strike","siteName":"MapleStrike","headerSelector":".site-header","enableRail":true,"isSponsorPage":false,"enableNotice":true,"enableWorks":false,"worksTarget":null,"qrTarget":null,"localWechatQr":"./assets/wechat-group-qr.webp","localZsxqQr":"./assets/knowledge-planet-poster.webp","legacySelectorsToHide":["#topbar"],"aboutGuide":{"href":"./index.html#community","name":"MapleStrike · 社区与关于","nameEn":"MapleStrike · Community","copy":"加入微信技术交流群与知识星球，交流 WebGL 引擎与 AI 对战协议","copyEn":"Join WeChat group & Knowledge Planet","cta":"关于与社区","ctaEn":"Community"},"sponsorGuide":{"href":"./sponsor.html","name":"赞助商与伙伴席位","nameEn":"Sponsor & Partner Slot","copy":"查看生态伙伴推荐与赞助原则 · 付费或分成合作，联系作者本人","copyEn":"Partner recommendations & sponsorship principles","cta":"前往赞助页","ctaEn":"Sponsors"}});}</script>
+  <script src="./assets/maple-portal-fallback.js?v=20261226a"></script>
+  <script src="./assets/maple-data-client.js?v=20261226a"></script>
+  <script src="./banner.js?v=20261226a"></script>
+  <script src="./portal-federation.js?v=20261226a"></script>
 </body>
 </html>

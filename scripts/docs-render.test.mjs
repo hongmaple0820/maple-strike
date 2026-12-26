@@ -238,7 +238,7 @@ test('banner.js: 没有 topbar 时安全退出，不污染全局', () => {
   assert.equal(sandbox.MapleBanner, undefined);
 });
 
-test('banner.js: 渲染 3 条轮播且首条指向伙伴页', () => {
+test('banner.js: 渲染 3 条轮播且第 1 顺位固定为主站官网', () => {
   const ids = ['topbar', 'tbChip', 'tbText', 'tbCta', 'tbDots', 'tbClose'];
   const els = {};
   for (const id of ids) els[id] = mkEl(id);
@@ -246,15 +246,18 @@ test('banner.js: 渲染 3 条轮播且首条指向伙伴页', () => {
 
   assert.equal(els.topbar.hidden, false, '未关闭过时应展开');
   assert.equal(els.tbDots.children.length, 3);
-  assert.match(els.tbText.innerHTML, /OpenDesign Go/);
-  assert.equal(els.tbCta.getAttribute('href'), './sponsor.html');
+  assert.equal(els.tbCta.getAttribute('href'), 'https://scale-os.hongmaple.top/');
   assert.ok(els.tbDots.children[0].classList.contains('on'));
 
   sandbox.MapleBanner.setLang('en');
-  assert.equal(els.tbChip.textContent, 'Partner', '语言切换应同步横幅');
+  assert.equal(els.tbChip.textContent, 'Official Site', '语言切换应同步横幅');
 
   els.tbDots.children[1]._h.click();
-  assert.equal(els.tbCta.getAttribute('href'), './docs.html', '第 2 条应指向文档中心');
+  assert.match(els.tbText.innerHTML, /OpenDesign Go/);
+  assert.equal(els.tbCta.getAttribute('href'), './sponsor.html', '第 2 条应指向伙伴页');
+
+  els.tbDots.children[2]._h.click();
+  assert.equal(els.tbCta.getAttribute('href'), './docs.html', '第 3 条应指向文档中心');
 });
 
 test('banner.js: 关闭后写入记忆并保持不渲染', () => {

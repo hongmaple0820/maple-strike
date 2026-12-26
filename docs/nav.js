@@ -19,7 +19,9 @@
       roadmap: "更新路线图", changelog: "更新记录",
       docsCenter: "文档中心", partners: "生态伙伴", support: "支持项目",
       license: "开源协议", repo: "GitHub 仓库", play: "立即试玩",
-      tutorials: "使用教程", faq: "常见问题", home: "首页"
+      tutorials: "使用教程", faq: "常见问题", home: "首页",
+      master: "主站", worksMatrix: "作品矩阵", friends: "友情链接",
+      masterAiNews: "AI 资讯 ↗", masterBlog: "博客 ↗", masterSoftware: "软件推荐 ↗"
     },
     en: {
       navLabel: "Main navigation", toggle: "Open navigation", close: "Close navigation",
@@ -30,7 +32,9 @@
       roadmap: "Roadmap", changelog: "Changelog",
       docsCenter: "Documentation", partners: "Partners", support: "Support",
       license: "License", repo: "GitHub repo", play: "Play now",
-      tutorials: "Tutorials", faq: "FAQ", home: "Home"
+      tutorials: "Tutorials", faq: "FAQ", home: "Home",
+      master: "Master", worksMatrix: "Works Matrix", friends: "Friends",
+      masterAiNews: "AI News ↗", masterBlog: "Blog ↗", masterSoftware: "Software ↗"
     }
   };
 
