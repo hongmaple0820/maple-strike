@@ -1,19 +1,17 @@
 /* --------------------------------------------------------------------------
-   常驻置顶主站与赞助商轮播（banner.js — Master SCALE OS 纯数据源驱动）
+   常驻置顶主站与赞助商轮播（banner.js — Master SCALE OS 纯数据源驱动 v2.1）
    --------------------------------------------------------------------------
-   严格顺位：
-   [0] 主站官网（https://scale-os.hongmaple.top/，非赞助、无联盟参数）
-   [1..N] 主站 /api/sponsors?surface=subsite 商业赞助商
-   [N+1] MapleStrike 站内文档与社区入口（./docs.html）
-   [N+2] 赞助与伙伴页（./sponsor.html，在 sponsor.html 本身自动跳过）
-   轮播间隔 4500ms，支持左右切换 / 圆点 / 悬停暂停 / 后台暂停 / 减动效瞬切。
+   统一规范：
+   - 严格顺位：[0] 主站官网（非赞助、无联盟参数）-> [1..N] 商业赞助商 -> 站内文档 -> 赞助页
+   - 左右箭头 + <=5 滑动窗口圆点 + 文案居中 + 键盘/触屏切换 + 会话级暂关（重进自动恢复）
+   - 轮播间隔 4500ms，悬停 / 聚焦 / 后台自动暂停，减动效无过渡照常切帧。
 -------------------------------------------------------------------------- */
 (function () {
   "use strict";
 
   var DISMISS_KEY = "maplestrike.banner.dismissed";
-  var DISMISS_DAYS = 7;
   var ROTATE_MS = 4500;
+  var MAX_DOTS = 5;
   var LANG_KEY = "maplestrike.site.lang";
   var MASTER_ORIGIN = "https://scale-os.hongmaple.top";
 
@@ -38,15 +36,29 @@
   var masterPayload = null;
   var slides = [];
 
+  function readSessionDismiss() {
+    try {
+      if (typeof sessionStorage !== "undefined" && sessionStorage) {
+        return sessionStorage.getItem(DISMISS_KEY) === "1";
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  function writeSessionDismiss() {
+    try {
+      if (typeof sessionStorage !== "undefined" && sessionStorage) {
+        sessionStorage.setItem(DISMISS_KEY, "1");
+      }
+    } catch (_) {}
+  }
+
   try {
     var saved = localStorage.getItem(LANG_KEY);
     if (saved === "zh" || saved === "en") lang = saved;
   } catch (_) {}
 
-  try {
-    var at = Number(localStorage.getItem(DISMISS_KEY) || 0);
-    if (at && Date.now() - at < DISMISS_DAYS * 864e5) return;
-  } catch (_) {}
+  if (readSessionDismiss()) return;
 
   try {
     reduced = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -68,6 +80,19 @@
     return String(str == null ? "" : str)
       .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+
+  function computeDotWindow(active, total) {
+    var mdc = window.MapleDataClient;
+    if (mdc && typeof mdc.computePaginationWindow === "function") {
+      return mdc.computePaginationWindow(active, total, MAX_DOTS);
+    }
+    var count = Math.min(total, MAX_DOTS);
+    var start = Math.max(0, active - Math.floor(count / 2));
+    if (start + count > total) start = Math.max(0, total - count);
+    var indices = [];
+    for (var i = 0; i < count; i++) indices.push(start + i);
+    return { indices: indices, hasPrevWindow: start > 0, hasNextWindow: start + count < total };
   }
 
   function buildSlides() {
@@ -100,7 +125,7 @@
       });
     }
     var en = lang === "en";
-    var list = [
+    return [
       {
         id: "author-site",
         kind: "author",
@@ -135,7 +160,34 @@
         href: "./docs.html"
       }
     ];
-    return list;
+  }
+
+  function renderDots() {
+    if (!dotsEl) return;
+    dotsEl.innerHTML = "";
+    if (Array.isArray(dotsEl.children)) dotsEl.children.length = 0;
+    if (slides.length < 2) return;
+    var win = computeDotWindow(index, slides.length);
+    win.indices.forEach(function (dotIdx, pos) {
+      var s = slides[dotIdx];
+      var isEdge = (pos === 0 && win.hasPrevWindow) || (pos === win.indices.length - 1 && win.hasNextWindow);
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "tb-dot";
+      if (b.classList && b.classList.toggle) {
+        b.classList.toggle("on", dotIdx === index);
+        b.classList.toggle("is-edge", isEdge);
+      }
+      b.setAttribute("role", "tab");
+      b.setAttribute("aria-selected", dotIdx === index ? "true" : "false");
+      b.setAttribute("aria-label", (s && s.name) || ("Slide " + (dotIdx + 1)));
+      b.addEventListener("click", function () {
+        index = dotIdx;
+        paint();
+        restart();
+      });
+      dotsEl.appendChild(b);
+    });
   }
 
   function paint() {
@@ -170,31 +222,7 @@
         }
       }
     }
-    if (dotsEl && dotsEl.children) {
-      Array.prototype.forEach.call(dotsEl.children, function (b, i) {
-        if (b.classList && b.classList.toggle) b.classList.toggle("on", i === index);
-        if (typeof b.setAttribute === "function") b.setAttribute("aria-selected", i === index ? "true" : "false");
-      });
-    }
-  }
-
-  function buildDots() {
-    if (!dotsEl) return;
-    dotsEl.innerHTML = "";
-    if (Array.isArray(dotsEl.children)) dotsEl.children.length = 0;
-    slides.forEach(function (s, i) {
-      var b = document.createElement("button");
-      b.type = "button";
-      b.className = "tb-dot";
-      b.setAttribute("role", "tab");
-      b.setAttribute("aria-label", s.name || ("Slide " + (i + 1)));
-      b.addEventListener("click", function () {
-        index = i;
-        paint();
-        restart();
-      });
-      dotsEl.appendChild(b);
-    });
+    renderDots();
   }
 
   function stop() {
@@ -211,9 +239,15 @@
 
   function restart() { stop(); start(); }
 
+  function step(delta) {
+    if (slides.length < 2) return;
+    index = (index + delta + slides.length) % slides.length;
+    paint();
+    restart();
+  }
+
   function refresh() {
     slides = buildSlides();
-    buildDots();
     index = 0;
     paint();
     bar.hidden = false;
@@ -224,13 +258,25 @@
   function dismiss() {
     stop();
     bar.hidden = true;
-    try { localStorage.setItem(DISMISS_KEY, String(Date.now())); } catch (_) {}
+    writeSessionDismiss();
   }
 
   refresh();
 
-  if (prevEl) prevEl.addEventListener("click", function () { index = (index - 1 + slides.length) % slides.length; paint(); restart(); });
-  if (nextEl) nextEl.addEventListener("click", function () { index = (index + 1) % slides.length; paint(); restart(); });
+  if (prevEl) prevEl.addEventListener("click", function () { step(-1); });
+  if (nextEl) nextEl.addEventListener("click", function () { step(1); });
+  bar.addEventListener("keydown", function (e) {
+    if (e.key === "ArrowLeft") { e.preventDefault(); step(-1); }
+    else if (e.key === "ArrowRight") { e.preventDefault(); step(1); }
+  });
+  var touchX = null;
+  bar.addEventListener("touchstart", function (e) { touchX = e.touches && e.touches[0] ? e.touches[0].clientX : null; }, { passive: true });
+  bar.addEventListener("touchend", function (e) {
+    if (touchX == null) return;
+    var dx = (e.changedTouches && e.changedTouches[0] ? e.changedTouches[0].clientX : touchX) - touchX;
+    touchX = null;
+    if (Math.abs(dx) >= 36) step(dx < 0 ? 1 : -1);
+  }, { passive: true });
   bar.addEventListener("mouseenter", function () { paused = true; stop(); });
   bar.addEventListener("mouseleave", function () { paused = false; start(); });
   bar.addEventListener("focusin", function () { paused = true; stop(); });

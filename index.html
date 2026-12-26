@@ -444,7 +444,62 @@
   .aboutcontact b{color:var(--accent2);font-weight:400;display:inline-block;min-width:68px}
   .aboutcontact a{color:var(--ink);text-decoration:none;border-bottom:1px solid var(--hair)}
   .aboutcontact a:hover{color:var(--accent);border-color:var(--accent)}
-  .aboutqr{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;text-align:center;margin:8px 0 14px}
+  .aboutqr{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;text-align:center;margin:8px 0 14px}
+  /* 游戏大厅统一居中双轮播（进战斗随 #bootscreen 隐藏，零战斗遮挡） */
+  .gm-rail,.gm-notice{border:1px solid var(--hair);background:rgba(10,14,19,.88);margin-bottom:8px;font-size:11px;line-height:1.45}
+  .gm-rail{border-color:rgba(224,164,88,.45);background:linear-gradient(90deg,rgba(224,164,88,.11),rgba(10,14,19,.92) 50%,rgba(127,179,200,.1))}
+  .gm-notice{border-style:dashed;background:rgba(10,14,19,.74);margin-bottom:12px}
+  .gm-rail[hidden],.gm-notice[hidden]{display:none!important}
+  .gm-car-inner{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;min-height:34px;padding:4px 8px}
+  .gm-car-side{display:inline-flex;align-items:center;gap:5px;flex:none}
+  .gm-car-tag{flex:none;font-family:Consolas,monospace;font-size:9px;letter-spacing:.1em;padding:2px 6px;border:1px solid rgba(224,164,88,.45);color:var(--accent);background:rgba(224,164,88,.1)}
+  .gm-car-tag.is-notice{border-color:rgba(127,179,200,.45);color:var(--accent2);background:rgba(127,179,200,.1)}
+  .gm-car-arrow,.gm-car-close{width:22px;height:22px;padding:0;border:1px solid var(--hair);background:rgba(255,255,255,.04);color:var(--dim);font-size:13px;line-height:1;display:inline-grid;place-items:center;cursor:pointer}
+  .gm-car-arrow:hover,.gm-car-close:hover{border-color:var(--accent);color:var(--ink)}
+  .gm-car-center{min-width:0;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden}
+  .gm-car-slide{display:none;align-items:center;justify-content:center;gap:7px;max-width:100%;color:var(--ink);text-decoration:none}
+  .gm-car-slide.is-active{display:inline-flex}
+  .gm-car-btn-slide{border:0;background:transparent;padding:0;font:inherit;cursor:pointer}
+  .gm-car-badge{flex:none;font-family:Consolas,monospace;font-size:9px;padding:1px 5px;border:1px solid var(--hair);color:var(--dim)}
+  .gm-car-badge.is-author{background:var(--accent);border-color:var(--accent);color:#120a02;font-weight:700}
+  .gm-car-badge.is-partner{border-color:rgba(224,164,88,.55);color:var(--accent)}
+  .gm-car-badge.is-notice{border-color:rgba(127,179,200,.45);color:var(--accent2)}
+  .gm-car-name{flex:none;font-weight:600;white-space:nowrap}
+  .gm-car-copy{flex:0 1 auto;min-width:0;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .gm-car-cta{flex:none;font-family:Consolas,monospace;font-size:9.5px;color:var(--accent);white-space:nowrap}
+  .gm-car-slide:hover .gm-car-cta,.gm-car-slide:hover .gm-car-copy{color:var(--ink)}
+  .gm-car-dots{display:inline-flex;align-items:center;gap:4px;padding:0 2px}
+  .gm-car-dot{width:5px;height:5px;padding:0;border:0;border-radius:999px;background:rgba(255,255,255,.26);cursor:pointer;transition:width .16s ease,background .16s ease,opacity .16s ease}
+  .gm-car-dot.is-edge{width:4px;height:4px;opacity:.55}
+  .gm-car-dot.is-active{width:13px;background:var(--accent);opacity:1}
+  .gm-notice .gm-car-dot.is-active{background:var(--accent2)}
+  #restoreGameBanners{border-color:rgba(224,164,88,.48);color:var(--accent)}
+  #restoreGameBanners[hidden]{display:none}
+  .gm-master-links{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;margin:0 0 12px;border:1px solid var(--hair);background:rgba(224,164,88,.05)}
+  .gm-ml-tag{font-size:9px;color:var(--accent);letter-spacing:.1em;margin-right:2px}
+  .gm-ml-link{font-size:10.5px;padding:3px 9px;border:1px solid var(--hair);color:var(--ink);text-decoration:none;background:rgba(255,255,255,.03)}
+  .gm-ml-link:hover{border-color:var(--accent);color:var(--accent)}
+  .gm-fed-sec{margin-top:14px;padding-top:12px;border-top:1px solid var(--hair)}
+  .gm-fed-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;flex-wrap:wrap}
+  .gm-fed-more{font-size:9.5px;color:var(--accent);text-decoration:none}
+  .gm-fed-more:hover{text-decoration:underline}
+  .gm-fed-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+  .gm-fed-tab{padding:3px 9px;font-size:10px;border:1px solid var(--hair);background:rgba(255,255,255,.03);color:var(--dim);cursor:pointer}
+  .gm-fed-tab.sel{border-color:var(--accent);color:var(--accent);background:rgba(224,164,88,.12)}
+  .gm-fed-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .gm-fed-card{padding:9px 11px;border:1px solid var(--hair);background:rgba(255,255,255,.025);display:flex;flex-direction:column;gap:5px}
+  .gm-fed-card.is-self{border-color:rgba(224,164,88,.55)}
+  .gm-fed-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .gm-fed-badge{font-size:9px;padding:1px 5px;border:1px solid var(--hair);color:var(--accent2)}
+  .gm-fed-card.is-self .gm-fed-badge{border-color:var(--accent);color:var(--accent)}
+  .gm-fed-card b,.gm-fed-title-link{font-size:11px;font-weight:600;color:var(--ink);text-decoration:none}
+  .gm-fed-title-link:hover{color:var(--accent)}
+  .gm-fed-card p{font-size:9.5px;color:var(--dim);line-height:1.55;margin:0;flex:1}
+  .gm-fed-actions{display:flex;gap:6px;align-items:center}
+  .gm-fed-link{font-size:9.5px;color:var(--accent);text-decoration:none}
+  .gm-fed-link:hover{text-decoration:underline}
+  .gm-fed-pill{font-size:9.5px;color:var(--ok)}
+  @media(max-width:680px){.gm-car-dots,.gm-car-cta,.gm-car-tag{display:none}.gm-fed-grid{grid-template-columns:1fr}}
   .aboutqr>div{background:rgba(255,255,255,.03);border:1px solid var(--hair);border-radius:8px;padding:8px}
   .aboutqr img{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:6px;background:#fff}
   .aboutqr span{display:block;font-size:10px;margin-top:6px;color:var(--ink)}
@@ -924,6 +979,9 @@
 <div id="overlays">
   <div class="screen on" id="bootscreen">
     <div class="frame">
+      <!-- 大厅统一居中双轮播：进入战斗随大厅隐藏，纯内存暂关重进自动恢复 -->
+      <div id="gameSponsorRail" class="gm-rail" role="region" aria-roledescription="carousel" aria-label="主站与赞助伙伴轮播" hidden></div>
+      <div id="gameNoticeBar" class="gm-notice" role="region" aria-roledescription="carousel" aria-label="游戏站内公告轮播" hidden></div>
       <div class="topbar">
         <div class="rankpill">
           <span class="rankbadge" id="lobbyRank">青铜</span>
@@ -943,6 +1001,7 @@
           <a class="starbtn" id="openStar" href="https://github.com/hongmaple0820/maple-strike" target="_blank" rel="noopener" title="去 GitHub 给项目点个 Star">
             <span aria-hidden="true">★</span><span id="openStarTxt">Star 支持</span><span class="star-count mono" data-star-count>—</span>
           </a>
+          <button id="restoreGameBanners" hidden title="恢复大厅推荐与公告横幅">恢复横幅</button>
           <button id="toggleLang" title="Switch Language">EN / 中文</button>
         </div>
       </div>
@@ -1281,14 +1340,18 @@
   <div class="modal" id="aboutModal">
     <div class="mbox aboutbox">
       <div class="mhead"><h2 id="aboutTitle">关于枫击</h2><button class="ghost" data-close="aboutModal">关闭</button></div>
+      <div class="gm-master-links" id="aboutMasterLinks"></div>
       <div id="aboutBody"></div>
-      <div class="lbl" id="aboutQrTitle" style="margin-bottom:8px">自愿赞赏 & 交流社群（完全自愿，不影响非商用权利）</div>
+      <div id="aboutExtraSponsors"></div>
+      <div class="lbl" id="aboutQrTitle" style="margin-bottom:8px">自愿赞赏 & 交流社群（三码优先与主站实时同步，断网自动本地回退）</div>
       <div class="aboutqr">
         <div><img src="./docs/assets/wxPay.jpg" alt="WeChat Pay"><span id="aboutQrPay">微信赞赏</span></div>
         <div><img src="./docs/assets/zfb.jpg" alt="Alipay"><span id="aboutQrAli">支付宝赞赏</span></div>
-        <div><img src="./docs/assets/zsxq.jpg" alt="Knowledge Planet"><span id="aboutQrPlanet">知识星球 · 枫琳agent社群</span></div>
-        <div><img src="./docs/assets/wxMp.png" alt="WeChat Official Account"><span id="aboutQrMp">公众号 · 鸿枫技术栈</span></div>
+        <div><img id="aboutQrGroupImg" src="./docs/assets/wechat-group-qr.webp" alt="WeChat Tech Group"><span id="aboutQrGroup">微信技术交流群</span></div>
+        <div><img id="aboutQrZsxqImg" src="./docs/assets/knowledge-planet-poster.webp" alt="Knowledge Planet"><span id="aboutQrPlanet">知识星球 · 枫琳agent社群</span></div>
+        <div><img id="aboutQrMpImg" src="./docs/assets/wechat-public-qr.jpg" alt="WeChat Official Account"><span id="aboutQrMp">公众号 · 鸿枫技术栈</span></div>
       </div>
+      <div id="aboutFederationArea"></div>
     </div>
   </div>
 
@@ -1301,6 +1364,8 @@
   </div>
 </div>
 
+<script src="./docs/assets/maple-portal-fallback.js"></script>
+<script src="./docs/assets/maple-data-client.js"></script>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>

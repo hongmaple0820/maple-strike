@@ -157,6 +157,11 @@ const STATIC_ASSETS = [
   ['index.html', 'index.html'],
   ['src', 'src'],
   ['vendor', 'vendor'],
+  ['docs/assets/maple-data-client.js', 'docs/assets/maple-data-client.js'],
+  ['docs/assets/maple-portal-fallback.js', 'docs/assets/maple-portal-fallback.js'],
+  ['docs/assets/wechat-group-qr.webp', 'docs/assets/wechat-group-qr.webp'],
+  ['docs/assets/knowledge-planet-poster.webp', 'docs/assets/knowledge-planet-poster.webp'],
+  ['docs/assets/wechat-public-qr.jpg', 'docs/assets/wechat-public-qr.jpg'],
   ['docs/assets/wxMp.png', 'docs/assets/wxMp.png'],
   ['docs/assets/wxPay.jpg', 'docs/assets/wxPay.jpg'],
   ['docs/assets/zfb.jpg', 'docs/assets/zfb.jpg'],
@@ -246,6 +251,23 @@ export async function runDeployGame(argv = process.argv.slice(2)) {
     steps.push(`[${p.kind}] 自定义域名: ${p.domain}`);
     if (p.kind === 'containers') steps.push('[containers] Docker 构建上下文: 仓库根目录，Dockerfile: ./Dockerfile');
   }
+  if (!opts.dryRun) {
+    const syncScript = path.join(REPO_ROOT, 'scripts', 'sync-master-bundle.mjs');
+    if (fs.existsSync(syncScript)) {
+      try {
+        execFileSync(process.execPath, [syncScript, '--data-dir=./docs/assets', '--qr-dir=./docs/assets'], {
+          cwd: REPO_ROOT,
+          stdio: 'inherit',
+        });
+        steps.push('[master-sync] 已在游戏部署前同步主站最新赞助/作品/友链与 3 张社群二维码');
+      } catch (err) {
+        steps.push(`[master-sync] 主站同步告警（已保留本地兜底继续部署）: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+  } else {
+    steps.push('[master-sync] 部署前将自动执行 scripts/sync-master-bundle.mjs 同步主站数据与 3 张二维码');
+  }
+
   if (plans.some((p) => p.kind === 'proxy' || p.kind === 'proxy-fallback')) {
     if (opts.dryRun) {
       steps.push('[proxy] 静态前端: 部署时同步 index.html + src/** + vendor/** + docs/assets/** → game-worker/.public');

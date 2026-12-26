@@ -26,6 +26,7 @@ import { getStage } from './stages.js';
 import { ScoreTracker, COMBO_WINDOW } from './scoring.js';
 import { BootScreen } from './boot-screen.js';
 import { mountSiteStats, renderSiteStats, renderStarBadges } from './site-stats.js';
+import { initGameFederation, setGameFederationLang, hydrateGameAboutModal } from './game-federation.js';
 
 /* 求 Star 引流用到的固定地址与本地频控键（星数仍然实时读，不在这些常量里写死数字） */
 const REPO_URL = 'https://github.com/hongmaple0820/maple-strike';
@@ -525,6 +526,12 @@ function bindSettingsAndModals() {
 
   const openSet = () => { audio?.ui?.(); syncSettingsUI(); openModal(dom.settingsModal); };
   dom.openSettings.onclick = openSet;
+  initGameFederation({
+    openAbout: () => { audio?.ui?.(); renderAboutModal(); openModal(dom.aboutModal); },
+    openUpdates: () => { audio?.ui?.(); renderUpdateModal(); openModal(dom.updateModal); },
+    getLang,
+  });
+
   const toggleLangBtn = $('toggleLang');
   if (toggleLangBtn) {
     applyUiLang();
@@ -533,6 +540,7 @@ function bindSettingsAndModals() {
       setLang(getLang() === 'en' ? 'zh' : 'en');
       renderSiteStats();
       applyEndStarLang();
+      setGameFederationLang(getLang());
       if (dom.aboutModal?.classList.contains('on')) renderAboutModal();
       if (dom.updateModal?.classList.contains('on')) renderUpdateModal();
     };
@@ -877,6 +885,7 @@ function renderAboutModal() {
   }
   /* 关于页里的 Star 计数与大厅顶栏共用同一次 GitHub 请求，弹窗重绘后立刻回填 */
   renderStarBadges();
+  hydrateGameAboutModal(getLang());
 }
 
 /* ---------------- 版本更新 / 路线图 / 提醒 ---------------- */

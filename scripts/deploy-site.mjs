@@ -253,6 +253,15 @@ export async function runDeploySite(argv = process.argv.slice(2)) {
   } else {
     const synced = syncDocs();
     steps.push(`[docs] 已同步站内文档 ${synced.length} 份到 docs/content/`);
+    const syncScript = path.join(REPO_ROOT, 'scripts', 'sync-master-bundle.mjs');
+    if (fs.existsSync(syncScript)) {
+      try {
+        runCmd(process.execPath, [syncScript, '--data-dir=./docs/assets', '--qr-dir=./docs/assets']);
+        steps.push('[master-sync] 已同步主站最新赞助/作品/友链与三张二维码到 docs/assets/');
+      } catch (err) {
+        console.warn('[deploy-site] master sync failed; continuing with bundled fallback:', err?.message || err);
+      }
+    }
   }
   if (opts.target === 'cloudflare' || opts.target === 'both') tools.push(await executeCloudflare(opts, steps));
   if (opts.target === 'github-pages' || opts.target === 'both') tools.push(await executeGithubPages(opts, steps));

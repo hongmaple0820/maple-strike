@@ -550,8 +550,13 @@ tr:last-child td { border-bottom: 0; }
 .tb-nav:hover { border-color: var(--accent); color: var(--accent); }
 .topbar[hidden] { display: none; }
 .topbar-inner {
-  display: flex; align-items: center; gap: 12px;
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px;
   padding: 9px 24px; font-size: 13.5px; line-height: 1.5;
+}
+.tb-side { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.tb-center {
+  min-width: 0; display: flex; align-items: center; justify-content: center; text-align: center;
+  gap: 10px; overflow: hidden;
 }
 .tb-chip {
   flex: none; font-family: var(--mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
@@ -560,7 +565,7 @@ tr:last-child td { border-bottom: 0; }
   background: color-mix(in srgb, var(--accent) 10%, transparent);
 }
 .tb-text {
-  flex: 1 1 auto; min-width: 0; margin: 0; color: var(--text-soft);
+  flex: 0 1 auto; min-width: 0; margin: 0; color: var(--text-soft);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .tb-text strong { color: var(--text); font-weight: 600; }
@@ -573,12 +578,13 @@ tr:last-child td { border-bottom: 0; }
 .tb-cta::after { content: " →"; }
 .tb-dots { flex: none; display: flex; align-items: center; gap: 6px; }
 .tb-dot {
-  width: 7px; height: 7px; padding: 0; border: 0; border-radius: 50%; cursor: pointer;
+  width: 6px; height: 6px; padding: 0; border: 0; border-radius: 999px; cursor: pointer;
   background: color-mix(in srgb, var(--text) 26%, transparent);
-  transition: background .15s ease, transform .15s ease;
+  transition: width .16s ease, background .15s ease, opacity .15s ease;
 }
-.tb-dot:hover { transform: scale(1.25); }
-.tb-dot.on { background: var(--accent); }
+.tb-dot.is-edge { width: 4px; height: 4px; opacity: .55; }
+.tb-dot:hover { opacity: 1; }
+.tb-dot.on { width: 15px; background: var(--accent); opacity: 1; }
 .tb-close {
   flex: none; padding: 0 6px; border: 0; border-radius: 6px; background: transparent;
   color: var(--muted); font-size: 18px; line-height: 1; cursor: pointer;
@@ -964,18 +970,28 @@ tr:last-child td { border-bottom: 0; }
   font-size: 13px;
 }
 .local-notice[hidden] { display: none; }
-.ln-inner { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 6px 24px; }
+.ln-inner { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 36px; padding: 6px 24px; }
+.ln-side { display: inline-flex; align-items: center; gap: 6px; flex: none; }
 .ln-pill {
   flex: none; padding: 2px 8px; border-radius: 999px; font-family: var(--mono); font-size: 10.5px; font-weight: 700;
   color: var(--accent-2); border: 1px solid color-mix(in srgb, var(--accent-2) 40%, transparent);
   background: color-mix(in srgb, var(--accent-2) 10%, transparent);
 }
-.ln-viewport { flex: 1 1 auto; min-width: 0; }
-.ln-slide { display: none; align-items: center; gap: 8px; color: var(--text-soft); }
-.ln-slide.is-active { display: flex; }
+.ln-viewport { flex: 1 1 auto; min-width: 0; display: flex; justify-content: center; text-align: center; overflow: hidden; }
+.ln-slide { display: none; align-items: center; justify-content: center; gap: 8px; max-width: 100%; color: var(--text-soft); }
+.ln-slide.is-active { display: inline-flex; }
 .ln-slide:hover { color: var(--accent-2); text-decoration: none; }
 .ln-tag { flex: none; font-family: var(--mono); font-size: 11px; color: var(--accent); font-weight: 700; }
-.ln-text { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ln-text { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ln-dots { display: inline-flex; align-items: center; gap: 4px; padding: 0 2px; }
+.ln-dot {
+  width: 5px; height: 5px; padding: 0; border: 0; border-radius: 999px; cursor: pointer;
+  background: color-mix(in srgb, var(--text) 24%, transparent);
+  transition: width .16s ease, background .15s ease, opacity .15s ease;
+}
+.ln-dot.is-edge { width: 4px; height: 4px; opacity: .55; }
+.ln-dot.is-active { width: 14px; background: var(--accent-2); opacity: 1; }
+@media (max-width: 760px) { .ln-dots { display: none; } }
 .ln-ctrl {
   flex: none; width: 22px; height: 22px; border-radius: 6px; border: 1px solid var(--border);
   background: var(--panel); color: var(--muted); cursor: pointer; display: inline-grid; place-items: center;

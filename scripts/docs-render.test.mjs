@@ -195,6 +195,10 @@ function runInDom(relFile, elements, store = {}) {
       getItem: (k) => (k in store ? store[k] : null),
       setItem: (k, v) => { store[k] = String(v); },
     },
+    sessionStorage: {
+      getItem: (k) => (k in store ? store[k] : null),
+      setItem: (k, v) => { store[k] = String(v); },
+    },
     navigator: {},
     setInterval: (fn, ms) => { timers.set(++timerSeq, { fn, ms }); return timerSeq; },
     clearInterval: (id) => { timers.delete(id); },
@@ -260,7 +264,7 @@ test('banner.js: 渲染 3 条轮播且第 1 顺位固定为主站官网', () => 
   assert.equal(els.tbCta.getAttribute('href'), './docs.html', '第 3 条应指向文档中心');
 });
 
-test('banner.js: 关闭后写入记忆并保持不渲染', () => {
+test('banner.js: 关闭后本会话暂隐，新会话重进自动恢复', () => {
   const ids = ['topbar', 'tbChip', 'tbText', 'tbCta', 'tbDots', 'tbClose'];
   const els = {};
   for (const id of ids) els[id] = mkEl(id);
@@ -268,13 +272,21 @@ test('banner.js: 关闭后写入记忆并保持不渲染', () => {
   runInDom('docs/banner.js', els, store);
   els.tbClose._h.click();
   assert.equal(els.topbar.hidden, true);
-  assert.ok(Number(store['maplestrike.banner.dismissed']) > 0);
+  assert.equal(store['maplestrike.banner.dismissed'], '1');
 
+  // 同会话内跳转仍保持隐藏
   const els2 = {};
   for (const id of ids) els2[id] = mkEl(id);
   const sandbox2 = runInDom('docs/banner.js', els2, store);
-  assert.equal(els2.topbar.hidden, true, '7 天内二次访问应保持关闭');
+  assert.equal(els2.topbar.hidden, true, '同一会话内切页应保持隐藏');
   assert.equal(sandbox2.MapleBanner, undefined);
+
+  // 新会话（清空 sessionStorage）重新进入应自动恢复显示
+  const els3 = {};
+  for (const id of ids) els3[id] = mkEl(id);
+  const sandbox3 = runInDom('docs/banner.js', els3, {});
+  assert.equal(els3.topbar.hidden, false, '重新进入站点时应自动恢复横幅');
+  assert.ok(sandbox3.MapleBanner);
 });
 
 /* --------------------------------------------------------------------------

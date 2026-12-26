@@ -1,13 +1,14 @@
-/* MapleStrike — Native Tactical Arena Portal Federation (v2 · Pure Data Layer)
- * - Consumes ONLY Master SCALE OS pure data (Sponsors, Works Matrix, Friends)
+/* MapleStrike — Native Tactical Arena Portal Federation (v2.1 · Pure Data Layer)
+ * - Unified Carousel Standard: Left/Right Arrows + <=5 Sliding Window Dots + Centered Copy + Session Temp Dismiss
+ * - Consumes ONLY Master SCALE OS pure data (Sponsors, Works Matrix, Friends, 3 Community QRs)
  * - Local non-sticky rotating notice bar (#msStrikeNoticeBar) driven from MAPLESTRIKE_RELEASES
- * - Hydrates sponsor.html & index.html partner cards, Works Matrix, Friend Links, and Dual QR
  */
 (function () {
   'use strict'
 
   var MASTER_ORIGIN = 'https://scale-os.hongmaple.top'
   var NOTICE_INTERVAL_MS = 5500
+  var MAX_DOTS = 5
 
   function isEn() {
     var l = (document.documentElement.lang || '').toLowerCase()
@@ -20,23 +21,37 @@
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;')
   }
 
-  function mountLocalNotice() {
+  function computeDots(mdc, active, total) {
+    if (mdc && typeof mdc.computePaginationWindow === 'function') {
+      return mdc.computePaginationWindow(active, total, MAX_DOTS)
+    }
+    var count = Math.min(total, MAX_DOTS)
+    var start = Math.max(0, active - Math.floor(count / 2))
+    if (start + count > total) start = Math.max(0, total - count)
+    var indices = []
+    for (var i = 0; i < count; i++) indices.push(start + i)
+    return { indices: indices, hasPrevWindow: start > 0, hasNextWindow: start + count < total }
+  }
+
+  function mountLocalNotice(mdc) {
     var host = document.getElementById('msStrikeNoticeBar')
     if (!host) return null
     try { if (sessionStorage.getItem('maplestrike:notice:closed') === '1') { host.hidden = true; return null } } catch (_) {}
 
     var timer = 0
+    var idx = 0
+    var items = []
     var stop = function () { if (timer) { clearInterval(timer); timer = 0 } }
 
-    var render = function () {
-      stop()
+    var buildItems = function () {
       var en = isEn()
       var rel = window.MAPLESTRIKE_RELEASES || {}
       var ver = rel.version || '2.2.0'
-      var latest = Array.isArray(rel.changelog) && rel.changelog[0] ? rel.changelog[0] : null
+      var changelog = Array.isArray(rel.changelog) ? rel.changelog : []
+      var latest = changelog[0] || null
       var title = latest ? (en ? latest.titleEn : latest.titleZh) : ''
 
-      var items = [
+      var list = [
         {
           tag: 'v' + ver,
           text: en
@@ -59,44 +74,110 @@
           href: './index.html#protocol',
         },
       ]
+      for (var c = 1; c < changelog.length && list.length < 6; c++) {
+        var entry = changelog[c]
+        if (entry && entry.version) {
+          list.push({
+            tag: 'v' + entry.version,
+            text: en ? (entry.titleEn || entry.titleZh || '') : (entry.titleZh || entry.titleEn || ''),
+            href: './index.html#changelog',
+          })
+        }
+      }
+      return list
+    }
+
+    var paint = function () {
+      if (!items.length || host.hidden) return
+      if (idx < 0 || idx >= items.length) idx = 0
+      var en = isEn()
+      var win = computeDots(mdc, idx, items.length)
+      var dotsHtml = items.length > 1
+        ? ('<div class="ln-dots" role="tablist">' +
+            win.indices.map(function (dotIdx, pos) {
+              var isEdge = (pos === 0 && win.hasPrevWindow) || (pos === win.indices.length - 1 && win.hasNextWindow)
+              return '<button type="button" class="ln-dot' + (dotIdx === idx ? ' is-active' : '') + (isEdge ? ' is-edge' : '') +
+                '" data-ln-dot="' + dotIdx + '" role="tab" aria-selected="' + String(dotIdx === idx) + '" aria-label="' + esc(items[dotIdx].tag) + '"></button>'
+            }).join('') +
+          '</div>')
+        : ''
 
       host.innerHTML =
         '<div class="wrap ln-inner">' +
-          '<span class="ln-pill">' + (en ? 'NOTICE' : '站内公告') + '</span>' +
+          '<div class="ln-side">' +
+            '<span class="ln-pill">' + (en ? 'NOTICE' : '站内公告') + '</span>' +
+            (items.length > 1 ? '<button type="button" class="ln-ctrl" data-ln-prev aria-label="' + (en ? 'Previous notice' : '上一条公告') + '">&#8249;</button>' : '') +
+          '</div>' +
           '<div class="ln-viewport" role="status" aria-live="polite">' +
             items.map(function (it, k) {
-              return '<a class="ln-slide' + (k === 0 ? ' is-active' : '') + '" href="' + esc(it.href) + '">' +
+              return '<a class="ln-slide' + (k === idx ? ' is-active' : '') + '" href="' + esc(it.href) + '">' +
                 '<span class="ln-tag">[' + esc(it.tag) + ']</span>' +
                 '<span class="ln-text">' + esc(it.text) + '</span>' +
               '</a>'
             }).join('') +
           '</div>' +
-          '<button type="button" class="ln-ctrl" data-ln-prev aria-label="' + (en ? 'Previous notice' : '上一条公告') + '">&#8249;</button>' +
-          '<button type="button" class="ln-ctrl" data-ln-next aria-label="' + (en ? 'Next notice' : '下一条公告') + '">&#8250;</button>' +
-          '<button type="button" class="ln-ctrl" data-ln-close aria-label="' + (en ? 'Dismiss notice' : '收起公告') + '">×</button>' +
+          '<div class="ln-side">' +
+            dotsHtml +
+            (items.length > 1 ? '<button type="button" class="ln-ctrl" data-ln-next aria-label="' + (en ? 'Next notice' : '下一条公告') + '">&#8250;</button>' : '') +
+            '<button type="button" class="ln-ctrl" data-ln-close aria-label="' + (en ? 'Dismiss notice' : '收起公告') + '">×</button>' +
+          '</div>' +
         '</div>'
 
-      var slides = Array.prototype.slice.call(host.querySelectorAll('.ln-slide'))
-      var idx = 0
-      var paint = function (n) { slides.forEach(function (s, k) { s.classList.toggle('is-active', k === n) }) }
-      var start = function () {
-        stop()
-        if (slides.length > 1) {
-          timer = window.setInterval(function () { idx = (idx + 1) % slides.length; paint(idx) }, NOTICE_INTERVAL_MS)
-        }
-      }
-      var step = function (d) { idx = (idx + d + slides.length) % slides.length; paint(idx); start() }
-      host.querySelector('[data-ln-prev]').addEventListener('click', function () { step(-1) })
-      host.querySelector('[data-ln-next]').addEventListener('click', function () { step(1) })
-      host.querySelector('[data-ln-close]').addEventListener('click', function () {
+      var pBtn = host.querySelector('[data-ln-prev]')
+      var nBtn = host.querySelector('[data-ln-next]')
+      var cBtn = host.querySelector('[data-ln-close]')
+      if (pBtn) pBtn.addEventListener('click', function () { step(-1) })
+      if (nBtn) nBtn.addEventListener('click', function () { step(1) })
+      if (cBtn) cBtn.addEventListener('click', function () {
         stop()
         host.hidden = true
         try { sessionStorage.setItem('maplestrike:notice:closed', '1') } catch (_) {}
       })
-      host.onpointerenter = stop
-      host.onpointerleave = start
+      host.querySelectorAll('[data-ln-dot]').forEach(function (dot) {
+        dot.addEventListener('click', function () {
+          var next = Number(dot.getAttribute('data-ln-dot'))
+          if (Number.isFinite(next)) { idx = next; paint(); start() }
+        })
+      })
+    }
+
+    var start = function () {
+      stop()
+      if (items.length > 1 && !host.hidden && !document.hidden) {
+        timer = window.setInterval(function () { idx = (idx + 1) % items.length; paint() }, NOTICE_INTERVAL_MS)
+      }
+    }
+    var step = function (d) {
+      if (items.length < 2) return
+      idx = (idx + d + items.length) % items.length
+      paint()
       start()
     }
+    var render = function () {
+      stop()
+      items = buildItems()
+      idx = 0
+      paint()
+      start()
+    }
+
+    host.addEventListener('pointerenter', stop)
+    host.addEventListener('pointerleave', start)
+    host.addEventListener('focusin', stop)
+    host.addEventListener('focusout', start)
+    host.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1) }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); step(1) }
+    })
+    var touchX = null
+    host.addEventListener('touchstart', function (e) { touchX = e.touches && e.touches[0] ? e.touches[0].clientX : null }, { passive: true })
+    host.addEventListener('touchend', function (e) {
+      if (touchX == null) return
+      var dx = (e.changedTouches && e.changedTouches[0] ? e.changedTouches[0].clientX : touchX) - touchX
+      touchX = null
+      if (Math.abs(dx) >= 36) step(dx < 0 ? 1 : -1)
+    }, { passive: true })
+    document.addEventListener('visibilitychange', function () { document.hidden ? stop() : start() })
 
     render()
     return { rerender: render }
@@ -133,10 +214,15 @@
     var qr = mdc.resolveCommunityQrUrls(payload, {
       localWechatQr: './assets/wechat-group-qr.webp',
       localZsxqQr: './assets/knowledge-planet-poster.webp',
+      localWechatPublicQr: './assets/wechat-public-qr.jpg',
     })
     document.querySelectorAll('img[data-mpk-qr="zsxq"]').forEach(function (img) {
       mdc.bindResilientImg(img, qr.zsxq)
     })
+    document.querySelectorAll('img[src*="wxMp.png"]').forEach(function (img) {
+      mdc.bindResilientImg(img, qr.wechatPublic.concat(['./assets/wxMp.png']))
+    })
+
     var host = document.getElementById('strikeCommunityQr')
     if (!host) return
     var en = isEn()
@@ -150,9 +236,14 @@
           '<img id="strikeFedZsxqQr" alt="' + (en ? 'Knowledge Planet QR' : '知识星球二维码') + '" width="88" height="88" decoding="async" />' +
           '<div><strong>' + (en ? 'Knowledge Planet · Fenglin' : '知识星球 · 枫琳 Agent 社群') + '</strong><small>' + (en ? 'WebGL FPS engine & AI duel protocol discussions' : '夏韵鸿峰 · WebGL 引擎与 AI 对战协议交流') + '</small></div>' +
         '</div>' +
+        '<div class="ms-qr-card">' +
+          '<img id="strikeFedPubQr" alt="' + (en ? 'WeChat Official Account QR' : '微信公众号二维码') + '" width="88" height="88" decoding="async" />' +
+          '<div><strong>' + (en ? 'WeChat Official · Hongfeng' : '微信公众号 · 鸿枫技术栈') + '</strong><small>' + (en ? 'Synced live with master · release notes & technical posts' : '主站统一同步 · 引擎实战文章与版本发布') + '</small></div>' +
+        '</div>' +
       '</div>'
     mdc.bindResilientImg(document.getElementById('strikeFedWxQr'), qr.wechat)
     mdc.bindResilientImg(document.getElementById('strikeFedZsxqQr'), qr.zsxq)
+    mdc.bindResilientImg(document.getElementById('strikeFedPubQr'), qr.wechatPublic)
   }
 
   function createWorksRenderer(mdc) {
@@ -262,8 +353,8 @@
   }
 
   function boot() {
-    var noticeApi = mountLocalNotice()
     var mdc = window.MapleDataClient
+    var noticeApi = mountLocalNotice(mdc)
     if (!mdc) return
 
     var worksApi = createWorksRenderer(mdc)

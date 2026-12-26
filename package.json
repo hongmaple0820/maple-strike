@@ -42,6 +42,7 @@
     "release": "node scripts/release.mjs",
     "release:dry": "node scripts/release.mjs --dry-run",
     "release:test": "node --test --test-reporter=spec scripts/release.test.mjs scripts/deploy-contract.test.mjs scripts/docs-render.test.mjs scripts/stats-contract.test.mjs",
-    "auth:check": "node scripts/cf-auth.mjs"
+    "auth:check": "node scripts/cf-auth.mjs",
+    "sync:master": "node scripts/sync-master-bundle.mjs --data-dir=./docs/assets --qr-dir=./docs/assets"
   }
 }
