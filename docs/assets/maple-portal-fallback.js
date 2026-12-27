@@ -1,7 +1,7 @@
-/* Auto-synced single-copy offline fallback from https://scale-os.hongmaple.top (2026-12-27T05:19:25.388Z) */
+/* Auto-generated offline fallback data snapshot from scale-os SSOT (2026-12-27T11:01:04.341Z) */
 /* Data only: sponsors + works + friends (announcements are strictly subsite-local) */
 window.__MAPLE_PORTAL_FALLBACK__ = {
-  "generatedAt": "2026-12-27T05:19:25.388Z",
+  "generatedAt": "2026-12-27T11:01:04.341Z",
   "schemaVersion": 2,
   "sponsors": {
     "ok": true,
@@ -745,7 +745,7 @@ window.__MAPLE_PORTAL_FALLBACK__ = {
         "tagline": "基于 Three.js 打造的写实 PBR 3D 动作肉鸽游戏 —— 41 骨骼动画、冷热双兵切换与热能枪械、自主认知 AI 战术小队与五幕《灰烬编年史》。",
         "mono": "Next.js 16 · Three.js 0.184 · 41-Bone GLB · Socket.IO · Web Audio",
         "siteLabel": "查看灰烬之光",
-        "siteUrl": "https://gitee.com/hongmaple/beacon-of-ash",
+        "siteUrl": "https://beacon-of-ash.pages.dev/",
         "githubUrl": "https://gitee.com/hongmaple/beacon-of-ash",
         "install": null,
         "screenshot": "/images/works/beacon-of-ash.webp",

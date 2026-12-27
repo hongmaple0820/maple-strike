@@ -110,7 +110,7 @@
           '</div>' +
           '<div class="ln-viewport" role="status" aria-live="polite">' +
             items.map(function (it, k) {
-              return '<a class="ln-slide' + (k === idx ? ' is-active' : '') + '" href="' + esc(it.href) + '">' +
+              return '<a class="ln-slide' + (k === idx ? ' is-active' : '') + '" aria-hidden="' + String(k !== idx) + '"' + (k === idx ? '' : ' tabindex="-1"') + ' href="' + esc(it.href) + '">' +
                 '<span class="ln-tag">[' + esc(it.tag) + ']</span>' +
                 '<span class="ln-text">' + esc(it.text) + '</span>' +
               '</a>'
@@ -229,15 +229,15 @@
     host.innerHTML =
       '<div class="ms-qr-grid">' +
         '<div class="ms-qr-card">' +
-          '<img id="strikeFedWxQr" alt="' + (en ? 'WeChat Tech Group QR' : '微信技术交流群二维码') + '" width="88" height="88" decoding="async" />' +
+          '<span class="ms-qr-frame"><img id="strikeFedWxQr" alt="' + (en ? 'WeChat Tech Group QR' : '微信技术交流群二维码') + '" decoding="async" /></span>' +
           '<div><strong>' + (en ? 'WeChat Tech Group' : '微信技术交流群') + '</strong><small>' + (en ? 'Synced live with master · offline local fallback' : '二维码与主站同步更新 · 断网自动本地回退') + '</small></div>' +
         '</div>' +
         '<div class="ms-qr-card">' +
-          '<img id="strikeFedZsxqQr" alt="' + (en ? 'Knowledge Planet QR' : '知识星球二维码') + '" width="88" height="88" decoding="async" />' +
+          '<span class="ms-qr-frame"><img id="strikeFedZsxqQr" alt="' + (en ? 'Knowledge Planet QR' : '知识星球二维码') + '" decoding="async" /></span>' +
           '<div><strong>' + (en ? 'Knowledge Planet · Fenglin' : '知识星球 · 枫琳 Agent 社群') + '</strong><small>' + (en ? 'WebGL FPS engine & AI duel protocol discussions' : '夏韵鸿峰 · WebGL 引擎与 AI 对战协议交流') + '</small></div>' +
         '</div>' +
         '<div class="ms-qr-card">' +
-          '<img id="strikeFedPubQr" alt="' + (en ? 'WeChat Official Account QR' : '微信公众号二维码') + '" width="88" height="88" decoding="async" />' +
+          '<span class="ms-qr-frame"><img id="strikeFedPubQr" alt="' + (en ? 'WeChat Official Account QR' : '微信公众号二维码') + '" decoding="async" /></span>' +
           '<div><strong>' + (en ? 'WeChat Official · Hongfeng' : '微信公众号 · 鸿枫技术栈') + '</strong><small>' + (en ? 'Synced live with master · release notes & technical posts' : '主站统一同步 · 引擎实战文章与版本发布') + '</small></div>' +
         '</div>' +
       '</div>'

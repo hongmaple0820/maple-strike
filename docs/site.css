@@ -298,11 +298,15 @@ tr:last-child td { border-bottom: 0; }
 .qr-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-top: 22px; }
 .qr-card {
   background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
-  padding: 18px; text-align: center;
+  padding: 18px; text-align: center; display: flex; flex-direction: column; align-items: center;
+}
+.qr-frame {
+  display: inline-flex; align-items: center; justify-content: center;
+  background: #fff; padding: 6px; border-radius: 10px; border: 1px solid var(--border); max-width: 100%;
 }
 .qr-card img {
-  width: 100%; max-width: 210px; aspect-ratio: 1 / 1; object-fit: cover;
-  border-radius: 10px; border: 1px solid var(--border); background: #fff;
+  box-sizing: content-box; width: auto; max-width: min(198px, 100%); max-height: 196px; height: auto;
+  object-fit: contain; padding: 0; border: 0; border-radius: 6px; display: block;
 }
 .qr-card h4 { margin: 12px 0 4px; font-size: 15px; }
 .qr-card p { margin: 0; font-size: 13px; color: var(--muted); }
@@ -1026,12 +1030,17 @@ tr:last-child td { border-bottom: 0; }
 .ms-fed-card h3 a:hover { color: var(--accent-2); }
 .ms-fed-card p { margin: 0; font-size: 13.5px; color: var(--text-soft); flex: 1; }
 .ms-fed-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 10px; border-top: 1px dashed var(--border); }
-.ms-qr-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+.ms-qr-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 14px; }
 .ms-qr-card {
-  display: flex; align-items: center; gap: 14px; padding: 14px;
+  display: flex; align-items: center; gap: 14px; padding: 14px; min-width: 0;
   border-radius: var(--radius); border: 1px solid var(--border); background: var(--panel);
 }
-.ms-qr-card img { width: 88px; height: 88px; object-fit: contain; background: #fff; padding: 4px; border-radius: 8px; flex: none; }
+.ms-qr-frame { display: inline-flex; align-items: center; justify-content: center; background: #fff; padding: 4px; border-radius: 8px; flex: none; max-width: 100%; }
+.ms-qr-card img { box-sizing: content-box; width: auto; max-width: 104px; max-height: 108px; height: auto; padding: 0; border: 0; object-fit: contain; border-radius: 4px; display: block; flex: none; }
+@media (max-width: 520px) {
+  .ms-qr-card { flex-direction: column; align-items: flex-start; }
+  .ms-qr-card img { max-width: min(210px, 100%); max-height: 160px; }
+}
 .ms-qr-card strong { display: block; font-size: 14.5px; margin-bottom: 3px; }
 .ms-qr-card small { display: block; font-size: 12px; color: var(--muted); line-height: 1.5; }
 @media (max-width: 760px) {
