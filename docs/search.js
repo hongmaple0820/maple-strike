@@ -29,7 +29,7 @@
     { href: "./index.html#license", zh: { t: "开源协议与署名", d: "MapleStrike Community License v1.0：非商业免费，商用需授权。", k: "license 协议 授权 商用 署名 copyright" } },
     { href: "./index.html#sponsor", zh: { t: "支持项目", d: "开源项目接受赞助与生态合作，全部合作都会明确披露。", k: "sponsor donate support 赞助 支持 捐赠" } },
     { href: "./docs.html", zh: { t: "文档中心", d: "站内阅读教程、常见问题、路线图与更新记录，无需跳转 GitHub。", k: "docs 文档 教程 阅读 中心" } },
-    { href: "./sponsor.html", zh: { t: "生态伙伴 · OpenDesign Go", d: "自备 OpenAI 兼容 API Base 的模型路由方案，含推广披露与边界说明。", k: "partner sponsor opendesign llm api 伙伴 模型 路由 推广" } },
+    { href: "./sponsor.html", zh: { t: "生态伙伴 · OpenDesign Go", d: "自备 OpenAI 兼容 API Base 的模型路由方案，含合作说明与边界说明。", k: "partner sponsor opendesign llm api 伙伴 模型 路由 合作" } },
     { href: "https://blacksite.hongmaple.top/", ext: true, zh: { t: "立即试玩（浏览器直接开局）", d: "无需下载安装，打开即玩；支持速配、战役、无尽与观战广场。", k: "play demo game 试玩 开局 下载" } },
 
     { href: "./index.html#arsenal", zh: { t: "武器 · MK18 MOD 1", d: "5.56×45 全自动均衡主战步枪，中距离点射与压制。", k: "mk18 rifle 步枪 556 全自动" } },

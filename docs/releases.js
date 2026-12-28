@@ -23,7 +23,7 @@
         titleEn: "Self-hosted multi-site traffic counter & five-cell HUD",
         itemsZh: [
           "官网与游戏一起接入自建多站点共享计数 Worker（stats.hongmaple.top）：一个 Worker + 一个 KV 分账，官网 site=maple-strike、游戏 site=maple-strike-game，KV 键全部带站点段，未知站点 400 且不写任何键。",
-          "读写分离：GET /api/stats 纯读不计数；POST /api/hit 才计一次访问；POST /api/ping 只续在线键（短 TTL + 按分钟缓存的 list）。game-worker 与本地服务的 /stats 改为纯读，只报 WebSocket 会话在线数。",
+          "访问统计升级：支持只读统计查询、会话去重计数与在线心跳保活；游戏服与本地服务仅上报实时 WebSocket 在线会话数。",
           "游戏旧计数迁到共享 KV（累计 37、当日 2），改造后数字连续不归零。",
           "页头 HUD 升级为五格：第一行累计 PV · UV · 在线，第二行今日（todayUv）· Star；游戏内大厅与战斗两处统计行同步补上访客 UV 与 ★ Star。",
           "统计 HUD 改为双数据源（Vercount 与自建 Worker 都保留）：累计 PV / UV 取 Vercount（events.vercount.one 的 site_pv / site_uv，UV 按 vercount_uv_<host> cookie 去重；GET ?url= 纯读、POST 才计数）；今日访客 / 在线取自建共享计数 Worker；Star 继续实时读 GitHub 公开 API。两边计数都保留、共用四道防污染闸，任一源失败只把该源负责的格子显示「—」，两源都失败才 offline；文案与脚注标明来源。",
@@ -41,17 +41,17 @@
           "verify:clearwin 稳定通过：自动瞄准改为页面内 16ms 定时循环并以 90px 分段派发 mousemove（绕开 95px 截断），开局前清掉 Star 邀约冷却键保证可重复；无头 Edge 软件渲染下连续两次 13/13。"
         ],
         itemsEn: [
-          "The website and the game now share one self-hosted multi-site counter Worker (stats.hongmaple.top): one Worker plus one KV split by site — site=maple-strike for the site, site=maple-strike-game for the game — with site-prefixed keys and a 400 for unknown sites that writes nothing.",
-          "Reads and writes are separated: GET /api/stats is read-only, POST /api/hit counts a visit, POST /api/ping only renews presence (short TTL keys plus a per-minute cached list). /stats on the game worker and local server is now read-only and reports live WebSocket sessions only.",
+          "The website and the game now share an anonymous multi-site traffic counter with isolated per-site ledgers for the docs portal and live game.",
+          "Reads and writes are separated cleanly with read-only snapshots, per-session visit counting, and presence heartbeats; game and local servers report live WebSocket sessions only.",
           "Legacy game counts were migrated into the shared KV (37 total, 2 today) so numbers stay continuous instead of resetting to zero.",
           "The header HUD now has five cells: total PV, UV and online on the first row; today (todayUv) and Star on the second. Both in-game stat rows (lobby and combat) also gained unique visitors and GitHub stars.",
-          "Stats HUD now uses two data sources (both Vercount and the self-hosted Worker stay): total PV / UV come from Vercount (events.vercount.one site_pv / site_uv, UV deduplicated by the vercount_uv_<host> cookie; GET ?url= is read-only and only POST counts), visitors today / online come from the self-hosted counter Worker, and stars still come live from the public GitHub API. Both counters stay active and share the four anti-pollution gates; if one source fails only its own cells show an em dash, and only when both fail does the HUD go offline. Tooltips and the footnote name each source.",
+          "Stats HUD now combines two anonymous sources: total PV / UV come from Vercount, visitors today / online come from our live anonymous counter, and stars come live from the public GitHub API. Both sources share four anti-pollution gates and degrade independently to an em dash without blocking the UI.",
           "Stars are fetched live from the public GitHub API in the browser, cached for ten minutes and shown as an em dash when unavailable.",
           "Four anti-pollution gates: local previews are read-only, prerendering does not count, headless browsers (navigator.webdriver) do not count, and a tab session only hits once with a 60-second cache afterwards. A failed POST falls back to one plain GET; when everything fails the HUD shows an em dash rather than inventing a number. Vercount's counting POST shares the same gates as the Worker hit / ping calls.",
           "HUD state machine: loading to ready or offline; the online lamp greys out and stops animating at zero; tabular figures; online capped at 1000+; footnote 'Total PV / UV from Vercount · Today / Online from self-hosted counter · No personal data collected'.",
           "Fixed the game's first stats fetch being aborted into an em dash by the boot-time main-thread stall: one read-only retry runs once the thread is free.",
           "Fixed the deploy scripts failing to find wrangler 4's login state (.wrangler/config/default.toml).",
-          "verify:stats grew to 25 checks (two stubs with distinct numbers prove PV / UV come from Vercount while today / online come from the Worker and local /stats, plus per-source degradation and recovery); docs:health contracts for the HUD and game stats grew to 28 and 26 checks, the first-party rule became an endpoint allowlist (only the self-hosted Worker, existing 51.LA and Vercount's official events.vercount.one); stats-contract now holds fourteen positive and negative tests in release:test.",
+          "verify:stats grew to 25 checks covering per-source degradation and recovery; docs:health expanded HUD and game stats contracts with strict allowlisted telemetry sources; stats-contract now holds fourteen positive and negative tests in release:test.",
           "Kept the existing 51.LA analytics (per user request) along with Vercount (per user request, coexisting with the Worker and owning HUD total PV / UV); the endpoint allowlist only permits these two approved third parties and still blocks GA, busuanzi, Baidu, cnzz and non-official vercount domains.",
           "Kept the game's main domain on the Worker proxy (blacksite.hongmaple.top, /health returns mode=proxy, origin is the older build): it was briefly moved onto the local Cloudflare Tunnel, but the tunnel periodically loses its edge connections under a TUN proxy and returned intermittent 502s, so it was restored to the Worker custom domain; blacksite-game.hongmaple.top still serves the latest build through the tunnel (no mode=proxy). Kept the TUN fix for TLS handshake EOF (direct routes for the edge ranges plus http2).",
           "Star call-to-action made prominent: a gold hero CTA and guidance card with the live count on the site, a top strip on docs and partner pages, a dismissible corner dock after scrolling, gold header and clickable HUD star cells; the game lobby gets a gold star button and the about modal a star block. Counts come from the live GitHub API and show an em dash when unavailable, never hardcoded.",
@@ -107,7 +107,7 @@
           "新增开机加载屏：最短停留 5 秒，进度取「真实阶段进度」与「时间轴进度」的较小值，不会秒满也不会 99% 卡死。",
           "加载屏可随时跳过（按钮 / ESC / 空格 / 点空白处）：资源已就绪立即进场，未就绪只提示「装配完成后立即进入」，不假装跳进半成品画面。",
           "加载屏带骨架屏与交叉过渡：骨架复刻大厅布局（顶栏 / 标题 / 按键网格 / 军械条 / 部署键），淡出时与真实大厅同时显影，收尾前先出一帧热身渲染防黑屏。",
-          "新增生态伙伴页：推荐理由锚定项目真实需求（大模型对手需自备 OpenAI 兼容端点），含三步接入、公开口径一览、边界说明与推广披露，不做硬广。",
+          "新增生态伙伴页：推荐理由锚定项目真实需求（大模型对手需自备 OpenAI 兼容端点），含三步接入、公开口径一览、边界说明与合作说明，不做硬广。",
           "新增页顶轮播横幅：三条内容（伙伴 / 文档 / 版本）自动轮播，可关闭并记忆 7 天，hover 暂停，prefers-reduced-motion 下不自动轮播。",
           "三份 README 与游戏内关于页同步加入生态伙伴推荐，全部标注推广链接，游戏侧只占一行不抢主视觉。",
           "门禁 docs:health 扩到 33 组，单测扩到 35 项（新增伙伴页 i18n 双向对齐、推广链接标注、横幅关闭记忆等契约）。"
@@ -222,7 +222,7 @@
       {
         status: "done", statusZh: "已完成", statusEn: "Shipped",
         titleZh: "生态伙伴与页顶轮播横幅", titleEn: "Ecosystem partner & top banner",
-        descZh: "伙伴页含接入步骤、公开口径、边界说明与推广披露；页顶三条轮播横幅可关闭并记忆 7 天。",
+        descZh: "伙伴页含接入步骤、公开口径、边界说明与合作说明；页顶三条轮播横幅可关闭并记忆 7 天。",
         descEn: "A partner page with setup steps, public claims, honest limits and disclosure, plus a dismissible three-item top banner."
       },
       {

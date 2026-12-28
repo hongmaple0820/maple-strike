@@ -90,7 +90,7 @@
           href: './sponsor.html',
           name: '赞助商与伙伴席位',
           nameEn: 'Sponsor & Partner Slot',
-          copy: '查看生态伙伴推荐与赞助原则 · 付费或分成合作，联系作者本人',
+          copy: '面向优质 AI 与开发者产品开放品牌合作席位，查看合作原则',
           copyEn: 'Partner recommendations & sponsorship principles',
           cta: '前往赞助页',
           ctaEn: 'Sponsors',
@@ -152,7 +152,7 @@
         '<div class="partner-cta-row">' +
           '<a class="btn btn-primary" href="' + esc(s.url) + '" target="_blank" rel="noopener noreferrer sponsored">' + esc(en ? (s.ctaLabelEn || 'Visit official site') : (s.ctaLabel || '前往官网')) + ' ↗</a>' +
         '</div>' +
-        '<p class="stat-note">' + (en ? 'Affiliate link — synced live from master SCALE OS, no extra cost to you.' : '推广链接 · 数据同步自主站 SCALE OS，你的价格与直接访问完全一致。') + '</p>' +
+        '<p class="stat-note">' + (en ? 'Ecosystem partner · External services are provided by their respective platforms.' : '生态合作伙伴 · 外部服务由对应平台提供，不影响本应用全部免费功能。') + '</p>' +
       '</article>'
     }).join('')
   }
@@ -177,7 +177,7 @@
       '<div class="ms-qr-grid">' +
         '<div class="ms-qr-card">' +
           '<span class="ms-qr-frame"><img id="strikeFedWxQr" alt="' + (en ? 'WeChat Tech Group QR' : '微信技术交流群二维码') + '" decoding="async" /></span>' +
-          '<div><strong>' + (en ? 'WeChat Tech Group' : '微信技术交流群') + '</strong><small>' + (en ? 'Synced live with master · offline local fallback' : '二维码与主站同步更新 · 断网自动本地回退') + '</small></div>' +
+          '<div><strong>' + (en ? 'WeChat Tech Group' : '微信技术交流群') + '</strong><small>' + (en ? 'Scan to join for WebGL FPS & AI duel discussions' : '扫码加入交流 WebGL 战术引擎与 AI 对战实践') + '</small></div>' +
         '</div>' +
         '<div class="ms-qr-card">' +
           '<span class="ms-qr-frame"><img id="strikeFedZsxqQr" alt="' + (en ? 'Knowledge Planet QR' : '知识星球二维码') + '" decoding="async" /></span>' +
@@ -212,7 +212,7 @@
           '<div class="section-head ms-fed-head">' +
             '<div>' +
               '<h2 id="strikeWorksTitle">' + (en ? 'Hongmaple Works Matrix' : '鸿枫作品矩阵') + '</h2>' +
-              '<p>' + (en ? 'Synced live from SCALE OS master SSOT — workflows, memory OS, plugins & AI apps.' : '数据源实时同步自主站 SCALE OS · 涵盖工作流、记忆 OS、插件套装与在线 AI 作品。') + '</p>' +
+              '<p>' + (en ? 'Works across workflows, memory systems, plugins & AI apps.' : '涵盖工作流、记忆系统、插件套装与在线 AI 作品的产品矩阵。') + '</p>' +
             '</div>' +
             '<a class="btn btn-ghost" href="' + MASTER_ORIGIN + '/works" target="_blank" rel="noopener noreferrer">' + (en ? 'Master Works ↗' : '主站完整矩阵 ↗') + '</a>' +
           '</div>' +
@@ -267,7 +267,7 @@
           '<div class="section-head ms-fed-head">' +
             '<div>' +
               '<h2 id="strikeFriendsTitle">' + (en ? 'Friend Links' : '友情链接') + '</h2>' +
-              '<p>' + (en ? 'Synced live from SCALE OS — sister projects & open-source ecosystem partners.' : '数据源实时同步自主站 SCALE OS · 同系作品与开源生态伙伴。') + '</p>' +
+              '<p>' + (en ? 'Sister projects & open-source ecosystem partners.' : '精选同系作品与开源生态伙伴站点。') + '</p>' +
             '</div>' +
             '<a class="btn btn-ghost" href="' + MASTER_ORIGIN + '/friends" target="_blank" rel="noopener noreferrer">' + (en ? 'Master Friends ↗' : '申请友链 / 主站 ↗') + '</a>' +
           '</div>' +

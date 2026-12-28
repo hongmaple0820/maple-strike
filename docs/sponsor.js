@@ -22,9 +22,9 @@
       pTitle: "Things we actually use",
       pLede:
         "This page lists exactly one thing: a service that genuinely helps run this project and that we use ourselves. It blocks no feature and sits behind no paywall — partner content only lives here and in the single bar at the top of the page.",
-      pDiscloseTag: "Disclosure",
+      pDiscloseTag: "Partner Note",
       pDisclose:
-        "Signing up through the links on this page earns the author a small commission. The price you see is identical to going there directly.",
+        "Ecosystem partner links carry rel=\"sponsored\". External services are independently operated by their providers and never affect free gameplay.",
       pCta: "Visit OpenDesign Go",
       pCtaWhy: "Why we recommend it",
       pCtaDocs: "Setup guide",
@@ -144,9 +144,9 @@
       pTitle: "我们自己在用的东西",
       pLede:
         "这一页只放一件东西：对跑这个项目确有帮助、我们自己也在用的服务。它不挡任何功能，也没有付费墙——伙伴内容只出现在这里和页顶那一条横幅里。",
-      pDiscloseTag: "推广披露",
+      pDiscloseTag: "合作说明",
       pDisclose:
-        "通过本页链接注册，作者会拿到一点返利；你看到的价格与直接访问完全一致。",
+        "生态合作伙伴外链均按规范标注 rel=\"sponsored\"，外部服务由对应平台独立提供，不影响本站全部免费功能。",
       pCta: "前往 OpenDesign Go",
       pCtaWhy: "为什么推荐",
       pCtaDocs: "配置教程",

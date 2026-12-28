@@ -48,8 +48,28 @@
   if (!nav) return;
 
   var groups = [].slice.call(nav.querySelectorAll(".nav-group"));
-  /* 实时读 matchMedia，不缓存：窗口缩放（含 DevTools 的设备模拟）不会漏掉状态 */
-  function wide() { return mqWide.matches; }
+  /* 实时读 matchMedia 与内容驱动折叠态：窗口缩放或英文长文案溢出时无缝切入抽屉 */
+  function wide() {
+    return mqWide.matches && !(header && header.classList.contains("is-nav-compact"));
+  }
+
+  function syncNavOverflow() {
+    if (!header || !nav) return;
+    if (!mqWide.matches) {
+      header.classList.remove("is-nav-compact");
+      return;
+    }
+    var wasOpen = drawerOpen();
+    header.classList.remove("is-nav-compact");
+    if (wasOpen) nav.classList.remove("is-open");
+    var overflows = nav.scrollWidth > nav.clientWidth + 1;
+    header.classList.toggle("is-nav-compact", overflows);
+    if (!overflows) {
+      closeDrawer();
+    } else if (wasOpen) {
+      openDrawer();
+    }
+  }
 
   /* 抽屉与遮罩贴住页头下沿：页头高度随字号/断点变化，而且上方还有一条可收起的
      横幅条，所以取「页头底边的视口坐标」而不是页头自身高度，
@@ -199,6 +219,7 @@
   function onBreakpoint() {
     closeAll();
     closeDrawer();
+    syncNavOverflow();
     syncOffset();
     syncToggleGlyph();
   }
@@ -208,8 +229,14 @@
   var resizeTimer = 0;
   window.addEventListener("resize", function () {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(syncOffset, 120);
+    resizeTimer = setTimeout(function () {
+      syncNavOverflow();
+      syncOffset();
+    }, 120);
   });
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(syncNavOverflow);
+  }
   /* 抽屉开着时页面还能滚（不锁滚动，避免和搜索遮罩抢 body.overflow），
      页头相对视口的位置会变，这里跟着同步 */
   var scrollFrame = 0;
@@ -224,12 +251,14 @@
   function setLang(next) {
     ROOT.lang = next === "en" ? "en" : "zh-CN";
     paintLabels();
+    syncNavOverflow();
   }
 
   window.MapleNav = { setLang: setLang, open: openDrawer, close: closeDrawer };
 
   /* 首屏按已生效的语言刷一遍，避免 HTML 里的中文回退文案与界面语言不一致 */
   paintLabels();
+  syncNavOverflow();
   syncToggleGlyph();
   syncOffset();
 })();
