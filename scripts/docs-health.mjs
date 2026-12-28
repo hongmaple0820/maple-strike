@@ -357,9 +357,9 @@ export function collectChecks() {
     'pDisclose', 'pLimit1T', 'pSetupNote', 'MapleSponsor', 'setLang',
     'maplestrike\\.site\\.lang', 'LANG_KEY',
   ]));
-  results.push(checkContract('docs/banner.js 轮播与关闭记忆', read('docs/banner.js'), [
-    'maplestrike\\.banner\\.dismissed', 'prefers-reduced-motion', 'MapleBanner',
-    'setInterval', '\\./sponsor\\.html', '\\./docs\\.html', 'tbDots',
+  results.push(checkContract('docs/banner.js 统一轮播与不可关闭契约', read('docs/banner.js'), [
+    'MapleBanner', 'mountUnifiedCarousel', 'buildSubsiteRailSlides',
+    'dismissible:\\s*false', 'scale-os\\.hongmaple\\.top',
   ]));
 
   // 三条页面都必须自带横幅骨架（banner.js 只负责填文案，页面不写死内容）

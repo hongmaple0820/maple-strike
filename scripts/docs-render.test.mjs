@@ -242,51 +242,71 @@ test('banner.js: 没有 topbar 时安全退出，不污染全局', () => {
   assert.equal(sandbox.MapleBanner, undefined);
 });
 
-test('banner.js: 渲染 3 条轮播且第 1 顺位固定为主站官网', () => {
+test('banner.js: 使用 MapleDataClient v2.4.0 统一挂载且不可关闭，首位固定为主站官网', () => {
   const ids = ['topbar', 'tbChip', 'tbText', 'tbCta', 'tbDots', 'tbClose'];
   const els = {};
   for (const id of ids) els[id] = mkEl(id);
-  const sandbox = runInDom('docs/banner.js', els);
+  let mountedCfg = null;
+  let updatedSlides = null;
+  const mockMdc = {
+    getFallback: () => ({ ok: true }),
+    buildSubsiteRailSlides: (_src, opts) => ([
+      {
+        id: 'author-site', kind: 'author', sponsored: false, external: true,
+        badge: opts.lang === 'en' ? 'Official Site' : '主站官网',
+        name: opts.lang === 'en' ? 'SCALE OS · Official Site' : '鸿枫 · 主站官网',
+        href: 'https://scale-os.hongmaple.top/',
+      },
+      {
+        id: 'opendesign-ai', kind: 'partner', sponsored: true, external: true,
+        badge: opts.lang === 'en' ? 'Platinum' : '首席赞助',
+        name: 'OpenDesign AI',
+        href: 'https://go.open-design.ai/',
+      },
+    ]),
+    mountUnifiedCarousel: (_el, cfg) => {
+      mountedCfg = cfg;
+      return {
+        update: (nextSlides, nextCfg) => {
+          updatedSlides = nextSlides;
+          if (nextCfg && nextCfg.lang) mountedCfg.lang = nextCfg.lang;
+        },
+      };
+    },
+    loadSponsors: () => Promise.resolve({ source: 'fallback', data: { ok: true } }),
+  };
 
-  assert.equal(els.topbar.hidden, false, '未关闭过时应展开');
-  assert.equal(els.tbDots.children.length, 3);
-  assert.equal(els.tbCta.getAttribute('href'), 'https://scale-os.hongmaple.top/');
-  assert.ok(els.tbDots.children[0].classList.contains('on'));
+  const code = fs.readFileSync(path.join(ROOT, 'docs', 'banner.js'), 'utf8');
+  const sandbox = {
+    console,
+    setInterval: () => 1,
+    clearInterval: () => {},
+    localStorage: { getItem: () => null, setItem: () => {} },
+    sessionStorage: { getItem: () => null, setItem: () => {} },
+    document: {
+      getElementById: (id) => els[id] || null,
+      querySelector: () => null,
+      addEventListener: () => {},
+      hidden: false,
+    },
+    location: { pathname: '/index.html' },
+    MapleDataClient: mockMdc,
+  };
+  sandbox.window = sandbox;
+  vm.runInNewContext(code, sandbox);
+
+  assert.ok(mountedCfg, '应调用 mountUnifiedCarousel');
+  assert.equal(mountedCfg.role, 'sponsor');
+  assert.equal(mountedCfg.sticky, 'sticky');
+  assert.equal(mountedCfg.dismissible, false, '官网落地页不允许关闭赞助商轮播');
+  assert.equal(mountedCfg.slides[0].kind, 'author');
+  assert.equal(mountedCfg.slides[0].href, 'https://scale-os.hongmaple.top/');
+  assert.equal(mountedCfg.slides[1].kind, 'partner');
 
   sandbox.MapleBanner.setLang('en');
-  assert.equal(els.tbChip.textContent, 'Official Site', '语言切换应同步横幅');
-
-  els.tbDots.children[1]._h.click();
-  assert.match(els.tbText.innerHTML, /OpenDesign Go/);
-  assert.equal(els.tbCta.getAttribute('href'), './sponsor.html', '第 2 条应指向伙伴页');
-
-  els.tbDots.children[2]._h.click();
-  assert.equal(els.tbCta.getAttribute('href'), './docs.html', '第 3 条应指向文档中心');
-});
-
-test('banner.js: 关闭后本会话暂隐，新会话重进自动恢复', () => {
-  const ids = ['topbar', 'tbChip', 'tbText', 'tbCta', 'tbDots', 'tbClose'];
-  const els = {};
-  for (const id of ids) els[id] = mkEl(id);
-  const store = {};
-  runInDom('docs/banner.js', els, store);
-  els.tbClose._h.click();
-  assert.equal(els.topbar.hidden, true);
-  assert.equal(store['maplestrike.banner.dismissed'], '1');
-
-  // 同会话内跳转仍保持隐藏
-  const els2 = {};
-  for (const id of ids) els2[id] = mkEl(id);
-  const sandbox2 = runInDom('docs/banner.js', els2, store);
-  assert.equal(els2.topbar.hidden, true, '同一会话内切页应保持隐藏');
-  assert.equal(sandbox2.MapleBanner, undefined);
-
-  // 新会话（清空 sessionStorage）重新进入应自动恢复显示
-  const els3 = {};
-  for (const id of ids) els3[id] = mkEl(id);
-  const sandbox3 = runInDom('docs/banner.js', els3, {});
-  assert.equal(els3.topbar.hidden, false, '重新进入站点时应自动恢复横幅');
-  assert.ok(sandbox3.MapleBanner);
+  assert.ok(updatedSlides, '切换语言应刷新轮播');
+  assert.equal(updatedSlides[0].badge, 'Official Site');
+  assert.equal(mountedCfg.lang, 'en');
 });
 
 /* --------------------------------------------------------------------------

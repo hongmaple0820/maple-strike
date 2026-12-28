@@ -35,13 +35,11 @@
 
   function mountLocalNotice(mdc) {
     var host = document.getElementById('msStrikeNoticeBar')
-    if (!host) return null
-    try { if (sessionStorage.getItem('maplestrike:notice:closed') === '1') { host.hidden = true; return null } } catch (_) {}
+    if (!host || !mdc || typeof mdc.mountUnifiedCarousel !== 'function') return null
 
-    var timer = 0
-    var idx = 0
-    var items = []
-    var stop = function () { if (timer) { clearInterval(timer); timer = 0 } }
+    var ctrl = null
+    var pathname = (typeof location !== 'undefined' && location && location.pathname) || ''
+    var isSponsorPage = /sponsor\.html$/i.test(pathname)
 
     var buildItems = function () {
       var en = isEn()
@@ -54,24 +52,24 @@
       var list = [
         {
           tag: 'v' + ver,
-          text: en
-            ? ('MapleStrike v' + ver + ': ' + (title || 'WebGL FPS arena with 30Hz WebSocket netcode & LLM CoT opponents.'))
-            : ('枫击 MapleStrike v' + ver + '：' + (title || '零外部资产 WebGL FPS 竞技场与 30Hz 原生联机。')),
+          name: en ? ('MapleStrike v' + ver) : ('枫击 MapleStrike v' + ver),
+          copy: title || (en ? 'WebGL FPS arena with 30Hz WebSocket netcode & LLM CoT opponents.' : '零外部资产 WebGL FPS 竞技场与 30Hz 原生联机。'),
           href: './index.html#changelog',
+          cta: en ? 'Changelog' : '更新日志',
         },
         {
           tag: en ? 'DOCS' : '文档中心',
-          text: en
-            ? 'In-site bilingual tutorials, FAQ, roadmap and changelog sync automatically with every release.'
-            : '站内双语文档中心已同步使用教程、常见问题与路线图，无需跳转 GitHub 即可阅读。',
+          name: en ? 'In-site bilingual tutorials, FAQ & roadmap' : '站内双语文档中心已同步教程与 FAQ',
+          copy: en ? 'Syncs automatically with every release — no GitHub detour.' : '随每次发版自动同步，无需跳转 GitHub 即可阅读。',
           href: './docs.html',
+          cta: en ? 'Docs' : '查看文档',
         },
         {
           tag: en ? 'AGENT API' : 'Agent 对战',
-          text: en
-            ? 'Pure-GET Agent gateway lets external LLMs battle in real time with CoT telemetry — zero built-in keys.'
-            : '纯 GET Agent 接入网关支持外部大模型实时参战与思维链遥测，内置战术 AI 永久免费。',
+          name: en ? 'Pure-GET Agent gateway with CoT telemetry' : '纯 GET Agent 接入网关支持外部大模型实时参战',
+          copy: en ? 'Built-in tactical AI stays free forever, zero built-in keys.' : '含思维链遥测，内置战术 AI 永久免费。',
           href: './index.html#protocol',
+          cta: en ? 'Protocol' : '接入协议',
         },
       ]
       for (var c = 1; c < changelog.length && list.length < 6; c++) {
@@ -79,105 +77,53 @@
         if (entry && entry.version) {
           list.push({
             tag: 'v' + entry.version,
-            text: en ? (entry.titleEn || entry.titleZh || '') : (entry.titleZh || entry.titleEn || ''),
+            name: en ? (entry.titleEn || entry.titleZh || '') : (entry.titleZh || entry.titleEn || ''),
             href: './index.html#changelog',
+            cta: en ? 'Details' : '查看',
           })
         }
       }
-      return list
+      return mdc.buildSubsiteNoticeSlides(list, {
+        lang: en ? 'en' : 'zh',
+        isSponsorPage: isSponsorPage,
+        sponsorGuide: {
+          href: './sponsor.html',
+          name: '赞助商与伙伴席位',
+          nameEn: 'Sponsor & Partner Slot',
+          copy: '查看生态伙伴推荐与赞助原则 · 付费或分成合作，联系作者本人',
+          copyEn: 'Partner recommendations & sponsorship principles',
+          cta: '前往赞助页',
+          ctaEn: 'Sponsors',
+        },
+        aboutGuide: {
+          href: './docs.html',
+          name: 'MapleStrike · 文档与社区',
+          nameEn: 'MapleStrike · Docs & Community',
+          copy: '查看双语教程、常见问题、微信技术交流群与知识星球「枫琳 Agent 社群」',
+          copyEn: 'In-site bilingual tutorials, FAQ, WeChat group & Knowledge Planet',
+          cta: '文档与社区',
+          ctaEn: 'Docs & Community',
+        },
+      })
     }
 
-    var paint = function () {
-      if (!items.length || host.hidden) return
-      if (idx < 0 || idx >= items.length) idx = 0
-      var en = isEn()
-      var win = computeDots(mdc, idx, items.length)
-      var dotsHtml = items.length > 1
-        ? ('<div class="ln-dots" role="tablist">' +
-            win.indices.map(function (dotIdx, pos) {
-              var isEdge = (pos === 0 && win.hasPrevWindow) || (pos === win.indices.length - 1 && win.hasNextWindow)
-              return '<button type="button" class="ln-dot' + (dotIdx === idx ? ' is-active' : '') + (isEdge ? ' is-edge' : '') +
-                '" data-ln-dot="' + dotIdx + '" role="tab" aria-selected="' + String(dotIdx === idx) + '" aria-label="' + esc(items[dotIdx].tag) + '"></button>'
-            }).join('') +
-          '</div>')
-        : ''
-
-      host.innerHTML =
-        '<div class="wrap ln-inner">' +
-          '<div class="ln-side">' +
-            '<span class="ln-pill">' + (en ? 'NOTICE' : '站内公告') + '</span>' +
-            (items.length > 1 ? '<button type="button" class="ln-ctrl" data-ln-prev aria-label="' + (en ? 'Previous notice' : '上一条公告') + '">&#8249;</button>' : '') +
-          '</div>' +
-          '<div class="ln-viewport" role="status" aria-live="polite">' +
-            items.map(function (it, k) {
-              return '<a class="ln-slide' + (k === idx ? ' is-active' : '') + '" aria-hidden="' + String(k !== idx) + '"' + (k === idx ? '' : ' tabindex="-1"') + ' href="' + esc(it.href) + '">' +
-                '<span class="ln-tag">[' + esc(it.tag) + ']</span>' +
-                '<span class="ln-text">' + esc(it.text) + '</span>' +
-              '</a>'
-            }).join('') +
-          '</div>' +
-          '<div class="ln-side">' +
-            dotsHtml +
-            (items.length > 1 ? '<button type="button" class="ln-ctrl" data-ln-next aria-label="' + (en ? 'Next notice' : '下一条公告') + '">&#8250;</button>' : '') +
-            '<button type="button" class="ln-ctrl" data-ln-close aria-label="' + (en ? 'Dismiss notice' : '收起公告') + '">×</button>' +
-          '</div>' +
-        '</div>'
-
-      var pBtn = host.querySelector('[data-ln-prev]')
-      var nBtn = host.querySelector('[data-ln-next]')
-      var cBtn = host.querySelector('[data-ln-close]')
-      if (pBtn) pBtn.addEventListener('click', function () { step(-1) })
-      if (nBtn) nBtn.addEventListener('click', function () { step(1) })
-      if (cBtn) cBtn.addEventListener('click', function () {
-        stop()
-        host.hidden = true
-        try { sessionStorage.setItem('maplestrike:notice:closed', '1') } catch (_) {}
-      })
-      host.querySelectorAll('[data-ln-dot]').forEach(function (dot) {
-        dot.addEventListener('click', function () {
-          var next = Number(dot.getAttribute('data-ln-dot'))
-          if (Number.isFinite(next)) { idx = next; paint(); start() }
+    var render = function () {
+      var lang = isEn() ? 'en' : 'zh'
+      var slides = buildItems()
+      if (!ctrl) {
+        ctrl = mdc.mountUnifiedCarousel(host, {
+          role: 'notice',
+          sticky: false,
+          theme: 'auto',
+          dismissible: false,
+          lang: lang,
+          ariaLabel: lang === 'en' ? 'Sponsors, community & MapleStrike notices' : '赞助入口、社区与站内公告轮播',
+          slides: slides,
         })
-      })
-    }
-
-    var start = function () {
-      stop()
-      if (items.length > 1 && !host.hidden && !document.hidden) {
-        timer = window.setInterval(function () { idx = (idx + 1) % items.length; paint() }, NOTICE_INTERVAL_MS)
+      } else {
+        ctrl.update(slides, { lang: lang })
       }
     }
-    var step = function (d) {
-      if (items.length < 2) return
-      idx = (idx + d + items.length) % items.length
-      paint()
-      start()
-    }
-    var render = function () {
-      stop()
-      items = buildItems()
-      idx = 0
-      paint()
-      start()
-    }
-
-    host.addEventListener('pointerenter', stop)
-    host.addEventListener('pointerleave', start)
-    host.addEventListener('focusin', stop)
-    host.addEventListener('focusout', start)
-    host.addEventListener('keydown', function (e) {
-      if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1) }
-      else if (e.key === 'ArrowRight') { e.preventDefault(); step(1) }
-    })
-    var touchX = null
-    host.addEventListener('touchstart', function (e) { touchX = e.touches && e.touches[0] ? e.touches[0].clientX : null }, { passive: true })
-    host.addEventListener('touchend', function (e) {
-      if (touchX == null) return
-      var dx = (e.changedTouches && e.changedTouches[0] ? e.changedTouches[0].clientX : touchX) - touchX
-      touchX = null
-      if (Math.abs(dx) >= 36) step(dx < 0 ? 1 : -1)
-    }, { passive: true })
-    document.addEventListener('visibilitychange', function () { document.hidden ? stop() : start() })
 
     render()
     return { rerender: render }
