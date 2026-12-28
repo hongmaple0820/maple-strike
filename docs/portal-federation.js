@@ -112,6 +112,7 @@
       var slides = buildItems()
       if (!ctrl) {
         ctrl = mdc.mountUnifiedCarousel(host, {
+          palette: 'maple-strike',
           role: 'notice',
           sticky: false,
           theme: 'auto',

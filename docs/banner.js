@@ -77,6 +77,7 @@
     if (mdc && typeof mdc.mountUnifiedCarousel === "function") {
       if (!ctrl) {
         ctrl = mdc.mountUnifiedCarousel(bar, {
+          palette: 'maple-strike',
           role: "sponsor",
           sticky: "sticky",
           headerSelector: ".site-header",
