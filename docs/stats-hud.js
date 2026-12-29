@@ -100,18 +100,18 @@
   var I18N = {
     zh: {
       pv: "累计 PV", uv: "UV", online: "在线", today: "今日", stars: "Star",
-      pvTip: "累计浏览（PV，来自 Vercount）", uvTip: "独立访客（UV，来自 Vercount）",
-      onlineTip: "当前在线（近 5 分钟有心跳，来自自建计数 Worker）", todayTip: "今日访客（UV，来自自建计数 Worker）",
-      starsTip: "GitHub Star 数（GitHub 公开 API 实时读取）· 点击去 GitHub 点亮 Star",
-      note: "累计 PV / UV 来自 Vercount · 今日 / 在线来自自建计数 Worker · 不采集个人信息"
+      pvTip: "全站累计访问量", uvTip: "独立访客数",
+      onlineTip: "当前实时在线人数", todayTip: "今日独立访客数",
+      starsTip: "GitHub Star 数 · 点击前往点亮 Star",
+      note: "匿名实时访问统计 · 不采集个人信息"
     },
     en: {
       pv: "Total PV", uv: "UV", online: "Online", today: "Today", stars: "Star",
-      pvTip: "Total page views (from Vercount)", uvTip: "Unique visitors (from Vercount)",
-      onlineTip: "Online now (heartbeat in last 5 minutes, from the self-hosted counter)",
-      todayTip: "Visitors today (UV, from the self-hosted counter)",
-      starsTip: "GitHub stars (live from the public GitHub API) · click to star it on GitHub",
-      note: "Total PV / UV from Vercount · Today / Online from self-hosted counter · No personal data collected"
+      pvTip: "Total site views", uvTip: "Unique visitors",
+      onlineTip: "Live online visitors",
+      todayTip: "Visitors today",
+      starsTip: "GitHub stars · click to star on GitHub",
+      note: "Anonymous live visit stats · No personal data collected"
     }
   };
 

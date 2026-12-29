@@ -86,6 +86,8 @@
       return mdc.buildSubsiteNoticeSlides(list, {
         lang: en ? 'en' : 'zh',
         isSponsorPage: isSponsorPage,
+        includeMasterAnnouncements: true,
+        maxMasterNotices: 2,
         sponsorGuide: {
           href: './sponsor.html',
           name: '赞助商与伙伴席位',
