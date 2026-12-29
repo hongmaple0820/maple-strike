@@ -49,7 +49,7 @@ export const STATS_HUD_CONTRACT = [
   'if \\(document\\.prerendering\\) return false', 'if \\(navigator\\.webdriver\\) return false',
   'sessionStorage', 'setLang', '1080px',
   'data-state', 'data-online', 'onlineCapped', 'heartbeat',
-  '累计 PV / UV 来自 Vercount · 今日 / 在线来自自建计数 Worker · 不采集个人信息',
+  '匿名实时访问统计 · 不采集个人信息',
 ];
 
 /** 游戏内统计契约（src/site-stats.js）：累计 PV/UV 走 Vercount，今日走共享 Worker，在线保留 WS 会话口径 */
