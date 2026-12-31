@@ -1,7 +1,7 @@
-/* Auto-synced single-copy offline fallback from https://scale-os.hongmaple.top (2026-12-31T12:07:19.120Z) */
+/* Auto-generated offline fallback data snapshot (2026-12-31T15:49:26.731Z) */
 /* Shared data: sponsors + works + friends + compact public announcements */
 window.__MAPLE_PORTAL_FALLBACK__ = {
-  "generatedAt": "2026-12-31T12:07:19.120Z",
+  "generatedAt": "2026-12-31T15:49:26.731Z",
   "schemaVersion": 2,
   "sponsors": {
     "ok": true,
@@ -1277,8 +1277,73 @@ window.__MAPLE_PORTAL_FALLBACK__ = {
   },
   "announcements": {
     "data": {
-      "announcements": [],
-      "categoryCounts": {}
+      "announcements": [
+        {
+          "id": "scale-os-v13-4-brand-upgrade",
+          "slug": "scale-os-v13-4-brand-upgrade",
+          "title": "鸿枫官网与 SCALE OS v13.4.0 全面升级",
+          "category": "release",
+          "priority": "high",
+          "summary": "全站切换鸿枫 Maple 品牌视觉体系，关于/作品/方法论/FAQ 独立成页，并上线统一分享卡片与站内公告中心。",
+          "actionLabel": "浏览作品矩阵",
+          "actionUrl": "/works",
+          "pinned": true,
+          "publishedAt": "2026-12-19T12:00:00.000Z"
+        },
+        {
+          "id": "ai-news-models-2026-12-live",
+          "slug": "ai-news-models-2026-12-live",
+          "title": "2026 年 12 月权威模型排行榜、额度重置监控与 Token 羊毛上线",
+          "category": "feature",
+          "priority": "high",
+          "summary": "AI 资讯频道全面闭环：新增站内沉浸式阅读器、Artificial Analysis 实时模型榜、5 平台额度重置日历与免费 API 目录。",
+          "actionLabel": "前往模型排行榜",
+          "actionUrl": "/ai-news/models",
+          "pinned": true,
+          "publishedAt": "2026-12-19T10:30:00.000Z"
+        },
+        {
+          "id": "agent-connect-hub-launch",
+          "slug": "agent-connect-hub-launch",
+          "title": "Agent 接入中心与能力中心升级：支持 Skill / MCP / RSS / API",
+          "category": "feature",
+          "priority": "normal",
+          "summary": "新增 /ai-news/agent 接入指南，同时能力中心统一整合 Skills、MCP 服务器与 CLI 工具，匿名只读零配置接入。",
+          "actionLabel": "打开 Agent 接入页",
+          "actionUrl": "/ai-news/agent",
+          "pinned": false,
+          "publishedAt": "2026-12-19T09:00:00.000Z"
+        },
+        {
+          "id": "blog-wechat-x-syndication-ready",
+          "slug": "blog-wechat-x-syndication-ready",
+          "title": "SCALE OS 博客现已支持微信公众号与 X (Twitter) 自动化同步与相似标题去重",
+          "category": "feature",
+          "priority": "normal",
+          "summary": "博客系统新增跨平台自动采集接口与智能合并策略：同一主题在公众号与 X 同步发布时自动聚合成单篇卡片，支持站内 Markdown 预览与双平台原文跳转。",
+          "actionLabel": "浏览技术博客",
+          "actionUrl": "/blog",
+          "pinned": false,
+          "publishedAt": "2026-12-19T08:00:00.000Z"
+        },
+        {
+          "id": "fenglin-agent-planet-community",
+          "slug": "fenglin-agent-planet-community",
+          "title": "知识星球「枫琳 Agent 社群」长期开放：全栈架构复盘与独家模板库",
+          "category": "community",
+          "priority": "normal",
+          "summary": "围绕 SCALE OS、Memloom 与真实 AI 工程实践，持续分享源码架构拆解、Coding Agent 实测配置与作者优先答疑。",
+          "actionLabel": "查看社群详情",
+          "actionUrl": "/#community-knowledge-planet",
+          "pinned": false,
+          "publishedAt": "2026-12-18T10:00:00.000Z"
+        }
+      ],
+      "categoryCounts": {
+        "release": 1,
+        "feature": 3,
+        "community": 1
+      }
     }
   }
 };
